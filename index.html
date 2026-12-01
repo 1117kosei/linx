@@ -403,6 +403,11 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .chat-who:active{background:var(--surface)}
 .chat-who .chev{opacity:.5;font-weight:400}
 button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
+.lvline{display:flex;align-items:center;gap:8px;margin:10px auto 0;padding:6px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--lc) 50%,var(--line));background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.lvline b{color:var(--lc)}
+.lvline .sub{font-size:11px}
+.lvline .chev{opacity:.5}
+.wishsheet .lvbox{margin:0}
 .pm-grp{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);margin:4px 0}
 .pm-grp .relrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
@@ -857,7 +862,7 @@ function profileHeader(p,actions){
       ${n===0?'<span class="ph-crown">👑 今日が誕生日</span>':''}
       <div class="ph-over"><div class="ph-name">${esc(p.name)}<span class="ph-fire">🔥${s.st}</span>${relBadge(p)}</div><div class="ph-handle">@${esc(mine?(me.handle||'your_id'):p.id)} ・ 🎂 ${md(p)}${p.group?' ・ '+esc(p.group):''}</div>${p.bio?`<div class="ph-obio">${esc(p.bio)}</div>`:''}</div>
     </div>
-    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span></div>${mine?'':lvChip(p)}
+    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span></div>${mine?'':lvLine(p)}
     ${badges.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${badges.map(b=>`<span class="chip gold">${b[1]} ${b[2]}</span>`).join('')}</div>`:''}
     <div class="ph-actions">${actions}</div>
   </div>`;
@@ -1052,6 +1057,8 @@ const lkAttach={};
 const LV=[[1,'友達','#7D92FF'],[10,'仲良し','#38D9A9'],[30,'相棒','#FFC44D']];
 function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return {lv:0,name:'知り合い',color:'#9A9AA3',next:LV[0][1],prog:0,n:0};const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
 function lvRings(L,size=34){const w=1.8+L.lv*0.55;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
+function lvLine(p){const L=linkLv(p.id);return `<button class="lvline" data-lvinfo="${p.id}" style="--lc:${L.color}" aria-label="${esc(p.name)}さんとの関係：${L.name}。詳しく見る">${lvRings(L,24)}<b>${L.name}</b><span class="sub">🔒 2人だけ</span><span class="chev" aria-hidden="true">›</span></button>`;}
+function openLvInfo(id){const p=byId(id);$('#wish-root').innerHTML=`<div class="sheet-bg wish-bg"><div class="sheet wishsheet" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんとの関係"><div class="grab" id="wish-close" aria-label="閉じる"><span></span></div><div class="row">${av(p,'sm')}<div class="name grow">${esc(p.name)}との関係</div></div>${lvChip(p)}<p class="sub" style="font-size:12px;margin:0">知り合い → 友達（1回）→ 仲良し（10回）→ 相棒（30回）。会ってスマホを重ねるとリンクでき、1日1回まで数えます。この表示は2人にしか見えません</p></div></div>`;}
 function lvChip(p){const L=linkLv(p.id);
   return `<div class="lvbox" style="--lc:${L.color}"><span class="lv-r">${lvRings(L)}</span><div class="grow"><div class="lv-t"><b>${L.name}</b><span class="sub" style="font-size:11px">🔒 2人だけに見えています</span></div><div class="lv-bar"><i style="width:${Math.round(L.prog*100)}%"></i></div><div class="sub" style="font-size:11px">${L.n===0?'会ったときにスマホを重ねてリンクすると「友達」になります':L.next?`次は「${L.next}」 ・ ${L.n}回リンク`:`いちばん深い関係です ・ ${L.n}回リンク`}</div></div></div>`;}
 function lkCard(p){const h=linkHistory(p.id);if(!h.length)return '';const first=h[h.length-1],last=h[0];const ph=h.slice(0,4).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));const ago=last.off===0?'今日':last.off+'日前';const tl=h.find(x=>x.title);
@@ -1425,6 +1432,7 @@ document.addEventListener('click',e=>{
   const pa=t.closest('[data-pact]'); if(pa){const [k,id]=pa.dataset.pact.split('|');const f=byId(id);const i=friends.indexOf(f);if(i>=0)friends.splice(i,1);closeWish();closeSheet();toast(k==='block'?f.name+'さんをブロックしました':f.name+'さんを友達から削除しました');return;}
   const wb=t.closest('[data-wish]'); if(wb){openWish(wb.dataset.wish);return;}
   if(t.closest('#wish-close')||t.classList.contains('wish-bg')){closeWish();return;}
+  const lvi=t.closest('[data-lvinfo]'); if(lvi){openLvInfo(lvi.dataset.lvinfo);return;}
   const cw=t.closest('[data-chatwho]'); if(cw){const id=cw.dataset.chatwho,pf=document.querySelector('#sheet-root .pfull-bg');if(document.querySelector('.page.over')&&pf&&pf.dataset.pid===id){closePage();return;}if(document.querySelector('.page.over'))closePage();openPerson(id);return;}
   const per=t.closest('[data-person]'); if(per){openPerson(per.dataset.person,!!per.closest('.daysheet'));return;}
   if(t.closest('[data-backday]')){openDay(calSel);return;}
