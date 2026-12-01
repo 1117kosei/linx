@@ -1101,7 +1101,7 @@ function linkPage(){
     ${linkStep==='idle'?`<button class="btn lk-go" data-lk="start">📳 リンクをはじめる</button>${linkNew||postedToday()?'':'<button class="btn ghost sm" data-cmode="solo" style="justify-self:center">今日は誰とも会ってない → ひとりで撮る</button>'}<button class="ppick" data-lk="qr" style="border:0;background:none;color:inherit">うまくいかないときはQRコードで</button>`:`<button class="btn ghost sm" data-lk="cancel" style="justify-self:center">やめる</button>`}
     ${linkStep==='qr'?'':''}
   </div>
-  <section class="sec" style="margin-top:18px"><div class="sec-h"><h2>最近のリンク</h2></div>${groupLinks(links.slice().sort((a,b)=>a.off-b.off)).slice(0,4).map(linkRow).join('')}</section>`;
+  `;
 }
 function lslotHTML(){const n=linkGroup.length+1;return lImgDraft?`<div class="pslot has lslot"><img src="${lImgDraft}" alt="みんなで同時に撮った写真"><button type="button" class="pclr" id="l-img-clear" aria-label="撮りなおす">×</button><button type="button" class="pre" id="l-shoot">📸 撮りなおす</button></div>`:`<div class="lslot-empty dual"><button type="button" class="pshoot big" id="l-shoot" aria-label="3・2・1で同時に撮る">📸</button><b>3・2・1で${n>2?'みんな':'2人'}同時に撮る</b><span class="sub" style="font-size:12px;text-align:center">${n}台のスマホが同時にシャッター。${n>2?n+'人の目線':'2人の目線'}が${n>2?'1枚に並びます':'上下に並んだ1枚になります'}</span><label for="l-img" class="ppick" style="cursor:pointer">🖼 自分の側は今日撮った写真から選ぶ</label></div>`;}
 let shootT=[],myShot=null;
