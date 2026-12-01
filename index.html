@@ -761,7 +761,7 @@ function personRow(p,extra='',wish=false){
   const n=daysUntil(p),isMe=p.id==='me';
   if(wish&&!isMe)return `<div class="card row prow"><button class="prow-main" data-person="${p.id}">${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${relBadge(p)}</div><div class="sub">${md(p)}${n===0?' ・ 今日！':' ・ あと'+n+'日'}</div></div></button><button class="btn sm" data-wish="${p.id}">寄せ書き</button></div>`;
   return `<button class="card row" ${isMe?'data-tab="me"':`data-person="${p.id}"`} style="border:0;text-align:left;width:100%">
-    ${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${isMe?'（あなた）':''}${relBadge(p)}${!isMe&&!linkHistory(p.id).length?'<i class="unl" title="まだリンクしていない" aria-label="まだリンクしていない"></i>':''}</div><div class="sub">${md(p)}${p.bio?' ・ '+esc(p.bio):''}</div></div>
+    ${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${isMe?'（あなた）':''}${relBadge(p)}</div><div class="sub">${md(p)}${p.bio?' ・ '+esc(p.bio):''}</div></div>
     ${extra||(n===0?'<span class="chip gold">今日！</span>':`<span class="chip">あと${n}日</span>`)}
   </button>`;
 }
@@ -797,17 +797,16 @@ function openChat(id,anim=true){
 function addFriendHTML(){
   return `<section class="sec" style="margin-top:0">
     <div class="card afhero"><svg class="af-rings" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--ink)" stroke-width="2.6"/><circle cx="20" cy="10" r="7.5" fill="none" stroke="var(--accent)" stroke-width="2.6"/></svg>
-      <b style="font-size:17px">会った友達と、スマホを重ねて友達になろう</b>
-      <span class="sub">Linxの友達は、実際に会ってリンクした人がいちばん。リンクするとその場で友達になって、2人のレベルがはじまります</span>
+      <b style="font-size:17px">会ったら、スマホを重ねて友達になろう</b>
+      <span class="sub">リンクするとその場で友達になって、2人のレベルがはじまります。会うたびにリンクするとレベルが上がります</span>
       <button class="btn lk-go" data-compose="link" data-lknew="1">🔗 リンクして友達になる</button>
     </div>
   </section>
   <section class="sec">
-    <div class="sec-h"><h2>遠くにいる・まだ会えない人は</h2></div>
+    <div class="sec-h"><h2>IDや招待リンクで友達になる</h2></div>
     <div class="card" style="display:grid;gap:10px">
       <form id="add-form" style="display:flex;gap:8px"><label for="add-id" class="sub" hidden>ユーザーID</label><input type="text" id="add-id" placeholder="ユーザーIDで検索（例：nana_n）"><button class="btn sm" type="submit">申請</button></form>
-      <div class="row"><div class="grow sub">招待リンクを送って友達になることもできます。グループの招待リンクなら、クラスやサークルのみんなと一度につながれます</div><button class="btn ghost sm" id="copy-invite">招待リンク</button></div>
-      <div class="row sub" style="font-size:12px;gap:8px"><i class="unl" aria-hidden="true"></i><span>招待やIDで追加した友達は、はじめて会ってリンクするまで点線の輪で表示されます</span></div>
+      <div class="row"><div class="grow sub">つながった時点で友達です（レベルは「友達」から。会ってリンクすると上がります）。グループの招待リンクなら、クラスやサークルのみんなと一度につながれます</div><button class="btn ghost sm" id="copy-invite">招待リンク</button></div>
     </div>
   </section>
   ${requests.length?`<section class="sec"><h2>届いた友達申請</h2>${requests.map(r=>`<div class="card row">${av(r)}<div class="grow"><div class="name">${esc(r.name)}</div><div class="sub">${esc(r.bio)}</div></div><button class="btn sm" data-accept="${r.id}">承認</button></div>`).join('')}</section>`:''}
@@ -1043,10 +1042,10 @@ function linkHistory(id){const real=links.filter(l=>l.with===id).map(l=>({off:l.
 const lkAttach={};
 /* 最初は3段階まで（格差が生まれにくいように）。上のレベルはあとで追加 */
 const LV=[[1,'はじめまして','#8A93B8'],[3,'顔なじみ','#7D92FF'],[7,'なかよし','#38D9A9'],[14,'相棒','#FFC44D']];
-function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return null;const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
+function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return {lv:0,name:'友達',color:'#9A9AA3',next:LV[0][1],prog:0,n:0};const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
 function lvRings(L,size=34){const w=1.8+L.lv*0.55;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
-function lvChip(p){const L=linkLv(p.id);if(!L)return `<div class="lvbox none"><span class="lv-r">${'<svg width="34" height="22" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><circle cx="20" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg>'}</span><div class="grow"><b>まだリンクしていません</b><div class="sub" style="font-size:11px">会ったときにスマホを重ねると、2人のレベルがはじまります</div></div></div>`;
-  return `<div class="lvbox" style="--lc:${L.color}"><span class="lv-r">${lvRings(L)}</span><div class="grow"><div class="lv-t"><b>Lv.${L.lv} ${L.name}</b><span class="sub" style="font-size:11px">🔒 2人だけに見えています</span></div><div class="lv-bar"><i style="width:${Math.round(L.prog*100)}%"></i></div><div class="sub" style="font-size:11px">${L.next?`次は「${L.next}」 ・ ${L.n}回リンク`:`最高レベル ・ ${L.n}回リンク`}</div></div></div>`;}
+function lvChip(p){const L=linkLv(p.id);
+  return `<div class="lvbox" style="--lc:${L.color}"><span class="lv-r">${lvRings(L)}</span><div class="grow"><div class="lv-t"><b>Lv.${L.lv} ${L.name}</b><span class="sub" style="font-size:11px">🔒 2人だけに見えています</span></div><div class="lv-bar"><i style="width:${Math.round(L.prog*100)}%"></i></div><div class="sub" style="font-size:11px">${L.n===0?'会ったときにスマホを重ねてリンクすると、レベルが上がります':L.next?`次は「${L.next}」 ・ ${L.n}回リンク`:`最高レベル ・ ${L.n}回リンク`}</div></div></div>`;}
 function lkCard(p){const h=linkHistory(p.id);if(!h.length)return '';const first=h[h.length-1],last=h[0];const ph=h.slice(0,4).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));const ago=last.off===0?'今日':last.off+'日前';const tl=h.find(x=>x.title);
   return `<div class="lkcard"><div class="lkc-h"><i class="lkm" aria-hidden="true"></i><b>${esc(p.name)}との1年</b></div><div class="lkc-m n${ph.length}">${ph.map(u=>`<img src="${u}" alt="">`).join('')}</div>${(()=>{const L=linkLv(p.id);return `<div class="lkc-n"><span class="lkc-lv" style="color:${L.color}">Lv.${L.lv}</span> ${L.name} <span style="opacity:.7;font-weight:400">・ ${h.length}回リンク</span></div>`;})()}<div class="lkc-s">はじめて ${fmtD(offDate(first.off))} ・ 最後 ${ago}</div>${tl?`<div class="lkc-t">「${esc(tl.title)}」</div>`:''}</div>`;}
 function rerenderLink(){if(composeMode==='link'&&$('.pbody'))$('.pbody').innerHTML=composePage();}
