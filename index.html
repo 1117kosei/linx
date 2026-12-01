@@ -369,6 +369,20 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .live-row::-webkit-scrollbar{display:none}
 .card.live{flex:none;min-width:150px;display:grid;gap:4px;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line))}
 .lv-av{display:flex}.lv-av .av+.av{margin-left:-10px;box-shadow:0 0 0 2px var(--surface)}
+.pstory.la .ps-center.ps-lk{margin-bottom:220px;gap:12px}
+.pstory.la .memv-prev,.pstory.la .memv-next{bottom:230px}
+.lkcard{width:230px;border-radius:22px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);padding:12px;display:grid;gap:6px;text-align:left;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.lkc-h{display:flex;align-items:center;gap:6px;font-size:14px}
+.lkc-m{display:grid;gap:4px;grid-template-columns:1fr 1fr;border-radius:14px;overflow:hidden}
+.lkc-m img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.lkc-m.n1{grid-template-columns:1fr}.lkc-m.n1 img{aspect-ratio:4/3}
+.lkc-m.n3 img:first-child{grid-column:span 2;aspect-ratio:2/1}
+.lkc-n{font-size:13px;font-weight:700}.lkc-big{font-family:var(--f-latin);font-size:26px;font-weight:800;margin-right:3px;color:#fff}
+.lkc-s{font-size:11px;opacity:.8;margin-top:-4px}
+.lkc-t{font-size:12px;opacity:.9}
+.ps-lkt{justify-self:center;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:12.5px;padding:7px 14px}
+.ps-lkt.on{background:#fff;color:#111;border-color:#fff}
+.ps-lkt.on .lkm{filter:brightness(.2)}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
 .ps-tabs button{border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px}
 .ps-tabs button.on{background:#fff;color:#111}
@@ -811,7 +825,7 @@ function profileHeader(p,actions){
       ${n===0?'<span class="ph-crown">👑 今日が誕生日</span>':''}
       <div class="ph-over"><div class="ph-name">${esc(p.name)}<span class="ph-fire">🔥${s.st}</span>${relBadge(p)}</div><div class="ph-handle">@${esc(mine?(me.handle||'your_id'):p.id)} ・ 🎂 ${md(p)}${p.group?' ・ '+esc(p.group):''}</div>${p.bio?`<div class="ph-obio">${esc(p.bio)}</div>`:''}</div>
     </div>
-    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span></div>
+    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span>${mine?'':(()=>{const h=linkHistory(p.id);return h.length?`<span><b>${h.length}</b> リンク</span>`:'';})()}</div>
     ${badges.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${badges.map(b=>`<span class="chip gold">${b[1]} ${b[2]}</span>`).join('')}</div>`:''}
     <div class="ph-actions">${actions}</div>
   </div>`;
@@ -997,6 +1011,13 @@ function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false
   const listen=()=>addEventListener('devicemotion',mot);
   if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listen();}).catch(()=>{});}else listen();
   clearTimeout(linkTimer);linkTimer=setTimeout(go,3500);/* デモ: 振れない端末でも3.5秒で進む */}
+const _lh={};
+function linkHistory(id){const real=links.filter(l=>l.with===id).map(l=>({off:l.off,title:l.title,img:l.img}));
+  if(!_lh[id]){const f=byId(id);const n=f&&isClose(f)?hnum('lkn'+id,5,14):hnum('lkn'+id,0,4);const arr=[];for(let i=0;arr.length<n&&i<60;i++){const o=i===0?hnum(id+'lo0',3,21):hnum(id+'lo'+i,26,360);if(arr.some(x=>Math.abs(x.off-o)<3))continue;const pp=PAST_POOL[hnum(id+'lt'+i,0,PAST_POOL.length-1)];arr.push({off:o,title:hnum(id+'lz'+i,0,2)?pp[0]:'',ph:PIN_PH[hnum(id+'lp'+i,0,4)]});}_lh[id]=arr;}
+  return [...real,..._lh[id]].sort((a,b)=>a.off-b.off);}
+const lkAttach={};
+function lkCard(p){const h=linkHistory(p.id);if(!h.length)return '';const first=h[h.length-1],last=h[0];const ph=h.slice(0,4).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));const ago=last.off===0?'今日':last.off+'日前';const tl=h.find(x=>x.title);
+  return `<div class="lkcard"><div class="lkc-h"><i class="lkm" aria-hidden="true"></i><b>${esc(p.name)}との1年</b></div><div class="lkc-m n${ph.length}">${ph.map(u=>`<img src="${u}" alt="">`).join('')}</div><div class="lkc-n"><span class="lkc-big">${h.length}</span>回リンク</div><div class="lkc-s">はじめて ${fmtD(offDate(first.off))} ・ 最後 ${ago}</div>${tl?`<div class="lkc-t">「${esc(tl.title)}」</div>`:''}</div>`;}
 function rerenderLink(){if(composeMode==='link'&&$('.pbody'))$('.pbody').innerHTML=composePage();}
 function pslotHTML(){return rImgDraft?`<div class="pslot has"><img src="${rImgDraft}" alt="今日の写真"><button type="button" class="pclr" id="r-img-clear" aria-label="写真をはずす">×</button><label for="r-img" class="pre">📸 撮りなおす</label></div>`
  :`<div class="pslot"><div class="pempty"><label for="r-img" class="pshoot" aria-label="今撮る">📸</label><b>今日の1枚を撮ろう</b><span class="sub" style="font-size:12px;margin-top:-8px">空でも、机でも、足元でもOK</span><label for="r-img2" class="ppick">🖼 今日撮った写真から選ぶ</label><button type="button" class="pdemo" id="r-demo">（デモ用の写真を使う）</button></div></div>`;}
@@ -1072,13 +1093,13 @@ function openMem(i){
     <img src="${m.img}" alt="${esc(m.title)}">
     <div class="memv-txt"><div class="memv-title">${esc(m.title)}</div>${m.text?`<p>${esc(m.text)}</p>`:''}</div>
     <button class="memv-prev" id="mem-prev" aria-label="前へ"></button><button class="memv-next" id="mem-next" aria-label="次へ"></button></div>`;
-  }else{const p=it.p,n=daysUntil(p),done=wrote[p.id];if(psPid!==p.id){psPid=p.id;psMode='wish';}const gm=psMode==='gift',wl=(wishlists[p.id]||[]).length;
-    $('#page-root').innerHTML=`<div class="memv pstory ${gm?'gm':''}" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんの誕生日カード" style="--pc:${p.color}">${bars}
+  }else{const p=it.p,n=daysUntil(p),done=wrote[p.id];if(psPid!==p.id){psPid=p.id;psMode='wish';}const gm=psMode==='gift',wl=(wishlists[p.id]||[]).length;const lh=linkHistory(p.id).length;if(lkAttach[p.id]===undefined)lkAttach[p.id]=lh>0;const la=lh>0&&lkAttach[p.id]&&!gm&&!done;
+    $('#page-root').innerHTML=`<div class="memv pstory ${gm?'gm':''} ${la?'la':''}" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんの誕生日カード" style="--pc:${p.color}">${bars}
     <div class="memv-top"><button class="ps-who" data-storyperson="${p.id}">${av(p,'sm')}<b>${esc(p.name)}</b><span>${n===0?'今日が誕生日':'あと'+n+'日 ・ '+md(p)}</span></button><button id="mem-close" aria-label="閉じる">×</button></div>
-    <div class="ps-center">${n===0?'<div class="ps-crown">👑</div>':''}<div class="ps-ini">${p.img?`<img src="${p.img}" alt="">`:esc(p.name[0])}</div>
+    ${la?`<div class="ps-center ps-lk"><div class="ps-msg" style="font-size:17px">${n===0?`${esc(p.name)}さん、今日が誕生日！`:`${esc(p.name)}さんの誕生日まで あと${n}日`}</div>${lkCard(p)}<div class="ps-sub" style="font-size:12px">このカードが寄せ書きと一緒に届きます</div></div>`:''}<div class="ps-center" ${la?'hidden':''}>${n===0?'<div class="ps-crown">👑</div>':''}<div class="ps-ini">${p.img?`<img src="${p.img}" alt="">`:esc(p.name[0])}</div>
       <div class="ps-msg">${n===0?`${esc(p.name)}さん、今日が誕生日！`:`${esc(p.name)}さんの誕生日まで あと${n}日`}</div>
       <div class="ps-sub">${p===star?wishCount()+'人がお祝い中':n===0?'まだお祝いが少なめです':'寄せ書きは当日に届きます'}</div></div>
-    <div class="ps-bottom"><div class="ps-tabs" role="tablist"><button type="button" role="tab" data-psmode="wish" class="${gm?'':'on'}" aria-selected="${!gm}">✍️ 寄せ書き${done?' ✓':''}</button><button type="button" role="tab" data-psmode="gift" class="${gm?'on':''}" aria-selected="${gm}">🎁 プレゼント${wl?`<span class="ps-cnt">${wl}</span>`:''}</button></div>${gm?giftPanel(p,n):done?`<div class="ps-done">✓ 寄せ書きを${n===0?'送りました':'予約しました'}</div>`:`<div class="stamps" role="group" aria-label="スタンプ">${['🎉','🎂','💐','🎁','✨'].map(s=>`<button type="button" class="${s===curStamp?'on':''}" data-stamp="${s}" aria-pressed="${s===curStamp}">${s}</button>`).join('')}</div>
+    <div class="ps-bottom"><div class="ps-tabs" role="tablist"><button type="button" role="tab" data-psmode="wish" class="${gm?'':'on'}" aria-selected="${!gm}">✍️ 寄せ書き${done?' ✓':''}</button><button type="button" role="tab" data-psmode="gift" class="${gm?'on':''}" aria-selected="${gm}">🎁 プレゼント${wl?`<span class="ps-cnt">${wl}</span>`:''}</button></div>${gm?giftPanel(p,n):done?`<div class="ps-done">✓ 寄せ書きを${n===0?'送りました':'予約しました'}</div>`:`${lh?`<button type="button" class="ps-lkt ${lkAttach[p.id]?'on':''}" data-lkatt="${p.id}" aria-pressed="${!!lkAttach[p.id]}"><i class="lkm" aria-hidden="true"></i>${lkAttach[p.id]?'✓ ':''}リンクの思い出を添える ・ ${lh}回</button>`:''}<div class="stamps" role="group" aria-label="スタンプ">${['🎉','🎂','💐','🎁','✨'].map(s=>`<button type="button" class="${s===curStamp?'on':''}" data-stamp="${s}" aria-pressed="${s===curStamp}">${s}</button>`).join('')}</div>
       <form id="story-wish" data-to="${p.id}" class="ps-form"><label for="sw-text" class="sub" hidden>メッセージ</label><input type="text" id="sw-text" placeholder="${esc(p.name)}さんへ寄せ書き…" autocomplete="off"><button class="btn sm" type="submit">${n===0?'送る':'予約'}</button></form>`}</div>
     <button class="memv-prev" id="mem-prev" aria-label="前へ"></button><button class="memv-next" id="mem-next" aria-label="次へ"></button></div>`;
   }
@@ -1370,6 +1391,7 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-backday]')){openDay(calSel);return;}
   if(t.closest('#wl-toggle')){const w=$('#wl'),b=t.closest('#wl-toggle');w.hidden=!w.hidden;b.setAttribute('aria-expanded',!w.hidden);if(!w.hidden)w.scrollIntoView({behavior:'smooth',block:'start'});return;}
   const rs=t.closest('[data-reserve]'); if(rs){const [id,i]=rs.dataset.reserve.split('|');const it=wishlists[id][+i];it.by=it.by==='me'?null:'me';$('#wl-items').innerHTML=wlHTML(id);toast(it.by?'贈る予定にしました（本人には見えません）':'予定を取り消しました');return;}
+  const lka=t.closest('[data-lkatt]'); if(lka){const id=lka.dataset.lkatt;lkAttach[id]=!lkAttach[id];openMem(memIdx);return;}
   const psm=t.closest('[data-psmode]'); if(psm){psMode=psm.dataset.psmode;openMem(memIdx);return;}
   const sg=t.closest('[data-sgift]'); if(sg){const [id,i]=sg.dataset.sgift.split('|');const it=wishlists[id][+i];it.by=it.by==='me'?null:'me';openMem(memIdx);toast(it.by?`🎁 「${it.t}」を贈る予定にしました（本人には見えません）`:'予定を取り消しました');return;}
   const sge=t.closest('[data-segift]'); if(sge){const [id,i]=sge.dataset.segift.split('|');const a=gave[id]=gave[id]||[];const k=a.indexOf(+i);if(k>=0){a.splice(k,1);toast('取り消しました');}else{a.push(+i);toast(`${EGIFTS[+i].e} ${byId(id).name}さんに${EGIFTS[+i].t}を${daysUntil(byId(id))===0?'贈りました':'予約しました'}`);}openMem(memIdx);return;}
@@ -1412,7 +1434,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();links.unshift({with:linkWith,off:0,title:tt,img:lImgDraft,live:linkLive});linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
   if(e.target.id==='report-form'){if(postedToday()){toast('今日はもう投稿しました');return;}const kt=$('#k-title').value.trim();if(!rImgDraft){toast('今日の写真を1枚撮ってください');return;}if(!kt){toast('タイトルを入れてください');$('#k-title').focus();return;}const v=$('#report-text').value.trim();const img=rImgDraft;rImgDraft=null;reports.unshift({id:Date.now(),title:kt,from:'me',day:0,t:'たった今',text:v,img,topic:false,vis:$('#report-vis').value,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});const st=myStreak+1;const b=BADGES.find(x=>x[0]===st);closePage();tab='report';window.scrollTo(0,0);if(b&&!myBadges.includes(b)){myBadges.push(b);render();confetti();toast(`${b[1]} ${b[2]}バッジをゲット！友達の今日の投稿も見られるようになりました`);}else{render();confetti();toast('今日の投稿ができました！友達の投稿も見られます');}return;}
   if(e.target.id==='compose'){const v=$('#compose-text').value.trim();if(!v){toast('投稿する内容を書いてください');return;}posts.unshift({id:Date.now(),from:'me',t:'たった今',text:v,re:{'🎉':0,'❤️':0,'🎂':0}});render();toast('投稿しました');}
-  if(e.target.id==='story-wish'){const id=e.target.dataset.to,p=byId(id),txt=$('#sw-text').value.trim()||'おめでとう！';wrote[id]=1;if(id===star.id){wishes.unshift({from:'me',stamp:curStamp,text:txt});confetti();}toast(daysUntil(p)===0?p.name+'さんに寄せ書きを送りました':p.name+'さんの誕生日に届くよう予約しました');openMem(memIdx+1);return;}
+  if(e.target.id==='story-wish'){const id=e.target.dataset.to,p=byId(id),txt=$('#sw-text').value.trim()||'おめでとう！';wrote[id]=1;if(id===star.id){wishes.unshift({from:'me',stamp:curStamp,text:txt});confetti();}const wc=lkAttach[id]&&linkHistory(id).length?`と「${p.name}との1年」カード`:'';toast(daysUntil(p)===0?`${p.name}さんに寄せ書き${wc}を送りました`:`${p.name}さんの誕生日に寄せ書き${wc}が届くよう予約しました`);openMem(memIdx+1);return;}
   if(e.target.id==='chat-form'){const c=chats.find(x=>x.id===e.target.dataset.chat);const v=$('#chat-text').value.trim();if(!v)return;c.msgs.push(['me',v]);c.t='たった今';openChat(c.id,false);setTimeout(()=>{const i=$('#chat-text');if(i)i.focus();},0);return;}
   if(e.target.id==='add-form'){const v=$('#add-id').value.trim();toast(v?`@${v} さんに友達申請を送りました`:'ユーザーIDを入力してください');$('#add-id').value='';}
   if(e.target.id==='wl-form'){const t=$('#wl-name').value.trim();if(!t){toast('欲しいものを入力してください');return;}wishlists.me.push({t,p:$('#wl-price').value.trim()});pageFor('mywl',false);toast('欲しいものリストに追加しました');}
