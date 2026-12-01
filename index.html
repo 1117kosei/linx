@@ -519,6 +519,15 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .hring.land{animation:hland 1.3s ease-out forwards}
 @keyframes hland{0%{transform:scale(1.9) rotate(-40deg);opacity:.4}25%{transform:none;opacity:1}75%{transform:none;opacity:1}100%{transform:translateY(30px) scale(.5);opacity:0}}
 .hring.flying{position:fixed;z-index:90;pointer-events:none;width:38px;height:38px;margin:-19px 0 0 -19px;border-width:6px}
+.hring.flying.toss{transition:left .42s cubic-bezier(.2,.8,.3,1),top .42s cubic-bezier(.2,.8,.3,1),width .42s cubic-bezier(.3,1.3,.5,1),height .42s cubic-bezier(.3,1.3,.5,1),margin .42s cubic-bezier(.3,1.3,.5,1),border-width .42s;transform:rotate(360deg);box-shadow:0 0 0 2px rgba(255,255,255,.25),0 6px 30px rgba(0,0,0,.5)}
+.hring.flying.pop{animation:rpop .35s ease-out forwards}
+@keyframes rpop{to{transform:rotate(360deg) scale(1.25);opacity:0}}
+.rburst{position:fixed;z-index:91;width:0;height:0;pointer-events:none}
+.rburst i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--rc);transform:rotate(var(--a)) translateX(var(--rs)) scale(1);animation:rb .65s ease-out forwards}
+.rburst i:nth-child(even){background:#fff;width:7px;height:7px;margin:-3.5px}
+@keyframes rb{to{transform:rotate(var(--a)) translateX(calc(var(--rs) * 1.45 * var(--d))) scale(0);opacity:0}}
+.rchain i.drop{animation:rdrop .5s .1s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes rdrop{0%{transform:translateY(-40px) scale(1.6);opacity:0}100%{transform:none;opacity:1}}
 .hring.flying.go{transition:left .35s cubic-bezier(.2,.8,.3,1),top .35s cubic-bezier(.2,.8,.3,1),transform .35s;transform:scale(.8) rotate(200deg)}
 .ringtok{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;touch-action:none;cursor:grab}
 .ringtok::after{content:"";width:22px;height:22px;border-radius:50%;border:4px solid #fff;box-sizing:border-box}
@@ -1095,7 +1104,7 @@ reports.forEach(r=>{if(!r.img||r.from==='me')return;const pool=friends.filter(f=
 const ringEl=g=>`<i class="hring" style="left:${g.x}%;top:${g.y}%;--rc:${g.c}"></i>`;
 /* 輪は写真の上に残さない（見づらくなるため）。当たった瞬間だけ見せて、写真の下の鎖に並べる */
 function ringsHTML(r){return '<div class="rings"></div>';}
-function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>`<i style="--rc:${g.c}"></i>`).join('')}${nr?'':'<i class="empty"></i>'}<b>${nr}</b></span><span>〰 波紋 <b>${np}</b></span>${np?`<button type="button" class="ripplay" data-ripplay="${r.id}">波紋を再生</button>`:''}<span class="sub rxhint">写真をタップで波紋・右下の輪をはじいて投げる</span></div>`;}
+function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>`<i style="--rc:${g.c}"></i>`).join('')}${nr?'':'<i class="empty"></i>'}<b>${nr}</b></span><span>〰 波紋 <b>${np}</b></span>${np?`<button type="button" class="ripplay" data-ripplay="${r.id}">波紋を再生</button>`:''}<span class="sub rxhint">右下の輪を写真へはじいて投げる・写真をタップで波紋</span></div>`;}
 function updRx(id){const r=reports.find(x=>String(x.id)===String(id));const el=$('#rx-'+id);if(r&&el)el.outerHTML=rxStat(r);}
 /* 写真のどこに当たったか→誰の側か（同時シャッターの並びと同じ） */
 function whoAt(r,x,y){const u=byId(r.from),G=[u,...(r.with||[]).map(byId).filter(Boolean)],k=G.length;if(k===1)return u;if(k===2)return G[y<50?0:1];
@@ -1104,17 +1113,15 @@ function spawnRipple(wrap,x,y,c,big){const l=wrap.querySelector('.ripl');if(!l)r
 let ringDrag=null;
 document.addEventListener('pointerdown',e=>{const tok=e.target.closest('.ringtok');if(!tok)return;e.preventDefault();const fl=document.createElement('i');fl.className='hring flying';fl.style.setProperty('--rc',me.color);document.body.appendChild(fl);ringDrag={id:tok.dataset.ring,tok,fl,pts:[[e.clientX,e.clientY,performance.now()]]};fl.style.left=e.clientX+'px';fl.style.top=e.clientY+'px';tok.classList.add('held');try{tok.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!ringDrag)return;ringDrag.pts.push([e.clientX,e.clientY,performance.now()]);if(ringDrag.pts.length>6)ringDrag.pts.shift();ringDrag.fl.style.left=e.clientX+'px';ringDrag.fl.style.top=e.clientY+'px';});
+/* 離したら大きな輪が写真全体にかかり、弾けて、小さな輪になって下の鎖につながる */
 document.addEventListener('pointerup',e=>{if(!ringDrag)return;const d=ringDrag;ringDrag=null;d.tok.classList.remove('held');const wrap=d.tok.closest('.rwrap'),rc=wrap.getBoundingClientRect();
-  const a=d.pts[0],b=[e.clientX,e.clientY,performance.now()],dt=Math.max(16,b[2]-a[2]);let vx=(b[0]-a[0])/dt,vy=(b[1]-a[1])/dt;const sp=Math.hypot(vx,vy);
-  let tx=b[0]+vx*140,ty=b[1]+vy*140;
-  if(sp<.15&&!(b[0]>rc.left&&b[0]<rc.right&&b[1]>rc.top&&b[1]<rc.bottom)){/* はじいていない＝デモ用にランダムに投げる */tx=rc.left+rc.width*(.25+Math.random()*.5);ty=rc.top+rc.height*(.2+Math.random()*.6);}
-  const inside=tx>rc.left&&tx<rc.right&&ty>rc.top&&ty<rc.bottom;
-  d.fl.classList.add('go');d.fl.style.left=tx+'px';d.fl.style.top=ty+'px';
-  setTimeout(()=>{d.fl.remove();if(!inside){toast('外れた！もう一回はじいてみて');return;}
-    const r=reports.find(x=>String(x.id)===String(d.id));const x=Math.round((tx-rc.left)/rc.width*100),y=Math.round((ty-rc.top)/rc.height*100);
-    (ringsOn[d.id]=ringsOn[d.id]||[]).push({x,y,c:me.color,who:'me'});const rr=wrap.querySelector('.rings');if(rr){rr.insertAdjacentHTML('beforeend',ringEl({x,y,c:me.color}).replace('hring','hring land'));const el=rr.lastElementChild;setTimeout(()=>el&&el.remove(),1300);}
-    spawnRipple(wrap,x,y,me.color,true);if(navigator.vibrate)navigator.vibrate([10,30,40]);audioUnlock();linxChime(1);
-    const w=whoAt(r,x,y);toast(w.id==='me'?'自分に輪がかかった':`${w.name}に輪がかかった！`);updRx(d.id);},360);});
+  const r=reports.find(x=>String(x.id)===String(d.id));const cx=rc.left+rc.width/2,cy=rc.top+rc.height/2,size=Math.min(rc.width,rc.height)*.92;
+  d.fl.classList.add('toss');d.fl.style.cssText+=`;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;margin:${-size/2}px 0 0 ${-size/2}px;border-width:${Math.round(size/14)}px`;
+  setTimeout(()=>{/* 弾ける */d.fl.classList.add('pop');const ps=document.createElement('div');ps.className='rburst';ps.style.cssText=`left:${cx}px;top:${cy}px;--rc:${me.color};--rs:${size/2}px`;ps.innerHTML=Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${.85+Math.random()*.4}"></i>`).join('');document.body.appendChild(ps);
+    if(navigator.vibrate)navigator.vibrate([10,30,50]);audioUnlock();linxChime(1);spawnRipple(wrap,50,50,me.color,true);
+    setTimeout(()=>{d.fl.remove();ps.remove();},700);
+    (ringsOn[d.id]=ringsOn[d.id]||[]).push({x:50,y:50,c:me.color,who:'me'});updRx(d.id);const last=document.querySelector(`#rx-${d.id} .rchain i:last-of-type`);if(last)last.classList.add('drop');
+    const G=[byId(r.from),...(r.with||[]).map(byId).filter(Boolean)].filter(x=>x.id!=='me');toast(G.length?`${names(G)}に輪をかけた！`:'輪をかけた！');},420);});
 function reportCard(r,locked){
   const u=byId(r.from);const isMe=r.from==='me';const W=(r.with||[]).map(byId).filter(Boolean);
   return `<article class="card post ${locked?'locked':''} ${W.length?'co':''}">
