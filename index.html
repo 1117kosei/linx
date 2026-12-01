@@ -1141,15 +1141,17 @@ function linkRow(l){const ws=l.ws||[l.with],G=ws.map(byId).filter(Boolean),f=G[0
 function liveHTML(){const mine=groupLinks(links.filter(l=>l.off===0&&l.live)).map(l=>({a:'me',bs:l.ws,t:'たった今',title:l.title}));const all=[...mine,...liveNow];if(!all.length)return '';
   return `<section class="sec"><div class="sec-h"><h2>🔗 いまいっしょ</h2><span class="sub">${all.length}組</span></div><div class="live-row">${all.map(x=>{const a=x.a==='me'?me:byId(x.a),B=(x.bs||[x.b]).map(byId).filter(Boolean);return `<div class="card live"><div class="lv-av">${av(a,'sm')}${B.map(b=>av(b,'sm')).join('')}</div><div class="name" style="font-size:13px">${esc(a.name)} × ${esc(names(B))}</div><div class="sub" style="font-size:11px">${x.title?esc(x.title)+' ・ ':''}${x.t}にリンク</div></div>`;}).join('')}</div></section>`;}
 let _ac=null;function audioUnlock(){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();}catch(e){}}
-/* Linxのチャイム（リンクの瞬間・通知で同じ音）: 「カ・チ・リーン」＝輪が2回当たって、はまって鳴る。
-   金属っぽいベル（FM合成）で短短長のリズム。人数が多いとリーンに音が重なる */
+/* Linxのチャイム（リンクの瞬間・通知で同じ音）: 「カ・チ・リーン」＝輪が2回当たって、はまって鳴る金属ベル（短短長）。
+   何人かでリンクすると、全員のスマホが同じチャイムを高さだけ変えて鳴らし、その場で和音になる（デモでは全員分をまとめて鳴らす） */
+const CHIME_STEPS=[0,4,7,12,16,19];/* ド・ミ・ソ・ド・ミ・ソ（1人目からこの順に割り当て） */
+function chimeOne(out,t0,semi,vol){const k=Math.pow(2,semi/12);
+  const bell=(f,at,dur,v,ratio,idx)=>{f*=k;const c=_ac.createOscillator(),m=_ac.createOscillator(),mg=_ac.createGain(),g=_ac.createGain();c.frequency.value=f;m.frequency.value=f*ratio;mg.gain.setValueAtTime(f*idx,t0+at);mg.gain.exponentialRampToValueAtTime(f*.05,t0+at+dur*.6);m.connect(mg).connect(c.frequency);g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(v*vol,t0+at+.006);g.gain.exponentialRampToValueAtTime(.0008,t0+at+dur);c.connect(g).connect(out);c.start(t0+at);m.start(t0+at);c.stop(t0+at+dur+.05);m.stop(t0+at+dur+.05);};
+  bell(1975.5,0,.07,.18,1.41,6);   /* カ */
+  bell(2349.3,.09,.07,.18,1.41,6); /* チ */
+  bell(1046.5,.22,1.6,.24,3.5,2.2);/* リーン */
+  bell(1568,.22,1.3,.08,3.5,1.6);}
 function linxChime(n=1){if(!_ac)return;const t0=_ac.currentTime+.02,out=_ac.createGain();out.gain.value=.9;out.connect(_ac.destination);
-  const bell=(f,at,dur,vol,ratio=3.5,idx=3)=>{const c=_ac.createOscillator(),m=_ac.createOscillator(),mg=_ac.createGain(),g=_ac.createGain();c.frequency.value=f;m.frequency.value=f*ratio;mg.gain.setValueAtTime(f*idx,t0+at);mg.gain.exponentialRampToValueAtTime(f*.05,t0+at+dur*.6);m.connect(mg).connect(c.frequency);g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(vol,t0+at+.006);g.gain.exponentialRampToValueAtTime(.0008,t0+at+dur);c.connect(g).connect(out);c.start(t0+at);m.start(t0+at);c.stop(t0+at+dur+.05);m.stop(t0+at+dur+.05);};
-  bell(2637,0,.07,.18,1.41,6);           /* カ */
-  bell(3136,.09,.07,.18,1.41,6);         /* チ */
-  bell(1318.5,.22,1.6,.22,3.5,2.2);      /* リーン */
-  bell(1975.5,.22,1.3,.10,3.5,1.6);      /* 5度上を薄く重ねる */
-  const add=[1568,2349.3,1046.5,2637];for(let i=0;i<Math.min(n-1,4);i++)bell(add[i],.27+i*.05,1.3,.07,3.5,1.4);}
+  const k=Math.min(n,CHIME_STEPS.length),vol=1/Math.sqrt(k);for(let i=0;i<k;i++)chimeOne(out,t0+i*.012,CHIME_STEPS[i],vol);}
 const clickSound=n=>linxChime(n);
 function snapFX(){setTimeout(()=>{if(linkStep!=='snap')return;if(navigator.vibrate)navigator.vibrate([12,40,70]);clickSound(linkGroup.length+1);const w=$('.snapv');if(w)w.classList.add('hit');},520);}
 function startShake(){audioUnlock();linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;linkGroup=[];linkTitleDraft='';if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkGroup.push(np.id);}else{[0,1].forEach(()=>{const id=pickNearby();if(id)linkGroup.push(id);});}linkWith=linkGroup[0];linkStep='snap';rerenderLink();snapFX();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='snap')return;linkStep='found';rerenderLink();},1500);},1600);};
