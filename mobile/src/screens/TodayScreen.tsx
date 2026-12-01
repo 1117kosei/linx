@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from '../store';
+import { Measurable, useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
@@ -117,7 +117,9 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
         {post.title || 'きょうの投稿'}
       </Text>
       {post.text ? <Text style={{ color: C.ink, lineHeight: 22 }}>{post.text}</Text> : null}
-      <View style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' ? 3 / 4 : 4 / 3, borderRadius: 14, overflow: 'hidden' }}>
+      <Animated.View ref={(r) => { st.photoRefs.current[post.id] = r as unknown as Measurable | null; }}
+        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' ? 3 / 4 : 4 / 3, borderRadius: 14, overflow: 'hidden',
+          transform: [{ scale: burst.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [1, 0.95, 1.01, 1] }) }] }}>
         <PhotoView photo={post.photo} labels={post.photo.kind === 'composite' ? [u.name, ...W.map((w) => w.name)] : undefined} />
         {burstShape && (
           <Animated.View
@@ -130,7 +132,7 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
             <ShapeIcon shape={burstShape} size={240} color={C.accent} stroke={8} />
           </Animated.View>
         )}
-      </View>
+      </Animated.View>
       <ReactionChain post={post} />
     </Card>
   );

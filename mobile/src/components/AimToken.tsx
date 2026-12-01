@@ -1,10 +1,10 @@
-import React, { useMemo, useRef } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { chime, fx } from '../fx';
-import { Friend, SHAPE_LABEL } from '../data';
+import { Friend, Shape, SHAPE_LABEL } from '../data';
 import { ShapeIcon } from './ui';
 
 /**
@@ -20,6 +20,47 @@ export default function AimToken({ bottom }: { bottom: number }) {
   const did = useRef(false);
   const ref = useRef(st);
   ref.current = st;
+  const win = useWindowDimensions();
+  const winRef = useRef(win);
+  winRef.current = win;
+  // 投げたマーク: ＋の上から投稿の写真のまん中まで、回りながら大きくなって飛ぶ
+  const fly = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const flyT = useRef(new Animated.Value(0)).current;
+  const [flying, setFlying] = useState<Shape | null>(null);
+  const bottomRef = useRef(bottom);
+  bottomRef.current = bottom;
+
+  const land = (postId: string, shape: Shape) => {
+    const s = ref.current, p = s.posts.find((x) => x.id === postId);
+    if (!p) return;
+    const prev = s.react(p.id, shape);
+    s.fire(p.id, shape);
+    fx.pop();
+    chime(1);
+    const G = [p.from, ...p.with].filter((id) => id !== 'me').map(s.friend).filter((f): f is Friend => !!f);
+    const L = SHAPE_LABEL[shape];
+    s.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : G.length ? `${s.names(G.map((f) => f.id))}に${L}を送った！` : `${L}を送った！`);
+  };
+
+  const toss = (postId: string, shape: Shape, power: number) => {
+    const { width, height } = winRef.current;
+    const sx = width / 2, sy = height - bottomRef.current - 29;
+    const go = (tx: number, ty: number) => {
+      fly.setValue({ x: sx, y: sy - power * 0.6 });
+      flyT.setValue(0);
+      setFlying(shape);
+      fx.tap();
+      const dur = 460 - Math.min(power, 80) * 1.5;
+      Animated.parallel([
+        Animated.timing(fly.x, { toValue: tx, duration: dur, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(fly.y, { toValue: ty, duration: dur, easing: Easing.bezier(0.2, 0.9, 0.3, 1), useNativeDriver: true }),
+        Animated.timing(flyT, { toValue: 1, duration: dur, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      ]).start(() => { setFlying(null); land(postId, shape); });
+    };
+    const v = ref.current.photoRefs.current[postId];
+    if (v && v.measureInWindow) v.measureInWindow((x, y, w, h) => go(x + w / 2, y + h / 2));
+    else go(width / 2, height * 0.4);
+  };
 
   const post = st.posts.find((p) => p.id === st.target);
   const mine = post?.reactions.find((r) => r.who === 'me');
@@ -52,14 +93,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
       const s = ref.current;
       if (!did.current) {
         if (g.dy > 30 && s.target) {
-          const p = s.posts.find((x) => x.id === s.target)!;
-          const prev = s.react(p.id, s.aim);
-          s.fire(p.id, s.aim);
-          fx.pop();
-          chime(1);
-          const G = [p.from, ...p.with].filter((id) => id !== 'me').map(s.friend).filter((f): f is Friend => !!f);
-          const L = SHAPE_LABEL[s.aim];
-          s.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : G.length ? `${s.names(G.map((f) => f.id))}に${L}を送った！` : `${L}を送った！`);
+          toss(s.target, s.aim, Math.max(0, Math.min(80, g.dy)));
         } else if (Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8) {
           fx.tap();
           const nx = s.aim === 'heart' ? 'star' : 'heart';
@@ -77,14 +111,22 @@ export default function AimToken({ bottom }: { bottom: number }) {
     },
   }), [pull]);
 
-  if (!post) return null;
+  if (!post && !flying) return null;
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center' }]}>
+      {flying && (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -60, top: -60, width: 120, height: 120, alignItems: 'center', justifyContent: 'center', zIndex: 20,
+          transform: [{ translateX: fly.x }, { translateY: fly.y },
+            { scale: flyT.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+            { rotate: flyT.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+          <ShapeIcon shape={flying} size={110} color={C.accent} stroke={9} fill />
+        </Animated.View>
+      )}
       {/* 引っ張っている間のゴム */}
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: Animated.subtract(bottom + 29, pull), height: pull, width: 2, alignItems: 'center' }}>
         <Svg width={2} height="100%"><Line x1={1} y1={0} x2={1} y2="100%" stroke={C.accent} strokeWidth={2} strokeDasharray="3 3" /></Svg>
       </Animated.View>
-      <Animated.View
+      {post && <Animated.View
         {...pan.panHandlers}
         accessibilityRole="button"
         accessibilityLabel={mine ? `${SHAPE_LABEL[mine.shape]}を送りました。長押しで取り消し` : `${SHAPE_LABEL[st.aim]}を送る。下に引っ張って離す。タップで切り替え`}
@@ -93,7 +135,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
         }]}
       >
         <ShapeIcon shape={st.aim} size={32} color={mine ? C.accent : '#fff'} stroke={11} fill={!!mine} />
-      </Animated.View>
+      </Animated.View>}
     </View>
   );
 }

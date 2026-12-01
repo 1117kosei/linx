@@ -10,6 +10,9 @@ type Store = {
   chats: Record<string, ChatMessage[]>;
   toast: string | null;
   wishes: Record<string, Wish[]>;
+  /** プロフィールのピン留め（'a:記念日id' か 'p:投稿id'、最大6個） */
+  pins: string[];
+  togglePin: (key: string) => boolean;
   addWish: (to: string, stamp: string, text: string) => void;
   friend: (id: string) => Friend | undefined;
   history: (id: string) => LinkRecord[];
@@ -27,8 +30,12 @@ type Store = {
   aim: Shape;
   setAim: (s: Shape) => void;
   burst: { postId: string; shape: Shape; k: number } | null;
+  /** 投稿の写真の場所（投げたマークの行き先を測る） */
+  photoRefs: React.MutableRefObject<Record<string, Measurable | null>>;
   fire: (postId: string, shape: Shape) => void;
 };
+
+export type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
 
 const Ctx = createContext<Store | null>(null);
 
@@ -40,11 +47,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [annivs, setAnnivs] = useState(seed.annivs);
   const [chats, setChats] = useState(seed.chats);
   const [wishes, setWishes] = useState(seed.wishes);
+  const [pins, setPins] = useState<string[]>(() => seed.annivs.filter((a) => a.who === 'me').map((a) => `a:${a.id}`));
+  const togglePin = useCallback((key: string) => {
+    if (pins.includes(key)) { setPins(pins.filter((k) => k !== key)); return true; }
+    if (pins.length >= 6) return false;
+    setPins([...pins, key]);
+    return true;
+  }, [pins]);
   const [toast, setToast] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [aim, setAim] = useState<Shape>('heart');
   const [burst, setBurst] = useState<Store['burst']>(null);
   const fire = useCallback((postId: string, shape: Shape) => setBurst({ postId, shape, k: Date.now() }), []);
+  const photoRefs = useRef<Record<string, Measurable | null>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const friend = useCallback((id: string) => (id === 'me' ? ME : friends.find((f) => f.id === id)), [friends]);
@@ -102,9 +117,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0);
 
   const value: Store = {
-    friends, posts, links, annivs, chats, toast, wishes, addWish, friend, history, names, postedToday,
+    friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addAnniversary, send,
-    target, setTarget, aim, setAim, burst, fire,
+    target, setTarget, aim, setAim, burst, fire, photoRefs,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

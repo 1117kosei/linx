@@ -14,7 +14,7 @@ import SkyScreen from './src/screens/SkyScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+import ProfileScreen, { FriendListScreen, MyAnnivsScreen } from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
 import AimToken from './src/components/AimToken';
 
@@ -56,6 +56,8 @@ function Root() {
               {page.kind === 'calendar' && <CalendarScreen />}
               {page.kind === 'memories' && <MemoriesScreen id={page.id} />}
               {page.kind === 'chat' && <ChatRoomScreen id={page.id} />}
+              {page.kind === 'annivs' && <MyAnnivsScreen />}
+              {page.kind === 'friends' && <FriendListScreen />}
             </View>
           )}
         </View>

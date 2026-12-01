@@ -151,7 +151,9 @@ export function makeSeed() {
   ];
 
   const annivs: Anniversary[] = [
-    { id: uid(), who: 'me', title: '付き合った日', month: 6, day: 14, emoji: '💞' },
+    { id: uid(), who: 'me', title: 'れんと付き合った日', month: 6, day: 14, emoji: '🎡' },
+    { id: uid(), who: 'me', title: 'ゆいと出会った日', month: 1, day: 27, emoji: '🍰' },
+    { id: uid(), who: 'me', title: '家族の結婚記念日', month: 2, day: 9, emoji: '💍' },
     { id: uid(), who: 'yui_yui', title: '出会った日', month: t.getMonth() + 1, day: Math.min(28, t.getDate() + 8), emoji: '🌱' },
     { id: uid(), who: 'ren_r', title: 'バンド結成', month: t.getMonth() + 1, day: Math.min(28, t.getDate() + 20), emoji: '🎸' },
   ];
