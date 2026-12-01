@@ -519,7 +519,7 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .hring.land{animation:hland 1.3s ease-out forwards}
 @keyframes hland{0%{transform:scale(1.9) rotate(-40deg);opacity:.4}25%{transform:none;opacity:1}75%{transform:none;opacity:1}100%{transform:translateY(30px) scale(.5);opacity:0}}
 .hring.flying{position:fixed;z-index:90;pointer-events:none;width:38px;height:38px;margin:-19px 0 0 -19px;border-width:6px}
-.fshape{position:fixed;z-index:90;pointer-events:none;width:40px;height:40px;margin:-20px 0 0 -20px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.5))}
+.fshape{position:fixed;z-index:90;pointer-events:none;width:56px;height:56px;margin:-28px 0 0 -28px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.5))}
 .fshape svg{width:100%;height:100%;display:block;overflow:visible}
 .fshape.toss{transition:left .42s cubic-bezier(.2,.8,.3,1),top .42s cubic-bezier(.2,.8,.3,1),width .42s cubic-bezier(.3,1.3,.5,1),height .42s cubic-bezier(.3,1.3,.5,1),margin .42s cubic-bezier(.3,1.3,.5,1),transform .42s;transform:rotate(360deg)}
 .fshape.pop{animation:rpop .35s ease-out forwards}
@@ -538,8 +538,8 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .ringtok.swap svg{animation:tswap .35s cubic-bezier(.3,1.7,.5,1)}
 @keyframes tswap{0%{transform:scale(.3) rotate(-90deg)}100%{transform:none}}
 .ringtok.held{opacity:.35}
-#fring{position:fixed;z-index:60;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(20,20,26,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:grid;place-items:center;padding:0;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-#fring svg{width:22px;height:22px}
+#fring{position:fixed;z-index:60;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(20,20,26,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:grid;place-items:center;padding:0;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#fring svg{width:34px;height:34px}
 #fring.done{background:rgba(255,255,255,.92)}
 #fring.in{animation:fin .4s cubic-bezier(.3,1.7,.5,1)}
 @keyframes fin{0%{transform:translateY(20px) scale(.3);opacity:0}100%{transform:none;opacity:1}}
@@ -1148,7 +1148,7 @@ function pickTarget(){if(tab!=='report'||$('#page-root').innerHTML||$('#sheet-ro
 function updFring(){const w=pickTarget();document.querySelectorAll('.rwrap.target').forEach(x=>{if(x!==w)x.classList.remove('target');});fTarget=w;
   const pb=document.querySelector('.postbtn');if(!w||!pb){fring.hidden=true;return;}w.classList.add('target');const mine=threwOn(w.dataset.rid),r=pb.getBoundingClientRect();
   if(fring.hidden){fring.hidden=false;fring.classList.remove('in');void fring.offsetWidth;fring.classList.add('in');}
-  fring.style.left=(r.left+r.width/2)+'px';fring.style.top=(r.top-30)+'px';fring.classList.toggle('done',!!mine);fring.innerHTML=shp(myShape,mine?me.color:'#fff',12);
+  fring.style.left=(r.left+r.width/2)+'px';fring.style.top=(r.top-40)+'px';fring.classList.toggle('done',!!mine);fring.innerHTML=shp(myShape,mine?me.color:'#fff',12);
   fring.setAttribute('aria-label',mine?`${SHAPES[mine.s][0]}を投げました。タップで形を変える、長押しで取り消し`:`${SHAPES[myShape][0]}を投げる準備。タップで形を変える。下に引っ張って離すと投げます`);}
 addEventListener('scroll',()=>requestAnimationFrame(updFring),{passive:true});['#page-root','#sheet-root'].forEach(q=>{const el=$(q);if(el)new MutationObserver(()=>requestAnimationFrame(updFring)).observe(el,{childList:true});});addEventListener('resize',()=>requestAnimationFrame(updFring));
 function cancelRing(id){const mine=threwOn(id);if(!mine)return;ringsOn[id]=(ringsOn[id]||[]).filter(g=>g.who!=='me');updRx(id);updFring();if(navigator.vibrate)navigator.vibrate(15);toast(`${SHAPES[mine.s][0]}を取り消しました`);}
