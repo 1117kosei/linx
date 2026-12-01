@@ -353,6 +353,18 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .lk-go{padding:14px 26px;font-size:16px}
 .lk-pair{display:flex;align-items:center;gap:10px}.lk-x{font-family:var(--f-latin);opacity:.6}
 .lk-found{display:flex;align-items:center;justify-content:center;gap:6px}
+.avpile{display:inline-flex}.avpile .av+.av{margin-left:-14px}.avpile .av{box-shadow:0 0 0 2px var(--bg)}
+.avpile .av.sm+.av.sm{margin-left:-12px}
+.lk-pair.grp{gap:6px}
+.lk-members{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.lkm-p{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:700}
+.lkm-p.wait{padding:6px 12px;color:var(--muted);font-weight:400}
+.lkm-x{border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:0 4px}
+.lkm-add{border:1.5px dashed var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700}
+.lk-dots{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);border-top-color:transparent;animation:lkspin .8s linear infinite}
+@keyframes lkspin{to{transform:rotate(360deg)}}
+.lvups{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.lvups .lvup span{font-size:13px;font-weight:700}
 .lk-mini .lk-rings{width:64px}
 .lk-wrap .kname,.lk-wrap #l-prev,.lk-wrap .lk-live,.lk-wrap .row{width:100%}
 .lslot-empty{display:flex;align-items:center;gap:10px;justify-content:center;padding:14px;border:1.5px dashed var(--line);border-radius:16px}
@@ -1026,39 +1038,45 @@ function reportView(){
   <section class="sec"><div class="sec-h"><h2>きのうの投稿</h2><span class="sub">${yest.length}件</span></div>${yest.map(r=>reportCard(r,false)).join('')}</section>`;
 }
 let composeMode='today';
-let linkNew=false,linkStep='idle',linkWith=null,lImgDraft=null,linkLive=true,shakeOn=false,linkTimer=null;
-const links=[{with:'mio.mio',off:3,title:'フィルム現像しに行った'},{with:'yui_yui',off:9,title:'深夜のファミレス'},{with:'ren_r',off:17,title:'はじめての遠出'},{with:'yui_yui',off:24,title:''}];
+let linkTitleDraft='',linkNew=false,linkStep='idle',linkWith=null,linkGroup=[],lImgDraft=null,linkLive=true,shakeOn=false,linkTimer=null;
+const links=[{with:'mio.mio',off:3,title:'フィルム現像しに行った',grp:'g1'},{with:'haruto.k',off:3,title:'フィルム現像しに行った',grp:'g1'},{with:'yui_yui',off:9,title:'深夜のファミレス'},{with:'ren_r',off:17,title:'はじめての遠出'},{with:'yui_yui',off:24,title:''}];
 const liveNow=[{a:'mio.mio',b:'haruto.k',t:'2時間前',title:'フットサル観戦'},{a:'sota88',b:'yui_yui',t:'40分前',title:''}];
 const linkOn=(y,m,d)=>links.filter(l=>{const x=offDate(l.off);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d;});
 const RINGS=`<svg class="lk-rings" viewBox="0 0 120 70" aria-hidden="true"><circle class="r1" cx="42" cy="35" r="26" fill="none" stroke="var(--ink)" stroke-width="7"/><circle class="r2" cx="78" cy="35" r="26" fill="none" stroke="var(--accent)" stroke-width="7"/></svg>`;
+/* 何人でも同時にリンク: 同じ回のリンクは grp でまとめる（記録と段階は1人ずつ） */
+function groupLinks(ls){const out=[],seen={};ls.forEach(l=>{if(l.grp&&seen[l.grp]){seen[l.grp].ws.push(l.with);return;}const g={...l,ws:[l.with]};if(l.grp)seen[l.grp]=g;out.push(g);});return out;}
+const names=G=>G.length<=3?G.map(f=>f.name).join('・'):`${G.slice(0,2).map(f=>f.name).join('・')}ほか${G.length-2}人`;
+const avPile=(G,cls='')=>`<span class="avpile">${G.map(f=>av(f,cls)).join('')}</span>`;
+function pickNearby(){const c=friends.filter(f=>!f.rest&&!f.pending&&!linkGroup.includes(f.id));const cl=c.filter(isClose);const pool=cl.length?cl:c;return pool.length?pool[Math.floor(Math.random()*pool.length)].id:null;}
 function linkPage(){
-  const f=linkWith&&byId(linkWith);
-  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${f.newFriend?`${esc(f.name)}と友達になった！`:`${esc(f.name)}とリンクした`}</div><div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>${(()=>{const L=linkLv(f.id);const up=LV.some(x=>x[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,40)}<b>${up?`「${L.name}」になった！`:`いまは「${L.name}」`}</b></div>`;})()}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':'2人だけの記録として残りました'}。1年後の今日、「${esc(f.name)}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
-  if(linkStep==='found')return `<form id="link-form" class="lk-wrap" style="text-align:left">
-    <div class="lk-found">${av(me)}<span class="lk-mini">${RINGS}</span>${av(f)}</div>
-    <div class="lnk-h" style="text-align:center">${esc(f.name)}が見つかりました</div>${f.pending?`<div class="chip" style="justify-self:center">✨ リンクすると友達になります${f.bio?' ・ '+esc(f.bio):''}</div>`:''}
-    <p class="sub" style="margin:-6px 0 4px;text-align:center">${esc(f.name)}のスマホにも同じ画面が出ています</p>
+  const f=linkWith&&byId(linkWith);const G=linkGroup.map(byId).filter(Boolean);
+  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);const nf=G.filter(x=>x.newFriend&&!x._seen);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${G.length>1?`${G.length+1}人でリンクした`:f.newFriend?`${esc(f.name)}と友達になった！`:`${esc(f.name)}とリンクした`}</div>${G.length>1?`<div class="lk-pair grp">${av(me)}${avPile(G)}</div><div class="sub" style="margin-top:-6px">あなた・${esc(names(G))}</div>`:`<div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>`}<div class="lvups">${G.map(x=>{const L=linkLv(x.id);const up=LV.some(v=>v[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,G.length>1?28:40)}${G.length>1?`<span>${esc(x.name)}</span>`:''}<b>${up?`「${L.name}」になった！`:`いまは「${L.name}」`}</b></div>`;}).join('')}</div>${G.length>1?'<p class="sub" style="margin:0;font-size:12px">関係の段階はひとりずつ進みます（🔒 それぞれ2人だけに見えます）</p>':''}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':(G.length>1?'リンクした人だけの記録として残りました':'2人だけの記録として残りました')}。1年後の今日、「${esc(names(G))}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
+  if(linkStep==='found'||linkStep==='more')return `<form id="link-form" class="lk-wrap" style="text-align:left">
+    <div class="lk-found">${av(me)}<span class="lk-mini">${RINGS}</span>${G.length>1?avPile(G):av(f)}</div>
+    <div class="lnk-h" style="text-align:center">${G.length>1?`${G.length}人が見つかりました`:`${esc(f.name)}が見つかりました`}</div>${G.some(x=>x.pending)?`<div class="chip" style="justify-self:center">✨ ${G.filter(x=>x.pending).map(x=>esc(x.name)).join('・')}とはリンクすると友達になります</div>`:''}
+    <div class="lk-members" role="list" aria-label="いっしょにリンクする人">${G.map(x=>`<span class="lkm-p" role="listitem">${av(x,'sm')}<span>${esc(x.name)}</span>${G.length>1?`<button type="button" class="lkm-x" data-lkrm="${x.id}" aria-label="${esc(x.name)}をはずす">×</button>`:''}</span>`).join('')}${linkStep==='more'?'<span class="lkm-p wait"><span class="lk-dots" aria-hidden="true"></span><span>さがしています…</span></span>':`<button type="button" class="lkm-add" data-lk="more">＋ ほかの人も振って追加</button>`}</div>
+    <p class="sub" style="margin:-4px 0 4px;text-align:center;font-size:12px">${G.length>1?'みんなのスマホにも同じ画面が出ています。何人でもいっしょにリンクできます':`${esc(f.name)}のスマホにも同じ画面が出ています`}</p>
     <div id="l-prev">${lslotHTML()}</div>
-    <div class="kname"><span class="kdate">${TODAY.getMonth()+1}.${TODAY.getDate()}</span><label for="l-title" class="sub" hidden>リンクのタイトル</label><input type="text" id="l-title" maxlength="24" placeholder="なにしてる？（なくてもOK）"></div>
+    <div class="kname"><span class="kdate">${TODAY.getMonth()+1}.${TODAY.getDate()}</span><label for="l-title" class="sub" hidden>リンクのタイトル</label><input type="text" id="l-title" maxlength="24" placeholder="なにしてる？（なくてもOK）" value="${esc(linkTitleDraft)}"></div>
     <label class="lk-live"><input type="checkbox" id="l-live" ${linkLive?'checked':''}><span><b>いっしょにいることを友達に表示</b><br><span class="sub">3時間だけ「きょう」に出ます。場所は出ません</span></span></label>
-    <div class="row" style="gap:8px"><button type="button" class="btn ghost" data-lk="cancel">${f.pending?'やめる':'ちがう人'}</button><button class="btn" style="flex:1" type="submit">🔗 ${f.pending?'リンクして友達になる':'リンクする'}</button></div>
+    <div class="row" style="gap:8px"><button type="button" class="btn ghost" data-lk="cancel">やめる</button><button class="btn" style="flex:1" type="submit" ${linkStep==='more'?'disabled':''}>🔗 ${G.length>1?`${G.length+1}人でリンクする`:f.pending?'リンクして友達になる':'リンクする'}</button></div>
     <input type="file" id="l-img" accept="image/*" capture="environment" hidden>
   </form>`;
   const searching=linkStep==='search'||linkStep==='wait';
   return `<div class="lk-wrap">
     <div class="lk-stage ${searching?'on':''}">${RINGS}<span class="lk-pulse" aria-hidden="true"></span></div>
     <div class="lnk-h">${linkStep==='wait'?'いっしょに軽く振って！':linkStep==='search'?'近くの友達をさがしています…':'スマホを重ねて、リンクしよう'}</div>
-    <p class="sub" style="margin:0">${linkStep==='idle'?'友達のスマホと重ねて、2台いっしょに軽く振ると、同じ時間・同じ場所にいた2人がつながります':'2台を重ねたまま、軽く1回振ってください'}</p>
+    <p class="sub" style="margin:0">${linkStep==='idle'?'友達のスマホと重ねて、いっしょに軽く振ると、同じ時間・同じ場所にいた人がつながります。何人でもOK':'2台を重ねたまま、軽く1回振ってください'}</p>
     ${linkStep==='idle'?`<button class="btn lk-go" data-lk="start">📳 リンクをはじめる</button><button class="ppick" data-lk="qr" style="border:0;background:none;color:inherit">うまくいかないときはQRコードで</button>`:`<button class="btn ghost sm" data-lk="cancel" style="justify-self:center">やめる</button>`}
     ${linkStep==='qr'?'':''}
   </div>
-  <section class="sec" style="margin-top:18px"><div class="sec-h"><h2>最近のリンク</h2></div>${links.slice().sort((a,b)=>a.off-b.off).slice(0,4).map(linkRow).join('')}</section>`;
+  <section class="sec" style="margin-top:18px"><div class="sec-h"><h2>最近のリンク</h2></div>${groupLinks(links.slice().sort((a,b)=>a.off-b.off)).slice(0,4).map(linkRow).join('')}</section>`;
 }
 function lslotHTML(){return lImgDraft?`<div class="pslot has lslot"><img src="${lImgDraft}" alt="2人の写真"><button type="button" class="pclr" id="l-img-clear" aria-label="写真をはずす">×</button></div>`:`<div class="lslot-empty"><label for="l-img" class="btn ghost sm" style="cursor:pointer">📸 2人で1枚撮る</label><button type="button" class="pdemo" id="l-demo">（デモ用の写真）</button><span class="sub" style="font-size:11px">なくてもOK</span></div>`;}
-function linkRow(l){const f=byId(l.with),d=offDate(l.off);return `<button class="card row lkrow" data-person="${f.id}">${av(f,'sm')}<div class="grow" style="text-align:left"><div class="name"><span class="kdate" style="font-size:13px">${d.getMonth()+1}.${d.getDate()}</span> ${esc(f.name)}とリンク</div>${l.title?`<div class="sub">${esc(l.title)}</div>`:''}</div><span class="lk-ico" aria-hidden="true"></span></button>`;}
-function liveHTML(){const mine=links.filter(l=>l.off===0&&l.live).map(l=>({a:'me',b:l.with,t:'たった今',title:l.title}));const all=[...mine,...liveNow];if(!all.length)return '';
-  return `<section class="sec"><div class="sec-h"><h2>🔗 いまいっしょ</h2><span class="sub">${all.length}組</span></div><div class="live-row">${all.map(x=>{const a=x.a==='me'?me:byId(x.a),b=byId(x.b);return `<div class="card live"><div class="lv-av">${av(a,'sm')}${av(b,'sm')}</div><div class="name" style="font-size:13px">${esc(a.name)} × ${esc(b.name)}</div><div class="sub" style="font-size:11px">${x.title?esc(x.title)+' ・ ':''}${x.t}にリンク</div></div>`;}).join('')}</div></section>`;}
-function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkWith=np.id;}else{const c=friends.filter(f=>isClose(f)&&!f.rest);linkWith=(c[Math.floor(Math.random()*c.length)]||friends[0]).id;}linkStep='found';rerenderLink();if(navigator.vibrate)navigator.vibrate([30,40,30]);},1600);};
+function linkRow(l){const ws=l.ws||[l.with],G=ws.map(byId).filter(Boolean),f=G[0],d=offDate(l.off);return `<button class="card row lkrow" data-person="${f.id}">${G.length>1?avPile(G,'sm'):av(f,'sm')}<div class="grow" style="text-align:left"><div class="name"><span class="kdate" style="font-size:13px">${d.getMonth()+1}.${d.getDate()}</span> ${esc(names(G))}とリンク</div>${l.title?`<div class="sub">${esc(l.title)}</div>`:''}</div><span class="lk-ico" aria-hidden="true"></span></button>`;}
+function liveHTML(){const mine=groupLinks(links.filter(l=>l.off===0&&l.live)).map(l=>({a:'me',bs:l.ws,t:'たった今',title:l.title}));const all=[...mine,...liveNow];if(!all.length)return '';
+  return `<section class="sec"><div class="sec-h"><h2>🔗 いまいっしょ</h2><span class="sub">${all.length}組</span></div><div class="live-row">${all.map(x=>{const a=x.a==='me'?me:byId(x.a),B=(x.bs||[x.b]).map(byId).filter(Boolean);return `<div class="card live"><div class="lv-av">${av(a,'sm')}${B.map(b=>av(b,'sm')).join('')}</div><div class="name" style="font-size:13px">${esc(a.name)} × ${esc(names(B))}</div><div class="sub" style="font-size:11px">${x.title?esc(x.title)+' ・ ':''}${x.t}にリンク</div></div>`;}).join('')}</div></section>`;}
+function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;linkGroup=[];linkTitleDraft='';if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkGroup.push(np.id);}else{[0,1].forEach(()=>{const id=pickNearby();if(id)linkGroup.push(id);});}linkWith=linkGroup[0];linkStep='found';rerenderLink();if(navigator.vibrate)navigator.vibrate([30,40,30]);},1600);};
   const mot=e=>{const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;const g=Math.hypot(a.x||0,a.y||0,a.z||0);if(g>22)go();};
   const listen=()=>addEventListener('devicemotion',mot);
   if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listen();}).catch(()=>{});}else listen();
@@ -1306,7 +1324,7 @@ function dayPostCard(r){const u=byId(r.from);const sum=r.sum||Object.values(r.re
   return `<article class="card dpost"><div class="row">${av(u,'sm')}<span class="name grow">${esc(u.name)}</span></div><div class="ktitle">${kd(r.title||'きょうの投稿',r.dt||'')}</div>${r.img?`<img class="rimg" src="${fakePhotoC(r.img)}" alt="${esc(u.name)}さんの写真">`:''}${r.text?`<p>${esc(r.text)}</p>`:''}<div class="retot">🎉👏🫂✨ ${sum}</div></article>`;}
 function dayPostsHTML(d){
   const o=dayOffset(d);if(o<0)return '';
-  const lks=linkOn(calY,calM,d);const lkh=lks.length?`<h3 style="margin:14px 0 6px;font-size:15px">🔗 この日リンクした人</h3>${lks.map(linkRow).join('')}`:'';
+  const lks=linkOn(calY,calM,d);const lkh=lks.length?`<h3 style="margin:14px 0 6px;font-size:15px">🔗 この日リンクした人</h3>${groupLinks(lks).map(linkRow).join('')}`:'';
   return lkh+dayPostsHTML2(d,o);}
 function dayPostsHTML2(d,o){
   const list=postsForDay(d),mine=reportedOn(calY,calM,d);
@@ -1407,7 +1425,8 @@ document.addEventListener('click',e=>{
   if(t.id==='r-img-clear'){rImgDraft=null;$('#r-prev').innerHTML=pslotHTML();return;}
   if(t.id==='r-demo'){rImgDraft=fakePhoto(...[['#7FB3D5','#2E4053','🍜'],['#F6C89F','#C98B5E','☕'],['#A8E6A3','#3E8E41','🌿']][Math.floor(Math.random()*3)]);$('#r-prev').innerHTML=pslotHTML();return;}
   if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
-  const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);{const pf=linkWith&&byId(linkWith);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}}linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
+  const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkGroup.map(byId).forEach(pf=>{if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}});linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='more'){linkTitleDraft=($('#l-title')||{}).value||'';linkStep='more';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='more')return;const id=pickNearby();if(id){linkGroup.push(id);if(navigator.vibrate)navigator.vibrate([30,40,30]);}else toast('近くにほかの友達が見つかりませんでした');linkTitleDraft=($('#l-title')||{}).value||linkTitleDraft;linkStep='found';rerenderLink();},1400);}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
+  const lkrm=t.closest('[data-lkrm]');if(lkrm){const id=lkrm.dataset.lkrm,pf=byId(id);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}linkTitleDraft=($('#l-title')||{}).value||'';linkGroup=linkGroup.filter(x=>x!==id);linkWith=linkGroup[0];rerenderLink();return;}
   if(t.id==='l-img-clear'){lImgDraft=null;$('#l-prev').innerHTML=lslotHTML();return;}
   if(t.id==='l-demo'){lImgDraft=fakePhoto('#F2B5C9','#7D92FF','🤝');$('#l-prev').innerHTML=lslotHTML();return;}
   const cm=t.closest('[data-cmode]');if(cm){composeMode=cm.dataset.cmode;linkStep='idle';$('.pbody').innerHTML=composePage();return;}
@@ -1493,7 +1512,7 @@ document.addEventListener('input',e=>{if(e.target.id==='friend-q'){friendQ=e.tar
 document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.classList.contains('cm-form')){const id=e.target.dataset.id,inp=e.target.querySelector('input'),v=inp.value.trim();if(!v)return;(comments[id]=comments[id]||[]).push({from:'me',text:v});$('#cm-'+id).innerHTML=cmHTML(id);$('#cmb-'+id).textContent='💬 '+comments[id].length;$('#cm-'+id+' input').focus();return;}
-  if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();{const pf=byId(linkWith);if(pf&&pf.pending){delete pf.pending;pf.newFriend=true;toast(`${pf.name}と友達になりました！`);}}links.unshift({with:linkWith,off:0,title:tt,img:lImgDraft,live:linkLive});linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
+  if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();{const nf=linkGroup.map(byId).filter(pf=>pf&&pf.pending);nf.forEach(pf=>{delete pf.pending;pf.newFriend=true;});if(nf.length)toast(`${nf.map(x=>x.name).join('・')}と友達になりました！`);}{const grp=linkGroup.length>1?'g'+Date.now():null;linkGroup.slice().reverse().forEach(id=>links.unshift({with:id,off:0,title:tt,img:lImgDraft,live:linkLive,grp}));}linkTitleDraft='';linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
   if(e.target.id==='report-form'){if(postedToday()){toast('今日はもう投稿しました');return;}const kt=$('#k-title').value.trim();if(!rImgDraft){toast('今日の写真を1枚撮ってください');return;}if(!kt){toast('タイトルを入れてください');$('#k-title').focus();return;}const v=$('#report-text').value.trim();const img=rImgDraft;rImgDraft=null;reports.unshift({id:Date.now(),title:kt,from:'me',day:0,t:'たった今',text:v,img,topic:false,vis:$('#report-vis').value,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});closePage();tab='report';window.scrollTo(0,0);render();confetti();toast('今日の投稿ができました！友達の投稿も見られます');return;}
   if(e.target.id==='compose'){const v=$('#compose-text').value.trim();if(!v){toast('投稿する内容を書いてください');return;}posts.unshift({id:Date.now(),from:'me',t:'たった今',text:v,re:{'🎉':0,'❤️':0,'🎂':0}});render();toast('投稿しました');}
   if(e.target.id==='story-wish'){const id=e.target.dataset.to,p=byId(id),txt=$('#sw-text').value.trim()||'おめでとう！';wrote[id]=1;if(id===star.id){wishes.unshift({from:'me',stamp:curStamp,text:txt});confetti();}const wc=lkAttach[id]&&linkHistory(id).length?`と「${p.name}との1年」カード`:'';toast(daysUntil(p)===0?`${p.name}さんに寄せ書き${wc}を送りました`:`${p.name}さんの誕生日に寄せ書き${wc}が届くよう予約しました`);openMem(memIdx+1);return;}
