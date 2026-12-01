@@ -803,7 +803,7 @@ function addFriendHTML(){
   return `<section class="sec" style="margin-top:0">
     <div class="card afhero"><svg class="af-rings" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--ink)" stroke-width="2.6"/><circle cx="20" cy="10" r="7.5" fill="none" stroke="var(--accent)" stroke-width="2.6"/></svg>
       <b style="font-size:17px">会ったら、スマホを重ねて友達になろう</b>
-      <span class="sub">リンクするとその場で友達になります。会うたびにリンクすると、知り合い→友達→仲良し→親友と2人の関係が深まっていきます</span>
+      <span class="sub">リンクするとその場で友達になります。会うたびにリンクすると、知り合い→友達→仲良し→相棒と2人の関係が深まっていきます</span>
       <button class="btn lk-go" data-compose="link" data-lknew="1">🔗 リンクして友達になる</button>
     </div>
   </section>
@@ -1045,8 +1045,8 @@ function linkHistory(id){const real=links.filter(l=>l.with===id).map(l=>({off:l.
   if(!_lh[id]){const f=byId(id);const n=!f||f.pending||f.newFriend?0:isClose(f)?hnum('lkn'+id,5,14):hnum('lkn'+id,0,4);const arr=[];for(let i=0;arr.length<n&&i<60;i++){const o=i===0?hnum(id+'lo0',3,21):hnum(id+'lo'+i,26,360);if(arr.some(x=>Math.abs(x.off-o)<3))continue;const pp=PAST_POOL[hnum(id+'lt'+i,0,PAST_POOL.length-1)];arr.push({off:o,title:hnum(id+'lz'+i,0,2)?pp[0]:'',ph:PIN_PH[hnum(id+'lp'+i,0,4)]});}_lh[id]=arr;}
   return [...real,..._lh[id]].sort((a,b)=>a.off-b.off);}
 const lkAttach={};
-/* 関係の段階: つないだら知り合い→友達→仲良し→親友（親友まで30回＝毎日会って約1か月）。数字のLv表記はしない */
-const LV=[[1,'友達','#7D92FF'],[10,'仲良し','#38D9A9'],[30,'親友','#FFC44D']];
+/* 関係の段階: つないだら知り合い→友達→仲良し→相棒（相棒まで30回＝毎日会って約1か月）。数字のLv表記はしない */
+const LV=[[1,'友達','#7D92FF'],[10,'仲良し','#38D9A9'],[30,'相棒','#FFC44D']];
 function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return {lv:0,name:'知り合い',color:'#9A9AA3',next:LV[0][1],prog:0,n:0};const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
 function lvRings(L,size=34){const w=1.8+L.lv*0.55;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
 function lvChip(p){const L=linkLv(p.id);
