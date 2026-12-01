@@ -17,6 +17,7 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive web:hover:opacity-80 active:opacity-80",
         outline: "text-foreground",
+        gold: "border-gold/40 bg-gold/15",
       },
     },
     defaultVariants: {
@@ -25,13 +26,14 @@ const badgeVariants = cva(
   }
 );
 
-const badgeTextVariants = cva("web:text-xs font-semibold ", {
+const badgeTextVariants = cva("text-xs font-bold", {
   variants: {
     variant: {
       default: "text-primary-foreground",
       secondary: "text-secondary-foreground",
       destructive: "text-destructive-foreground",
       outline: "text-foreground",
+      gold: "text-gold",
     },
   },
   defaultVariants: {

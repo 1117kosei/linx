@@ -3,21 +3,21 @@ import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { Friend, Photo, Shape } from '../data';
 import { C, PALETTE } from '../theme';
+import { Avatar as UIAvatar, AvatarFallback } from './nativecn/Avatar';
 
-/** 友達の丸いアイコン */
+/** 友達の丸いアイコン（NativeCN の Avatar。写真がなければ色＋頭文字） */
 export function Avatar({ f, size = 40, ring }: { f: Friend; size?: number; ring?: string }) {
   return (
-    <View
-      style={{
-        width: size, height: size, borderRadius: size / 2, backgroundColor: f.color,
-        alignItems: 'center', justifyContent: 'center',
-        borderWidth: ring ? 3 : 0, borderColor: ring,
-      }}
+    <UIAvatar
+      alt={f.name}
+      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: ring ? 3 : 0, borderColor: ring }}
       accessibilityElementsHidden
-      importantForAccessibility="no"
+      importantForAccessibility="no-hide-descendants"
     >
-      <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.42 }}>{f.name.slice(0, 1)}</Text>
-    </View>
+      <AvatarFallback style={{ backgroundColor: f.color }}>
+        <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.42 }}>{f.name.slice(0, 1)}</Text>
+      </AvatarFallback>
+    </UIAvatar>
   );
 }
 

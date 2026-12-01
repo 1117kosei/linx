@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C, card } from '../theme';
@@ -11,6 +11,8 @@ import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
+import { Separator } from '../components/nativecn/Separator';
+import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const EMOJIS = ['💞', '🎉', '🌱', '🎸', '✈️', '🎓', '🏠', '⭐'];
@@ -38,7 +40,7 @@ export default function CalendarScreen() {
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title="カレンダー" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }}>
-        <Pressable style={s.annw} onPress={() => setAdding({ m: m + 1, d: day ?? t.getDate() })}>
+        <Pressable className="flex-row items-center gap-3 rounded-[22px] border border-gold/40 bg-gold/10 p-4 active:opacity-80" onPress={() => setAdding({ m: m + 1, d: day ?? t.getDate() })}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.gold, fontWeight: '800', fontSize: 16 }}>記念日を追加</Text>
             <Sub>付き合った日など。毎年みんなのカレンダーに</Sub>
@@ -47,9 +49,9 @@ export default function CalendarScreen() {
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable onPress={() => move(-1)} style={s.nav} accessibilityLabel="前の月"><Text style={{ color: C.ink }}>‹</Text></Pressable>
+          <Button variant="outline" size="icon" onPress={() => move(-1)} accessibilityLabel="前の月"><UIText className="text-xl">‹</UIText></Button>
           <Text style={{ color: C.ink, fontWeight: '900', fontSize: 20 }}>{y}年 {m + 1}月</Text>
-          <Pressable onPress={() => move(1)} style={s.nav} accessibilityLabel="次の月"><Text style={{ color: C.ink }}>›</Text></Pressable>
+          <Button variant="outline" size="icon" onPress={() => move(1)} accessibilityLabel="次の月"><UIText className="text-xl">›</UIText></Button>
         </View>
 
         <View style={{ flexDirection: 'row' }}>
@@ -77,10 +79,9 @@ export default function CalendarScreen() {
         <Sub style={{ textAlign: 'center' }}>リンクや写真の記録は Sky で見られます</Sub>
       </ScrollView>
 
-      <Modal visible={day !== null} transparent animationType="slide" onRequestClose={() => setDay(null)}>
-        <Pressable style={s.dim} onPress={() => setDay(null)} />
+      <Sheet open={day !== null} onClose={() => setDay(null)}>
         {day !== null && (
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
+          <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Text style={{ color: C.ink, fontSize: 44, fontWeight: '900' }}>{day}</Text>
               <View>
@@ -100,12 +101,13 @@ export default function CalendarScreen() {
                 <Sub>{a.who === 'me' ? 'あなた' : st.friend(a.who)?.name}</Sub>
               </Card>
             ))}
-            <Pressable style={s.addDay} onPress={() => { const d = day; setDay(null); setAdding({ m: m + 1, d }); }}>
-              <Text style={{ color: C.accent, fontWeight: '700' }}>＋ この日に記念日を追加</Text>
-            </Pressable>
-          </View>
+            <Separator className="my-1" />
+            <Button variant="outline" className="border-dashed border-primary" onPress={() => { const d = day; setDay(null); setAdding({ m: m + 1, d }); }}>
+              <UIText className="text-primary">＋ この日に記念日を追加</UIText>
+            </Button>
+          </>
         )}
-      </Modal>
+      </Sheet>
 
       <AnnivForm pre={adding} onClose={() => setAdding(null)} />
     </View>
@@ -114,7 +116,6 @@ export default function CalendarScreen() {
 
 function AnnivForm({ pre, onClose }: { pre: { m: number; d: number } | null; onClose: () => void }) {
   const st = useStore();
-  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   if (!pre) return null;
@@ -126,31 +127,24 @@ function AnnivForm({ pre, onClose }: { pre: { m: number; d: number } | null; onC
     onClose();
   };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.dim} onPress={onClose} />
-      <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
-        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{pre.m}月{pre.d}日の記念日</Text>
+    <Sheet open onClose={onClose}>
+        <SheetTitle>{pre.m}月{pre.d}日の記念日</SheetTitle>
+        <SheetDescription>毎年みんなのカレンダーに表示されます</SheetDescription>
         <Input value={title} onChangeText={setTitle} placeholder="例: 付き合った日" maxLength={20} autoFocus />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {EMOJIS.map((e) => (
-            <Pressable key={e} onPress={() => setEmoji(e)} style={[s.emo, emoji === e && { borderColor: C.accent, backgroundColor: C.surface2 }]}>
+            <Pressable key={e} onPress={() => setEmoji(e)} accessibilityLabel={`絵文字 ${e}`} accessibilityState={{ selected: emoji === e }}
+              className={emoji === e ? 'h-12 w-12 items-center justify-center rounded-2xl border-2 border-primary bg-primary/15' : 'h-12 w-12 items-center justify-center rounded-2xl border border-border bg-background'}>
               <Text style={{ fontSize: 22 }}>{e}</Text>
             </Pressable>
           ))}
         </View>
         <Button size="lg" disabled={!title.trim()} onPress={save}><UIText>追加する</UIText></Button>
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  annw: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, borderWidth: 1, borderColor: '#5a4618', backgroundColor: '#1c170c', padding: 14 },
-  nav: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   cell: { width: `${100 / 7}%`, aspectRatio: 0.86, padding: 2 },
   inner: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', paddingTop: 5 },
-  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,.55)' },
-  sheet: { backgroundColor: '#121217', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, gap: 12, borderColor: C.line, borderWidth: 1 },
-  addDay: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.accent, borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
-  emo: { width: 46, height: 46, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
 });

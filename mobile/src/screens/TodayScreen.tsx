@@ -12,6 +12,7 @@ import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { BirthdayStory } from './BirthdayStory';
+import { Badge } from '../components/nativecn/Badge';
 
 export default function TodayScreen() {
   const st = useStore();
@@ -57,7 +58,9 @@ export default function TodayScreen() {
               {n === 0 && <Text style={{ position: 'absolute', top: -12, zIndex: 2, fontSize: 18 }}>👑</Text>}
               <Avatar f={f} size={62} ring={n === 0 ? C.gold : C.accent} />
               <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{f.name}</Text>
-              <Text style={{ color: n === 0 ? C.gold : C.muted, fontSize: 10, fontWeight: '700' }}>{wrote ? '✓ 送った' : n === 0 ? '今日🎂' : `あと${n}日`}</Text>
+              <Badge variant={wrote ? 'secondary' : n === 0 ? 'gold' : 'outline'} className="px-2 py-0">
+                <UIText className="text-[10px]">{wrote ? '✓ 送った' : n === 0 ? '今日🎂' : `あと${n}日`}</UIText>
+              </Badge>
             </Pressable>
           );
         })}

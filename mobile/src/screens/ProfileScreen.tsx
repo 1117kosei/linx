@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useStore } from '../store';
@@ -12,14 +12,17 @@ import { PageHead } from './MemoriesScreen';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Text as UIText } from '../components/nativecn/Text';
+import { Badge } from '../components/nativecn/Badge';
+import { Separator } from '../components/nativecn/Separator';
+import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
 
 const ICON = { stroke: C.ink, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 
 function IconBtn({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={() => { fx.tap(); onPress(); }} accessibilityLabel={label} style={s.ibtn}>
+    <Button variant="outline" size="icon" className="bg-card" onPress={() => { fx.tap(); onPress(); }} accessibilityLabel={label}>
       <Svg width={22} height={22} viewBox="0 0 24 24">{children}</Svg>
-    </Pressable>
+    </Button>
   );
 }
 
@@ -35,10 +38,10 @@ function usePins(): { all: Pin[]; mine: Pin[] } {
   return { all, mine };
 }
 
-function PinTile({ pin, onPress, on }: { pin: Pin; onPress: () => void; on?: boolean }) {
+function PinTile({ pin, onPress, on, wide }: { pin: Pin; onPress: () => void; on?: boolean; wide?: boolean }) {
   const i = pin.anniv ? pin.anniv.emoji.codePointAt(0)! % PALETTE.length : 0;
   return (
-    <Pressable onPress={onPress} style={[s.pin, on === false && { opacity: 0.5 }]} accessibilityLabel={pin.title}>
+    <Pressable onPress={onPress} style={[s.pin, wide && { width: '100%' }, on === false && { opacity: 0.5 }]} accessibilityLabel={pin.title}>
       {pin.post ? <PhotoView photo={pin.post.photo} /> : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE[i], alignItems: 'center', justifyContent: 'center' }]}>
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.18 }]} />
@@ -141,17 +144,19 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* ピンをえらぶ */}
-      <Modal visible={picking} transparent animationType="slide" onRequestClose={() => setPicking(false)}>
-        <Pressable style={s.dim} onPress={() => setPicking(false)} />
-        <View style={[s.sheet, { paddingBottom: insets.bottom + 20, maxHeight: '80%' }]}>
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>ピン留めをえらぶ</Text>
-          <Sub>プロフィールに飾るものを最大6個えらべます（いま {st.pins.length}/6）。公開範囲は元の投稿・記念日と同じです</Sub>
+      <Sheet open={picking} onClose={() => setPicking(false)} className="max-h-[82%]">
+          <View className="flex-row items-center justify-between">
+            <SheetTitle>ピン留めをえらぶ</SheetTitle>
+            <Badge variant="secondary"><UIText>{st.pins.length}/6</UIText></Badge>
+          </View>
+          <SheetDescription>プロフィールに飾るものを最大6個えらべます。公開範囲は元の投稿・記念日と同じです</SheetDescription>
+          <Separator />
           <ScrollView contentContainerStyle={{ gap: 10 }}>
             {(['記念日', '投稿'] as const).map((h) => {
               const ls = all.filter((x) => (h === '記念日' ? x.anniv : x.post));
               return (
                 <View key={h} style={{ gap: 8 }}>
-                  <Text style={{ color: C.ink, fontWeight: '700' }}>{h}</Text>
+                  <UIText className="font-bold">{h}</UIText>
                   {ls.length ? (
                     <View style={s.grid}>
                       {ls.map((x) => (
@@ -165,23 +170,24 @@ export default function ProfileScreen() {
             })}
           </ScrollView>
           <Button size="lg" onPress={() => setPicking(false)}><UIText>完了</UIText></Button>
-        </View>
-      </Modal>
+      </Sheet>
 
       {/* ピンの詳細 */}
-      <Modal visible={!!detail} transparent animationType="fade" onRequestClose={() => setDetail(null)}>
-        <Pressable style={s.dim} onPress={() => setDetail(null)} />
+      <Sheet open={!!detail} onClose={() => setDetail(null)}>
         {detail && (
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
-            <View style={{ alignSelf: 'center', width: '62%' }}><PinTile pin={detail} onPress={() => {}} /></View>
-            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, textAlign: 'center' }}>{detail.title}</Text>
-            <Sub style={{ textAlign: 'center' }}>{detail.date}{detail.anniv ? ' ・ 記念日' : ' ・ きょうの投稿'}</Sub>
+          <>
+            <View style={{ alignSelf: 'center', width: '50%' }}><PinTile pin={detail} onPress={() => {}} wide /></View>
+            <SheetTitle className="text-center">{detail.title}</SheetTitle>
+            <View className="flex-row justify-center gap-2">
+              <Badge variant="outline"><UIText>{detail.date}</UIText></Badge>
+              <Badge variant={detail.anniv ? 'gold' : 'secondary'}><UIText>{detail.anniv ? '記念日' : 'きょうの投稿'}</UIText></Badge>
+            </View>
             <Button variant="outline" onPress={() => { st.togglePin(detail.key); setDetail(null); st.show('ピンを外しました'); }}>
               <UIText>ピンを外す</UIText>
             </Button>
-          </View>
+          </>
         )}
-      </Modal>
+      </Sheet>
     </View>
   );
 }
@@ -197,9 +203,9 @@ export function MyAnnivsScreen() {
       <PageHead title="自分の記念日" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 10 }}>
         <Sub style={{ marginBottom: 6 }}>新しい記念日は、カレンダーの上の「記念日を追加」か、日付を押して追加できます</Sub>
-        <Pressable style={s.addRow} onPress={() => nav.open({ kind: 'calendar' })}>
-          <Text style={{ color: C.accent, fontWeight: '700' }}>＋ 記念日を追加</Text>
-        </Pressable>
+        <Button variant="outline" className="border-dashed border-primary" onPress={() => nav.open({ kind: 'calendar' })}>
+          <UIText className="text-primary">＋ 記念日を追加</UIText>
+        </Button>
         {mine.map((a) => {
           const n = daysUntil(a.month, a.day);
           return (
@@ -209,7 +215,7 @@ export function MyAnnivsScreen() {
                 <Text style={{ color: C.ink, fontWeight: '800' }}>{a.title}</Text>
                 <Sub>{a.month}月{a.day}日</Sub>
               </View>
-              <Text style={s.badge}>{n === 0 ? '今日！' : `あと${n}日`}</Text>
+              <Badge variant="gold"><UIText>{n === 0 ? '今日！' : `あと${n}日`}</UIText></Badge>
             </Card>
           );
         })}
@@ -244,7 +250,6 @@ export function FriendListScreen() {
 }
 
 const s = StyleSheet.create({
-  ibtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   hero: { width: '100%', aspectRatio: 1, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   ini: { color: 'rgba(255,255,255,.92)', fontSize: 170, fontWeight: '900', lineHeight: 190, marginBottom: '14%' },
   crown: { position: 'absolute', top: 14, left: 14, backgroundColor: C.gold, color: '#1a1300', fontWeight: '900', fontSize: 12, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, overflow: 'hidden' },
@@ -256,9 +261,5 @@ const s = StyleSheet.create({
   pin: { width: '32.2%', aspectRatio: 3 / 4, borderRadius: 14, overflow: 'hidden', backgroundColor: C.surface },
   add: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', gap: 4 },
   chk: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,.55)' },
-  sheet: { backgroundColor: '#121217', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, gap: 12, borderColor: C.line, borderWidth: 1 },
-  addRow: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.accent, borderRadius: 16, paddingVertical: 14, alignItems: 'center' },
   aico: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  badge: { color: C.gold, fontWeight: '800', fontSize: 12, backgroundColor: '#2a2210', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, overflow: 'hidden' },
 });

@@ -9,6 +9,7 @@ import { PageHead } from './MemoriesScreen';
 import { Button } from '../components/nativecn/Button';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
+import { Separator } from '../components/nativecn/Separator';
 
 export function ChatListScreen() {
   const st = useStore();
@@ -56,7 +57,8 @@ export function ChatRoomScreen({ id }: { id: string }) {
           </View>
         ))}
       </ScrollView>
-      <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderColor: C.line }}>
+      <Separator />
+      <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: insets.bottom + 12 }}>
         <Input value={text} onChangeText={setText} placeholder="メッセージ" onSubmitEditing={send} className="flex-1 rounded-full" />
         <Button onPress={send}><UIText>送信</UIText></Button>
       </View>
