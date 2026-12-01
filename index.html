@@ -855,7 +855,6 @@ function profStats(p){
 }
 function profileHeader(p,actions){
   const s=profStats(p),n=daysUntil(p),mine=p.id==='me';
-  const badges=mine?myBadges:[];
     return `<div class="ph">
     <div class="ph-hero" style="--pc:${p.color}">
       ${p.img?`<img src="${p.img}" alt="">`:`<span class="ph-ini">${esc(p.name[0])}</span>`}
@@ -863,7 +862,6 @@ function profileHeader(p,actions){
       <div class="ph-over"><div class="ph-name">${esc(p.name)}<span class="ph-fire">🔥${s.st}</span>${relBadge(p)}</div><div class="ph-handle">@${esc(mine?(me.handle||'your_id'):p.id)} ・ 🎂 ${md(p)}${p.group?' ・ '+esc(p.group):''}</div>${p.bio?`<div class="ph-obio">${esc(p.bio)}</div>`:''}</div>
     </div>
     <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span></div>${mine?'':lvLine(p)}
-    ${badges.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${badges.map(b=>`<span class="chip gold">${b[1]} ${b[2]}</span>`).join('')}</div>`:''}
     <div class="ph-actions">${actions}</div>
   </div>`;
 }
@@ -969,8 +967,7 @@ const TOPICS=[
 const [TOPIC,TOPIC_EX]=TOPICS[(()=>{const d=new Date(TODAY);let h=d.getFullYear()*372+d.getMonth()*31+d.getDate();h=(h*2654435761)>>>0;return h%TOPICS.length;})()];
 let topicOn=true,rImgDraft=null;
 function fakePhoto(bg1,bg2,emoji){const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,640,480);g.addColorStop(0,bg1);g.addColorStop(1,bg2);x.fillStyle=g;x.fillRect(0,0,640,480);x.font='160px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(emoji,320,250);return c.toDataURL('image/jpeg',.8);}
-const BADGES=[[7,'🥉','7日連続'],[30,'🥈','30日連続'],[100,'🥇','100日連続']];
-const myBadges=[];const poked={};
+const poked={};
 // 自分をつついた人（null＝匿名）。4人目以降は人数だけ表示
 const pokers=['yui_yui',null,'haruto.k','mio.mio',null,'sota88','ren_r'];let pokeRest=false;
 const pokeNight=()=>new Date().getHours()<7; // 24時〜朝7時はつつけない
@@ -997,11 +994,10 @@ const postedToday=()=>reports.some(r=>r.day===0&&r.from==='me');
 function reportView(){
   const today=reports.filter(r=>r.day===0),yest=reports.filter(r=>r.day===1);
   const posted=postedToday();
-  const streak=myStreak+(posted?1:0);const next=BADGES.find(b=>b[0]>streak);
+  const streak=myStreak+(posted?1:0);
   const waiting=friends.filter(f=>isClose(f)&&!today.some(r=>r.from===f.id));
   return `<section class="sec">
     <div class="sec-h"><h2>きょうの投稿</h2><span class="chip gold">🔥 ${streak}日連続</span></div>
-    ${next?`<div class="sub">次のバッジ ${next[1]} ${next[2]}まで あと${next[0]-streak}日${myBadges.length?' ・ 獲得：'+myBadges.map(b=>b[1]).join(''):''}</div>`:''}
     ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<button class="card compose-cta" data-compose="1"><b>＋ 今日にタイトルをつける</b><span class="sub">1日1回だけ。つくると友達の今日の投稿が見られます</span></button>
     <div class="card nudge" style="display:grid;gap:8px">${pokeRest?`💤 <span><b>今日はつつかれ休み中</b><br><span class="sub">友達にはつつくボタンの代わりに「お休み中」と表示され、通知も届きません。明日の朝に自動で戻ります</span></span><button class="btn ghost sm" id="poke-rest" style="justify-self:start">つつかれ休みをやめる</button>`:`👉 <span>${pokeSummary(pokers)}。あなたの今日の投稿を待っています</span><button class="btn ghost sm" id="lock-demo" style="justify-self:start">つつかれたときの通知を見る</button>`}</div>`}
   </section>
@@ -1479,7 +1475,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.classList.contains('cm-form')){const id=e.target.dataset.id,inp=e.target.querySelector('input'),v=inp.value.trim();if(!v)return;(comments[id]=comments[id]||[]).push({from:'me',text:v});$('#cm-'+id).innerHTML=cmHTML(id);$('#cmb-'+id).textContent='💬 '+comments[id].length;$('#cm-'+id+' input').focus();return;}
   if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();{const pf=byId(linkWith);if(pf&&pf.pending){delete pf.pending;pf.newFriend=true;toast(`${pf.name}と友達になりました！`);}}links.unshift({with:linkWith,off:0,title:tt,img:lImgDraft,live:linkLive});linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
-  if(e.target.id==='report-form'){if(postedToday()){toast('今日はもう投稿しました');return;}const kt=$('#k-title').value.trim();if(!rImgDraft){toast('今日の写真を1枚撮ってください');return;}if(!kt){toast('タイトルを入れてください');$('#k-title').focus();return;}const v=$('#report-text').value.trim();const img=rImgDraft;rImgDraft=null;reports.unshift({id:Date.now(),title:kt,from:'me',day:0,t:'たった今',text:v,img,topic:false,vis:$('#report-vis').value,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});const st=myStreak+1;const b=BADGES.find(x=>x[0]===st);closePage();tab='report';window.scrollTo(0,0);if(b&&!myBadges.includes(b)){myBadges.push(b);render();confetti();toast(`${b[1]} ${b[2]}バッジをゲット！友達の今日の投稿も見られるようになりました`);}else{render();confetti();toast('今日の投稿ができました！友達の投稿も見られます');}return;}
+  if(e.target.id==='report-form'){if(postedToday()){toast('今日はもう投稿しました');return;}const kt=$('#k-title').value.trim();if(!rImgDraft){toast('今日の写真を1枚撮ってください');return;}if(!kt){toast('タイトルを入れてください');$('#k-title').focus();return;}const v=$('#report-text').value.trim();const img=rImgDraft;rImgDraft=null;reports.unshift({id:Date.now(),title:kt,from:'me',day:0,t:'たった今',text:v,img,topic:false,vis:$('#report-vis').value,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});closePage();tab='report';window.scrollTo(0,0);render();confetti();toast('今日の投稿ができました！友達の投稿も見られます');return;}
   if(e.target.id==='compose'){const v=$('#compose-text').value.trim();if(!v){toast('投稿する内容を書いてください');return;}posts.unshift({id:Date.now(),from:'me',t:'たった今',text:v,re:{'🎉':0,'❤️':0,'🎂':0}});render();toast('投稿しました');}
   if(e.target.id==='story-wish'){const id=e.target.dataset.to,p=byId(id),txt=$('#sw-text').value.trim()||'おめでとう！';wrote[id]=1;if(id===star.id){wishes.unshift({from:'me',stamp:curStamp,text:txt});confetti();}const wc=lkAttach[id]&&linkHistory(id).length?`と「${p.name}との1年」カード`:'';toast(daysUntil(p)===0?`${p.name}さんに寄せ書き${wc}を送りました`:`${p.name}さんの誕生日に寄せ書き${wc}が届くよう予約しました`);openMem(memIdx+1);return;}
   if(e.target.id==='chat-form'){const c=chats.find(x=>x.id===e.target.dataset.chat);const v=$('#chat-text').value.trim();if(!v)return;c.msgs.push(['me',v]);c.t='たった今';openChat(c.id,false);setTimeout(()=>{const i=$('#chat-text');if(i)i.focus();},0);return;}
