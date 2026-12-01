@@ -356,6 +356,25 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .lk-rings.snap .r1{animation:snapL .7s cubic-bezier(.3,1.6,.5,1) both}.lk-rings.snap .r2{animation:snapR .7s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes snapL{0%{transform:translateX(-40px)}100%{transform:translateX(0)}}@keyframes snapR{0%{transform:translateX(40px)}100%{transform:translateX(0)}}
 .lnk-h{font-weight:900;font-size:20px}
+.snapv{padding-top:40px;min-height:52vh;align-content:center}
+.snap-st{position:relative;width:220px;height:130px;display:grid;place-items:center}
+.snap-rings{width:220px;overflow:visible}
+.snap-rings .s1{animation:sL .52s cubic-bezier(.55,0,.9,.4) both}
+.snap-rings .s2{animation:sR .52s cubic-bezier(.55,0,.9,.4) both}
+@keyframes sL{0%{transform:translateX(-70px);opacity:.3}100%{transform:translateX(0);opacity:1}}
+@keyframes sR{0%{transform:translateX(70px);opacity:.3}100%{transform:translateX(0);opacity:1}}
+.s1top{opacity:0}.snapv.hit .s1top{opacity:1}
+.snapv.hit .snap-rings{animation:sBump .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes sBump{0%{transform:scale(1)}30%{transform:scale(1.18)}100%{transform:scale(1)}}
+.snap-flash{position:absolute;inset:0;margin:auto;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,#fff,color-mix(in srgb,var(--accent) 60%,transparent) 40%,transparent 70%);opacity:0;pointer-events:none}
+.snapv.hit .snap-flash{animation:sFlash .6s ease-out}
+@keyframes sFlash{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(3.2)}}
+.snap-t{font-family:var(--f-latin);font-size:28px;opacity:0;transform:scale(.6)}
+.snapv.hit .snap-t{animation:sT .4s cubic-bezier(.3,1.8,.5,1) forwards}
+@keyframes sT{to{opacity:1;transform:scale(1)}}
+.snap-who{display:flex;gap:6px;opacity:0}
+.snapv.hit .snap-who{animation:sT .4s .1s ease-out forwards}
+@media (prefers-reduced-motion:reduce){.snap-rings .s1,.snap-rings .s2{animation:none}}
 .lnk-date{font-family:var(--f-latin);font-weight:800;color:var(--accent);font-size:28px;line-height:1}
 .lk-go{padding:14px 26px;font-size:16px}
 .lk-pair{display:flex;align-items:center;gap:10px}.lk-x{font-family:var(--f-latin);opacity:.6}
@@ -1089,6 +1108,7 @@ function pickNearby(){const c=friends.filter(f=>!f.rest&&!f.pending&&!linkGroup.
 function linkPage(){
   const f=linkWith&&byId(linkWith);const G=linkGroup.map(byId).filter(Boolean);
   if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);const nf=G.filter(x=>x.newFriend&&!x._seen);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div>${l.img?`<img class="lk-donep" src="${l.img}" alt="みんなで撮った写真">`:''}<div class="lnk-h">${G.length>1?`${G.length+1}人でリンクした`:f.newFriend?`${esc(f.name)}と友達になった！`:`${esc(f.name)}とリンクした`}</div>${G.length>1?`<div class="lk-pair grp">${av(me)}${avPile(G)}</div><div class="sub" style="margin-top:-6px">あなた・${esc(names(G))}</div>`:`<div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>`}<div class="lvups">${G.map(x=>{const L=linkLv(x.id);const up=LV.some(v=>v[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,G.length>1?28:40)}${G.length>1?`<span>${esc(x.name)}</span>`:''}<b>${up?`「${L.name}」になった！`:`いまは「${L.name}」`}</b></div>`;}).join('')}</div>${G.length>1?'<p class="sub" style="margin:0;font-size:12px">関係の段階はひとりずつ進みます（🔒 それぞれ2人だけに見えます）</p>':''}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':(G.length>1?'リンクした人だけの記録として残りました':'2人だけの記録として残りました')}。1年後の今日、「${esc(names(G))}とリンクして1年」として戻ってきます</p><div class="chip" style="justify-self:center">📮 ${G.length>1?'全員':'2人'}の今日の投稿になりました</div><button class="btn ghost" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
+  if(linkStep==='snap')return `<div class="lk-wrap snapv" aria-live="assertive"><div class="snap-st"><svg class="snap-rings" viewBox="0 0 120 70" aria-hidden="true"><circle class="s1" cx="42" cy="35" r="26" fill="none" stroke="var(--ink)" stroke-width="7"/><circle class="s2" cx="78" cy="35" r="26" fill="none" stroke="var(--accent)" stroke-width="7"/><path class="s1top" d="M 55 12.48 A 26 26 0 0 1 64.05 21.22" fill="none" stroke="var(--ink)" stroke-width="7"/></svg><span class="snap-flash" aria-hidden="true"></span></div><div class="lnk-h snap-t">カチッ</div><div class="snap-who">${av(me,'sm')}${G.map(x=>av(x,'sm')).join('')}</div><p class="sub" style="margin:0">${G.length>1?`${G.length+1}人`:esc(f.name)+'と'}つながった</p></div>`;
   if(linkStep==='found'||linkStep==='more')return `<form id="link-form" class="lk-wrap" style="text-align:left">
     <div class="lk-found">${av(me)}<span class="lk-mini">${RINGS}</span>${G.length>1?avPile(G):av(f)}</div>
     <div class="lnk-h" style="text-align:center">${G.length>1?`${G.length}人が見つかりました`:`${esc(f.name)}が見つかりました`}</div>${G.some(x=>x.pending)?`<div class="chip" style="justify-self:center">✨ ${G.filter(x=>x.pending).map(x=>esc(x.name)).join('・')}とはリンクすると友達になります</div>`:''}
@@ -1120,7 +1140,15 @@ function startShoot(){if(!$('#l-prev'))return;shootT.forEach(clearTimeout);shoot
 function linkRow(l){const ws=l.ws||[l.with],G=ws.map(byId).filter(Boolean),f=G[0],d=offDate(l.off);return `<button class="card row lkrow" data-person="${f.id}">${G.length>1?avPile(G,'sm'):av(f,'sm')}<div class="grow" style="text-align:left"><div class="name"><span class="kdate" style="font-size:13px">${d.getMonth()+1}.${d.getDate()}</span> ${esc(names(G))}とリンク</div>${l.title?`<div class="sub">${esc(l.title)}</div>`:''}</div><span class="lk-ico" aria-hidden="true"></span></button>`;}
 function liveHTML(){const mine=groupLinks(links.filter(l=>l.off===0&&l.live)).map(l=>({a:'me',bs:l.ws,t:'たった今',title:l.title}));const all=[...mine,...liveNow];if(!all.length)return '';
   return `<section class="sec"><div class="sec-h"><h2>🔗 いまいっしょ</h2><span class="sub">${all.length}組</span></div><div class="live-row">${all.map(x=>{const a=x.a==='me'?me:byId(x.a),B=(x.bs||[x.b]).map(byId).filter(Boolean);return `<div class="card live"><div class="lv-av">${av(a,'sm')}${B.map(b=>av(b,'sm')).join('')}</div><div class="name" style="font-size:13px">${esc(a.name)} × ${esc(names(B))}</div><div class="sub" style="font-size:11px">${x.title?esc(x.title)+' ・ ':''}${x.t}にリンク</div></div>`;}).join('')}</div></section>`;}
-function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;linkGroup=[];linkTitleDraft='';if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkGroup.push(np.id);}else{[0,1].forEach(()=>{const id=pickNearby();if(id)linkGroup.push(id);});}linkWith=linkGroup[0];linkStep='found';rerenderLink();if(navigator.vibrate)navigator.vibrate([30,40,30]);},1600);};
+let _ac=null;function audioUnlock(){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();}catch(e){}}
+/* Linxの音: カチッ → 「リン・クス」の2音 → つながった人数ぶんの和音が重なる（人数が多いほど厚くなる） */
+function clickSound(n){if(!_ac)return;const t0=_ac.currentTime;
+  const b=_ac.createBuffer(1,_ac.sampleRate*.03,_ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);const src=_ac.createBufferSource();src.buffer=b;const g0=_ac.createGain();g0.gain.value=.5;src.connect(g0).connect(_ac.destination);src.start(t0);
+  const tone=(f,at,dur,vol,type)=>{const o=_ac.createOscillator(),g=_ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(vol,t0+at+.015);g.gain.exponentialRampToValueAtTime(.001,t0+at+dur);o.connect(g).connect(_ac.destination);o.start(t0+at);o.stop(t0+at+dur+.05);};
+  tone(1318.5,.03,.25,.14,'triangle');tone(1975.5,.15,.35,.14,'triangle');
+  const chord=[523.25,659.25,783.99,1046.5,1174.66,1318.5];for(let i=0;i<Math.min(n+1,6);i++)tone(chord[i],.3+i*.03,1.4,.07);}
+function snapFX(){setTimeout(()=>{if(linkStep!=='snap')return;if(navigator.vibrate)navigator.vibrate([12,40,70]);clickSound(linkGroup.length+1);const w=$('.snapv');if(w)w.classList.add('hit');},520);}
+function startShake(){audioUnlock();linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;linkGroup=[];linkTitleDraft='';if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkGroup.push(np.id);}else{[0,1].forEach(()=>{const id=pickNearby();if(id)linkGroup.push(id);});}linkWith=linkGroup[0];linkStep='snap';rerenderLink();snapFX();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='snap')return;linkStep='found';rerenderLink();},1500);},1600);};
   const mot=e=>{const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;const g=Math.hypot(a.x||0,a.y||0,a.z||0);if(g>22)go();};
   const listen=()=>addEventListener('devicemotion',mot);
   if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listen();}).catch(()=>{});}else listen();
