@@ -1,0 +1,156 @@
+import React from 'react';
+import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import type { Friend, Photo, Shape } from '../data';
+import { C, PALETTE } from '../theme';
+
+/** 友達の丸いアイコン */
+export function Avatar({ f, size = 40, ring }: { f: Friend; size?: number; ring?: string }) {
+  return (
+    <View
+      style={{
+        width: size, height: size, borderRadius: size / 2, backgroundColor: f.color,
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: ring ? 3 : 0, borderColor: ring,
+      }}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.42 }}>{f.name.slice(0, 1)}</Text>
+    </View>
+  );
+}
+
+export function AvatarPile({ fs, size = 28 }: { fs: Friend[]; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {fs.map((f, i) => (
+        <View key={f.id} style={{ marginLeft: i ? -size * 0.3 : 0, borderRadius: size, borderWidth: 2, borderColor: C.bg }}>
+          <Avatar f={f} size={size} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** 2つの輪のマーク。gap=0.5 でロゴと同じ重なり、1 で離れる */
+export function RingsMark({ size = 24, left = C.ink, right = C.accent, gap = 0.5 }:
+  { size?: number; left?: string; right?: string; gap?: number }) {
+  const r = size * 0.3, sw = size * 0.11, off = (r * (1.43 + (gap - 0.5) * 3.3)) / 2, w = off * 2 + r * 2 + sw * 2;
+  return (
+    <Svg width={w} height={size} viewBox={`0 0 ${w} ${size}`}>
+      <Circle cx={w / 2 - off} cy={size / 2} r={r} stroke={left} strokeWidth={sw} fill="none" />
+      <Circle cx={w / 2 + off} cy={size / 2} r={r} stroke={right} strokeWidth={sw} fill="none" />
+    </Svg>
+  );
+}
+
+export function Logo() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <RingsMark size={24} />
+      <Text style={{ color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 }}>linx</Text>
+    </View>
+  );
+}
+
+// ハートと星の形（100x100）
+const HEART = 'M50 86 C20 66 6 48 13 30 C20 13 42 11 50 29 C58 11 80 13 87 30 C94 48 80 66 50 86 Z';
+const STAR = (() => {
+  const p: string[] = [];
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 === 0 ? 42 : 18, a = -Math.PI / 2 + (k * Math.PI) / 5;
+    p.push(`${(50 + r * Math.cos(a)).toFixed(1)} ${(54 + r * Math.sin(a)).toFixed(1)}`);
+  }
+  return `M${p.join(' L')} Z`;
+})();
+
+export function ShapeIcon({ shape, size = 20, color = '#fff', fill = false, stroke = 10 }:
+  { shape: Shape; size?: number; color?: string; fill?: boolean; stroke?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Path d={shape === 'heart' ? HEART : STAR} stroke={color} strokeWidth={stroke} strokeLinejoin="round" fill={fill ? color : 'none'} />
+    </Svg>
+  );
+}
+
+/** ダミー写真の絵柄 */
+const EMOJI = ['🐈', '🎧', '🍰', '🌿', '🌊', '🎹', '☕', '📚', '🍜', '🎸', '🌙', '🌅', '⚽', '🎞️', '🍣', '🛼'];
+
+export function PhotoView({ photo, style, labels }: { photo: Photo; style?: ViewStyle; labels?: string[] }) {
+  if (photo.kind === 'uri') {
+    return (
+      <View style={[{ width: '100%', height: '100%' }, style]}>
+        <Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      </View>
+    );
+  }
+  if (photo.kind === 'placeholder') {
+    const c1 = PALETTE[photo.seed % PALETTE.length], c2 = PALETTE[(photo.seed * 7 + 3) % PALETTE.length];
+    return (
+      <View style={[{ width: '100%', height: '100%', backgroundColor: c1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
+        <View style={{ position: 'absolute', width: '160%', height: '160%', borderRadius: 999, backgroundColor: c2, opacity: 0.45, top: '30%', left: '10%' }} />
+        <Text style={{ fontSize: 64 }}>{EMOJI[photo.seed % EMOJI.length]}</Text>
+      </View>
+    );
+  }
+  // いっしょに撮った写真: 2人は上下、3人以上は2列（奇数は1枚目が横いっぱい）
+  const parts = photo.parts;
+  const lab = labels ?? photo.labels;
+  if (parts.length <= 2) {
+    return (
+      <View style={[{ width: '100%', height: '100%', gap: 2, backgroundColor: C.bg }, style]}>
+        {parts.map((p, i) => (
+          <View key={i} style={{ flex: 1, overflow: 'hidden' }}>
+            <PhotoView photo={p} />
+            {lab?.[i] ? <Text style={s.plabel}>{lab[i]}</Text> : null}
+          </View>
+        ))}
+      </View>
+    );
+  }
+  const odd = parts.length % 2 === 1;
+  const rows: Photo[][] = [];
+  const idx: number[][] = [];
+  let i = 0;
+  if (odd) { rows.push([parts[0]]); idx.push([0]); i = 1; }
+  for (; i < parts.length; i += 2) { rows.push(parts.slice(i, i + 2)); idx.push([i, i + 1]); }
+  return (
+    <View style={[{ width: '100%', height: '100%', gap: 2, backgroundColor: C.bg }, style]}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flex: 1, flexDirection: 'row', gap: 2 }}>
+          {row.map((p, j) => (
+            <View key={j} style={{ flex: 1, overflow: 'hidden' }}>
+              <PhotoView photo={p} />
+              {lab?.[idx[r][j]] ? <Text style={s.plabel}>{lab[idx[r][j]]}</Text> : null}
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function Toast({ text }: { text: string }) {
+  return (
+    <View pointerEvents="none" style={s.toastWrap}>
+      <Text style={s.toast}>{text}</Text>
+    </View>
+  );
+}
+
+export function Sub({ children, style }: { children: React.ReactNode; style?: object }) {
+  return <Text style={[{ color: C.muted, fontSize: 12 }, style]}>{children}</Text>;
+}
+
+const s = StyleSheet.create({
+  plabel: {
+    position: 'absolute', left: 8, bottom: 8, color: '#fff', fontSize: 11, fontWeight: '700',
+    backgroundColor: 'rgba(0,0,0,.45)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden',
+  },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 120, alignItems: 'center' },
+  toast: {
+    backgroundColor: C.ink, color: C.bg, fontWeight: '800', fontSize: 14, paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 999, overflow: 'hidden',
+  },
+});

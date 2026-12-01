@@ -1,0 +1,97 @@
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { Anniversary, ChatMessage, Friend, LinkRecord, ME, Photo, Post, Shape, makeSeed, uid } from './data';
+
+/** アプリ全体のデータ。今はダミーデータで、アプリを閉じると元に戻る（サーバーは次の段階） */
+type Store = {
+  friends: Friend[];
+  posts: Post[];
+  links: LinkRecord[];
+  annivs: Anniversary[];
+  chats: Record<string, ChatMessage[]>;
+  toast: string | null;
+  friend: (id: string) => Friend | undefined;
+  history: (id: string) => LinkRecord[];
+  names: (ids: string[]) => string;
+  postedToday: boolean;
+  show: (text: string) => void;
+  addLinkPost: (ids: string[], title: string, photo: Photo) => void;
+  react: (postId: string, shape: Shape) => Shape | undefined;
+  cancelReaction: (postId: string) => void;
+  addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
+  send: (to: string, text: string) => void;
+};
+
+const Ctx = createContext<Store | null>(null);
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const seed = useMemo(makeSeed, []);
+  const [friends] = useState(seed.friends);
+  const [posts, setPosts] = useState(seed.posts);
+  const [links, setLinks] = useState(seed.links);
+  const [annivs, setAnnivs] = useState(seed.annivs);
+  const [chats, setChats] = useState(seed.chats);
+  const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const friend = useCallback((id: string) => (id === 'me' ? ME : friends.find((f) => f.id === id)), [friends]);
+  const history = useCallback(
+    (id: string) => links.filter((l) => l.with === id).sort((a, b) => a.dayOffset - b.dayOffset),
+    [links],
+  );
+  const names = useCallback(
+    (ids: string[]) => {
+      const fs = ids.map(friend).filter((f): f is Friend => !!f);
+      if (fs.length <= 3) return fs.map((f) => f.name).join('・');
+      return `${fs.slice(0, 2).map((f) => f.name).join('・')}ほか${fs.length - 2}人`;
+    },
+    [friend],
+  );
+
+  const show = useCallback((text: string) => {
+    setToast(text);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const addLinkPost = useCallback((ids: string[], title: string, photo: Photo) => {
+    const group = ids.length > 1 ? uid() : undefined;
+    setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo }))]);
+    setPosts((ps) => [{ id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] }, ...ps]);
+  }, []);
+
+  /** 1人1個まで。投げ直すと前のは消える */
+  const react = useCallback(
+    (postId: string, shape: Shape) => {
+      const prev = posts.find((p) => p.id === postId)?.reactions.find((r) => r.who === 'me')?.shape;
+      setPosts((ps) => ps.map((p) => (p.id === postId
+        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== 'me'), { who: 'me', shape }] }
+        : p)));
+      return prev;
+    },
+    [posts],
+  );
+  const cancelReaction = useCallback((postId: string) => {
+    setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== 'me') } : p)));
+  }, []);
+
+  const addAnniversary = useCallback((a: Omit<Anniversary, 'id' | 'who'>) => {
+    setAnnivs((as) => [...as, { ...a, id: uid(), who: 'me' }]);
+  }, []);
+  const send = useCallback((to: string, text: string) => {
+    setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'me', text }] }));
+  }, []);
+
+  const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0);
+
+  const value: Store = {
+    friends, posts, links, annivs, chats, toast, friend, history, names, postedToday,
+    show, addLinkPost, react, cancelReaction, addAnniversary, send,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore() {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('StoreProvider がありません');
+  return s;
+}

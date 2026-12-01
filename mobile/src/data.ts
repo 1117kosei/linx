@@ -1,0 +1,162 @@
+import { PALETTE } from './theme';
+
+export type Friend = {
+  id: string;
+  name: string;
+  handle: string;
+  color: string;
+  month: number;
+  day: number;
+  close: boolean;
+};
+
+export type Shape = 'heart' | 'star';
+export const SHAPE_LABEL: Record<Shape, string> = { heart: 'ハート', star: '星' };
+
+export type Reaction = { who: string; shape: Shape };
+
+/** 写真: 自分で撮った写真（uri）以外はダミーの絵 */
+export type Photo =
+  | { kind: 'placeholder'; seed: number }
+  | { kind: 'uri'; uri: string }
+  | { kind: 'composite'; parts: Photo[]; labels?: string[] };
+
+export type Post = {
+  id: string;
+  from: string;
+  with: string[];
+  title: string;
+  text: string;
+  dayOffset: number;
+  minutesAgo: number;
+  photo: Photo;
+  reactions: Reaction[];
+};
+
+export type LinkRecord = {
+  id: string;
+  with: string;
+  dayOffset: number;
+  title: string;
+  group?: string;
+  photo?: Photo;
+};
+
+export type Anniversary = { id: string; who: string; title: string; month: number; day: number; emoji: string };
+export type ChatMessage = { id: string; from: string; text: string };
+
+/** 毎回同じダミーデータになるように、決まった並びの乱数 */
+export function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const randInt = (r: () => number, a: number, b: number) => a + Math.floor(r() * (b - a + 1));
+
+let idc = 0;
+export const uid = () => `${Date.now().toString(36)}${(idc++).toString(36)}`;
+
+// ---------- 日付 ----------
+export const today = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+export const dateOf = (offset: number) => {
+  const d = today();
+  d.setDate(d.getDate() - offset);
+  return d;
+};
+export const shortDate = (offset: number) => {
+  const d = dateOf(offset);
+  return `${d.getMonth() + 1}.${d.getDate()}`;
+};
+export const longDate = (offset: number) => {
+  const d = dateOf(offset);
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+};
+/** 次の誕生日まであと何日（今日なら0） */
+export function daysUntil(month: number, day: number) {
+  const t = today();
+  for (const y of [t.getFullYear(), t.getFullYear() + 1]) {
+    const d = new Date(y, month - 1, day);
+    if (d >= t) return Math.round((d.getTime() - t.getTime()) / 864e5);
+  }
+  return 365;
+}
+export const agoText = (min: number) =>
+  min <= 0 ? 'たった今' : min < 60 ? `${min}分前` : `${Math.floor(min / 60)}時間前`;
+
+// ---------- ダミーデータ ----------
+const PAST_TITLES = ['深夜のファミレス', 'フィルム現像しに行った', 'はじめての遠出', '新しいカフェ見つけた', '6時に起きれた',
+  '雨のなかのラーメン', '公園でだらだら', 'カラオケ3時間', '古着屋めぐり', '夜の散歩', 'テスト終わった', '鍋パーティー'];
+
+export const ME: Friend = { id: 'me', name: 'あなた', handle: 'you', color: '#7D92FF', month: 4, day: 12, close: false };
+
+export function makeSeed() {
+  const names: [string, string, boolean][] = [
+    ['ゆい', 'yui_yui', true], ['はると', 'haruto.k', true], ['みお', 'mio.mio', true], ['れん', 'ren_r', true],
+    ['そうた', 'sota88', true], ['さくら', 'sakura_0412', false], ['ひなた', 'hinata.h', false], ['かいと', 'kaito_k', false],
+    ['りく', 'riku_r', false], ['あおい', 'aoi.a', false], ['ゆうま', 'yuma_y', false], ['こはる', 'koharu', false],
+    ['いつき', 'itsuki_i', false], ['しおん', 'shion.s', false], ['まさと', 'masato_m', false], ['すず', 'suzu.z', false],
+    ['たいが', 'taiga_t', false], ['ここな', 'kokona', false],
+  ];
+  const r = rng(42);
+  const t = today();
+  const friends: Friend[] = names.map(([name, handle, close], i) => ({
+    id: handle, name, handle, close, color: PALETTE[i % PALETTE.length],
+    month: randInt(r, 1, 12), day: randInt(r, 1, 28),
+  }));
+  // さくらとりくは今日が誕生日、はるとは2日後
+  for (const i of [5, 8]) { friends[i].month = t.getMonth() + 1; friends[i].day = t.getDate(); }
+  const in2 = new Date(t); in2.setDate(t.getDate() + 2);
+  friends[1].month = in2.getMonth() + 1; friends[1].day = in2.getDate();
+
+  // これまでのリンク（よく会う人ほど多い）
+  const links: LinkRecord[] = [];
+  friends.forEach((f, i) => {
+    const q = rng(1000 + i);
+    const n = f.close ? randInt(q, 6, 16) : randInt(q, 0, 4);
+    const offs = new Set<number>();
+    while (offs.size < n) offs.add(offs.size === 0 ? randInt(q, 2, 20) : randInt(q, 2, 360));
+    offs.forEach((o) => links.push({
+      id: uid(), with: f.id, dayOffset: o,
+      title: q() < 0.5 ? PAST_TITLES[randInt(q, 0, PAST_TITLES.length - 1)] : '',
+      photo: { kind: 'placeholder', seed: randInt(q, 0, 99) },
+    }));
+  });
+  links.push({ id: uid(), with: 'mio.mio', dayOffset: 3, title: 'フィルム現像しに行った', group: 'g1', photo: { kind: 'placeholder', seed: 7 } });
+  links.push({ id: uid(), with: 'haruto.k', dayOffset: 3, title: 'フィルム現像しに行った', group: 'g1', photo: { kind: 'placeholder', seed: 7 } });
+
+  const P = (seed: number): Photo => ({ kind: 'placeholder', seed });
+  const posts: Post[] = [
+    { id: uid(), from: 'yui_yui', with: [], title: '膝の上の猫', text: '猫が初めて膝に乗ってくれた。今日は動けない', dayOffset: 0, minutesAgo: 8, photo: P(3),
+      reactions: [{ who: 'ren_r', shape: 'heart' }, { who: 'mio.mio', shape: 'star' }] },
+    { id: uid(), from: 'mio.mio', with: ['haruto.k'], title: 'フットサル観戦', text: '', dayOffset: 0, minutesAgo: 120,
+      photo: { kind: 'composite', parts: [P(11), P(12)] },
+      reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'sota88', shape: 'heart' }, { who: 'ren_r', shape: 'star' }] },
+    { id: uid(), from: 'ren_r', with: [], title: '1曲、弾けた', text: 'ずっと練習してた曲、最後まで弾けるようになった', dayOffset: 0, minutesAgo: 60, photo: P(21),
+      reactions: [{ who: 'yui_yui', shape: 'star' }] },
+    { id: uid(), from: 'sota88', with: [], title: 'レポート完走', text: 'レポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: P(30), reactions: [] },
+    { id: uid(), from: 'sakura_0412', with: [], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: P(41),
+      reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'mio.mio', shape: 'heart' }, { who: 'aoi.a', shape: 'heart' }] },
+  ];
+
+  const annivs: Anniversary[] = [
+    { id: uid(), who: 'me', title: '付き合った日', month: 6, day: 14, emoji: '💞' },
+    { id: uid(), who: 'yui_yui', title: '出会った日', month: t.getMonth() + 1, day: Math.min(28, t.getDate() + 8), emoji: '🌱' },
+    { id: uid(), who: 'ren_r', title: 'バンド結成', month: t.getMonth() + 1, day: Math.min(28, t.getDate() + 20), emoji: '🎸' },
+  ];
+
+  const chats: Record<string, ChatMessage[]> = {
+    yui_yui: [{ id: uid(), from: 'yui_yui', text: '今日のファミレスたのしかった！' }, { id: uid(), from: 'me', text: 'また行こ〜' }],
+    'haruto.k': [{ id: uid(), from: 'haruto.k', text: '誕生日あと2日だよ' }],
+  };
+
+  return { friends, links, posts, annivs, chats };
+}

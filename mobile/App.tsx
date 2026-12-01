@@ -1,0 +1,128 @@
+import React, { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { StoreProvider, useStore } from './src/store';
+import { C } from './src/theme';
+import { fx } from './src/fx';
+import { Toast } from './src/components/ui';
+import { NavCtx, useNav, type Nav, type Page, type Tab, PostButton } from './src/nav';
+import TodayScreen from './src/screens/TodayScreen';
+import SkyScreen from './src/screens/SkyScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
+import MemoriesScreen from './src/screens/MemoriesScreen';
+import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import LinkFlow from './src/screens/LinkFlow';
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <StatusBar style="light" />
+        <Root />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Root() {
+  const [tab, setTab] = useState<Tab>('today');
+  const [pages, setPages] = useState<Page[]>([]);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const { toast } = useStore();
+  const nav: Nav = {
+    tab,
+    setTab: (t) => { setPages([]); setTab(t); },
+    open: (p) => setPages((ps) => [...ps, p]),
+    back: () => setPages((ps) => ps.slice(0, -1)),
+    openLink: () => setLinkOpen(true),
+  };
+  const page = pages[pages.length - 1];
+  return (
+    <NavCtx.Provider value={nav}>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <View style={{ flex: 1 }}>
+          {tab === 'today' && <TodayScreen />}
+          {tab === 'sky' && <SkyScreen />}
+          {tab === 'chat' && <ChatListScreen />}
+          {tab === 'me' && <ProfileScreen />}
+          {page && (
+            <View style={StyleSheet.absoluteFill}>
+              {page.kind === 'calendar' && <CalendarScreen />}
+              {page.kind === 'memories' && <MemoriesScreen id={page.id} />}
+              {page.kind === 'chat' && <ChatRoomScreen id={page.id} />}
+            </View>
+          )}
+        </View>
+        {!(page && page.kind === 'chat') && <TabBar />}
+        {toast && <Toast text={toast} />}
+      </View>
+      <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
+        <LinkFlow onClose={() => setLinkOpen(false)} />
+      </Modal>
+    </NavCtx.Provider>
+  );
+}
+
+const ICON: Record<Tab, (c: string) => React.ReactNode> = {
+  today: (c) => (
+    <>
+      <Circle cx={12} cy={12} r={4.2} stroke={c} strokeWidth={1.8} fill="none" />
+      <Path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
+    </>
+  ),
+  sky: (c) => <Path d="M12 3.5l2.2 5.1 5.3.4-4 3.6 1.2 5.3L12 15.1l-4.7 2.8 1.2-5.3-4-3.6 5.3-.4z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />,
+  chat: (c) => (
+    <>
+      <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
+      <Path d="M8.5 9h7M8.5 12.5h4.5" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
+    </>
+  ),
+  me: (c) => (
+    <>
+      <Circle cx={12} cy={8.5} r={4} stroke={c} strokeWidth={1.8} fill="none" />
+      <Path d="M4 20c.8-4 4-6 8-6s7.2 2 8 6" stroke={c} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+    </>
+  ),
+};
+const LABEL: Record<Tab, string> = { today: 'きょう', sky: 'Sky', chat: 'チャット', me: 'プロフィール' };
+
+
+
+function TabBar() {
+  const { tab, setTab, openLink } = useNav();
+  const insets = useSafeAreaInsets();
+  const item = (t: Tab) => {
+    const on = tab === t;
+    const col = on ? C.ink : C.muted;
+    return (
+      <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
+        <Svg width={22} height={22} viewBox="0 0 24 24">{ICON[t](col)}</Svg>
+        <Text style={[s.tabText, { color: col, fontWeight: on ? '800' : '500' }]}>{LABEL[t]}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={[s.barWrap, { paddingBottom: Math.max(insets.bottom, 10) }]} pointerEvents="box-none">
+      <View style={s.bar}>
+        {item('today')}
+        {item('sky')}
+        <PostButton onPress={openLink} />
+        {item('chat')}
+        {item('me')}
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
+  bar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
+    backgroundColor: 'rgba(22,22,28,0.94)', borderColor: C.line, borderWidth: 1, borderRadius: 28, height: 66,
+  },
+  tab: { alignItems: 'center', justifyContent: 'center', gap: 3, width: 64, height: 60 },
+  tabText: { fontSize: 10 },
+});
