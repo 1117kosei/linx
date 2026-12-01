@@ -11,6 +11,9 @@ export type Friend = {
 };
 
 export type Shape = 'heart' | 'star';
+
+/** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
+export type Wish = { id: string; from: string; stamp: string; text: string };
 export const SHAPE_LABEL: Record<Shape, string> = { heart: 'ハート', star: '星' };
 
 export type Reaction = { who: string; shape: Shape };
@@ -158,5 +161,11 @@ export function makeSeed() {
     'haruto.k': [{ id: uid(), from: 'haruto.k', text: '誕生日あと2日だよ' }],
   };
 
-  return { friends, links, posts, annivs, chats };
+  const W = (from: string, stamp: string, text: string): Wish => ({ id: uid(), from, stamp, text });
+  const wishes: Record<string, Wish[]> = {
+    sakura_0412: [W('yui_yui', '🎂', 'さくらおめでとう！今年もいっぱいカフェ行こうね'), W('haruto.k', '🎉', '誕生日おめでとう！素敵な1年に！'),
+      W('mio.mio', '💐', 'おめでとう〜！今度写真撮らせて📷'), W('sota88', '🎁', 'おめでとう！ラーメン奢るわ')],
+    riku_r: [W('ren_r', '🎶', 'HBD！歌うね🎸'), W('hinata.h', '✨', 'りくおめでとう！')],
+  };
+  return { friends, links, posts, annivs, chats, wishes };
 }

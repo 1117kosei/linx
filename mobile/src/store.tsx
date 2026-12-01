@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, LinkRecord, ME, Photo, Post, Shape, makeSeed, uid } from './data';
+import { Anniversary, ChatMessage, Friend, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid } from './data';
 
 /** アプリ全体のデータ。今はダミーデータで、アプリを閉じると元に戻る（サーバーは次の段階） */
 type Store = {
@@ -9,6 +9,8 @@ type Store = {
   annivs: Anniversary[];
   chats: Record<string, ChatMessage[]>;
   toast: string | null;
+  wishes: Record<string, Wish[]>;
+  addWish: (to: string, stamp: string, text: string) => void;
   friend: (id: string) => Friend | undefined;
   history: (id: string) => LinkRecord[];
   names: (ids: string[]) => string;
@@ -37,6 +39,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [links, setLinks] = useState(seed.links);
   const [annivs, setAnnivs] = useState(seed.annivs);
   const [chats, setChats] = useState(seed.chats);
+  const [wishes, setWishes] = useState(seed.wishes);
   const [toast, setToast] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [aim, setAim] = useState<Shape>('heart');
@@ -92,10 +95,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'me', text }] }));
   }, []);
 
+  const addWish = useCallback((to: string, stamp: string, text: string) => {
+    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
+  }, []);
+
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0);
 
   const value: Store = {
-    friends, posts, links, annivs, chats, toast, friend, history, names, postedToday,
+    friends, posts, links, annivs, chats, toast, wishes, addWish, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addAnniversary, send,
     target, setTarget, aim, setAim, burst, fire,
   };

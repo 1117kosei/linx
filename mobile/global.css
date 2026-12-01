@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Linx の色（ダークのみ）。黒の背景に、つながりの青を1色だけ */
+@layer base {
+  :root {
+    --background: 0 0% 0%;
+    --foreground: 240 9% 95%;
+    --card: 240 13% 9%;
+    --card-foreground: 240 9% 95%;
+    --popover: 240 13% 9%;
+    --popover-foreground: 240 9% 95%;
+    --primary: 230 100% 75%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 12% 13%;
+    --secondary-foreground: 240 9% 95%;
+    --muted: 240 12% 13%;
+    --muted-foreground: 240 4% 62%;
+    --accent: 240 12% 13%;
+    --accent-foreground: 240 9% 95%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 10% 18%;
+    --input: 240 10% 18%;
+    --ring: 230 100% 75%;
+  }
+}

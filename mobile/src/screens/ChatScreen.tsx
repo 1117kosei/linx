@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C, card } from '../theme';
 import { Avatar, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { PageHead } from './MemoriesScreen';
+import { Button } from '../components/nativecn/Button';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
 
 export function ChatListScreen() {
   const st = useStore();
@@ -21,7 +24,7 @@ export function ChatListScreen() {
         if (!f) return null;
         const last = st.chats[id]?.slice(-1)[0];
         return (
-          <Pressable key={id} onPress={() => nav.open({ kind: 'chat', id })} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }]}>
+          <Pressable key={id} onPress={() => nav.open({ kind: 'chat', id })} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
             <Avatar f={f} size={44} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
@@ -54,11 +57,8 @@ export function ChatRoomScreen({ id }: { id: string }) {
         ))}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderColor: C.line }}>
-        <TextInput value={text} onChangeText={setText} placeholder="メッセージ" placeholderTextColor={C.muted} onSubmitEditing={send}
-          style={{ flex: 1, color: C.ink, backgroundColor: C.surface, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, fontSize: 16 }} />
-        <Pressable onPress={send} style={{ backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 18, justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>送信</Text>
-        </Pressable>
+        <Input value={text} onChangeText={setText} placeholder="メッセージ" onSubmitEditing={send} className="flex-1 rounded-full" />
+        <Button onPress={send}><UIText>送信</UIText></Button>
       </View>
     </KeyboardAvoidingView>
   );

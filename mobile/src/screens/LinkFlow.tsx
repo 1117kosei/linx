@@ -8,6 +8,10 @@ import { C, card } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, Photo, shortDate } from '../data';
 import { Avatar, PhotoView, Sub } from '../components/ui';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
 
 type Step = 'idle' | 'search' | 'found' | 'snap' | 'shoot' | 'compose';
 
@@ -102,7 +106,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             <BigRings joined={false} />
             <Text style={s.big}>今日会った人と{'\n'}スマホを重ねて、軽く振ろう</Text>
             <Sub style={{ textAlign: 'center', fontSize: 13 }}>何人でもいっしょにリンクできます。{'\n'}リンクしたら、全員のスマホで同時に撮ります</Sub>
-            <Pressable style={s.btn} onPress={() => { fx.tap(); setStep('search'); }}><Text style={s.btnText}>リンクをはじめる</Text></Pressable>
+            <Button size="lg" className="self-stretch" onPress={() => { fx.tap(); setStep('search'); }}><UIText>リンクをはじめる</UIText></Button>
             <Sub style={{ textAlign: 'center' }}>会えなかった日も、みんなの投稿は見られます</Sub>
           </View>
         )}
@@ -112,7 +116,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             <Pulse />
             <Text style={s.big}>重ねたまま、いっしょに振って…</Text>
             <Sub style={{ textAlign: 'center' }}>同じ時間に振った人を探しています</Sub>
-            <Pressable style={s.ghost} onPress={() => found(group.length ? 1 : 2)}><Text style={{ color: C.accent, fontWeight: '700' }}>（デモ）振ったことにする</Text></Pressable>
+            <Button variant="outline" onPress={() => found(group.length ? 1 : 2)}><UIText className="text-primary">（デモ）振ったことにする</UIText></Button>
           </View>
         )}
 
@@ -131,9 +135,9 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
               ))}
               <Pressable style={s.add} onPress={() => setStep('search')}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>＋ ほかの人も振って追加</Text></Pressable>
             </View>
-            <Pressable style={[s.btn, !group.length && { opacity: 0.4 }]} disabled={!group.length} onPress={() => setStep('snap')}>
-              <Text style={s.btnText}>{group.length ? `${group.length + 1}人でリンクする` : '相手を探してください'}</Text>
-            </Pressable>
+            <Button size="lg" disabled={!group.length} onPress={() => setStep('snap')}>
+              <UIText>{group.length ? `${group.length + 1}人でリンクする` : '相手を探してください'}</UIText>
+            </Button>
           </View>
         )}
 
@@ -158,20 +162,19 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             <View style={{ width: '100%', aspectRatio: photo.kind === 'composite' ? 3 / 4 : 4 / 3, borderRadius: 16, overflow: 'hidden' }}>
               <PhotoView photo={photo} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} />
             </View>
-            <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }]}>
+            <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
-              <TextInput
+              <Input
                 value={title}
                 onChangeText={setTitle}
                 placeholder="今日にタイトルをつけるなら？（なくてもOK）"
-                placeholderTextColor={C.muted}
-                style={{ flex: 1, color: C.ink, fontSize: 16 }}
+                className="flex-1 border-0 bg-transparent px-0"
                 maxLength={30}
               />
-            </View>
-            <Pressable style={s.btn} onPress={submit}>
-              <Text style={s.btnText}>{solo ? '投稿する' : `${group.length + 1}人の今日の投稿にする`}</Text>
-            </Pressable>
+            </Card>
+            <Button size="lg" onPress={submit}>
+              <UIText>{solo ? '投稿する' : `${group.length + 1}人の今日の投稿にする`}</UIText>
+            </Button>
           </View>
         )}
       </ScrollView>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C, card } from '../theme';
@@ -7,6 +7,10 @@ import { fx } from '../fx';
 import { today } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const EMOJIS = ['💞', '🎉', '🌱', '🎸', '✈️', '🎓', '🏠', '⭐'];
@@ -85,16 +89,16 @@ export default function CalendarScreen() {
               </View>
             </View>
             {ps(day).map((p) => (
-              <View key={p.id} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }]}>
+              <Card key={p.id} className="flex-row items-center gap-2.5 p-3">
                 <Avatar f={p} size={36} /><Text style={{ color: C.ink, fontWeight: '700', flex: 1 }}>{p.name}の誕生日</Text><Text>🎂</Text>
-              </View>
+              </Card>
             ))}
             {as(day).map((a) => (
-              <View key={a.id} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }]}>
+              <Card key={a.id} className="flex-row items-center gap-2.5 p-3">
                 <Text style={{ fontSize: 24 }}>{a.emoji}</Text>
                 <Text style={{ color: C.ink, fontWeight: '700', flex: 1 }}>{a.title}</Text>
                 <Sub>{a.who === 'me' ? 'あなた' : st.friend(a.who)?.name}</Sub>
-              </View>
+              </Card>
             ))}
             <Pressable style={s.addDay} onPress={() => { const d = day; setDay(null); setAdding({ m: m + 1, d }); }}>
               <Text style={{ color: C.accent, fontWeight: '700' }}>＋ この日に記念日を追加</Text>
@@ -126,8 +130,7 @@ function AnnivForm({ pre, onClose }: { pre: { m: number; d: number } | null; onC
       <Pressable style={s.dim} onPress={onClose} />
       <View style={[s.sheet, { paddingBottom: insets.bottom + 20 }]}>
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{pre.m}月{pre.d}日の記念日</Text>
-        <TextInput value={title} onChangeText={setTitle} placeholder="例: 付き合った日" placeholderTextColor={C.muted}
-          style={[card, { color: C.ink, fontSize: 16, padding: 14 }]} maxLength={20} autoFocus />
+        <Input value={title} onChangeText={setTitle} placeholder="例: 付き合った日" maxLength={20} autoFocus />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {EMOJIS.map((e) => (
             <Pressable key={e} onPress={() => setEmoji(e)} style={[s.emo, emoji === e && { borderColor: C.accent, backgroundColor: C.surface2 }]}>
@@ -135,9 +138,7 @@ function AnnivForm({ pre, onClose }: { pre: { m: number; d: number } | null; onC
             </Pressable>
           ))}
         </View>
-        <Pressable onPress={save} style={{ backgroundColor: C.accent, borderRadius: 999, paddingVertical: 14, alignItems: 'center', opacity: title.trim() ? 1 : 0.4 }}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>追加する</Text>
-        </Pressable>
+        <Button size="lg" disabled={!title.trim()} onPress={save}><UIText>追加する</UIText></Button>
       </View>
     </Modal>
   );

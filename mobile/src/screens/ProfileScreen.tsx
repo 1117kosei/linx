@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { C, card } from '../theme';
 import { ME } from '../data';
 import { Sub } from '../components/ui';
+import { Card } from '../components/nativecn/Card';
 
 export default function ProfileScreen() {
   const st = useStore();
@@ -24,13 +25,13 @@ export default function ProfileScreen() {
         <Sub style={{ fontSize: 13 }}>{st.friends.length} 友達 ・ {linked}人とリンク ・ 投稿 {myPosts}</Sub>
         <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>あなたの記念日</Text>
         {mine.map((a) => (
-          <View key={a.id} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }]}>
+          <Card key={a.id} className="flex-row items-center gap-3 p-3.5">
             <Text style={{ fontSize: 26 }}>{a.emoji}</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800' }}>{a.title}</Text>
               <Sub>{a.month}月{a.day}日</Sub>
             </View>
-          </View>
+          </Card>
         ))}
         <Sub>記念日はカレンダー（Skyの右上）から追加できます</Sub>
       </View>

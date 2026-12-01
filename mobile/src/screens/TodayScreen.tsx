@@ -7,6 +7,11 @@ import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
 import { Avatar, AvatarPile, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
 import { PostButton, useNav } from '../nav';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
+import { BirthdayStory } from './BirthdayStory';
 
 export default function TodayScreen() {
   const st = useStore();
@@ -31,6 +36,8 @@ export default function TodayScreen() {
     if (best !== target) setTarget(best);
   }, [setTarget, target]);
   useEffect(() => () => setTarget(null), [setTarget]);
+  const people = [...stars, ...soon];
+  const [story, setStory] = useState<number | null>(null);
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: 16, gap: 18 }}
@@ -41,24 +48,26 @@ export default function TodayScreen() {
 
       {/* 誕生日の人（ストーリー風の丸） */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }}>
-        {[...stars, ...soon].map((f) => {
+        {people.map((f, k) => {
           const n = daysUntil(f.month, f.day);
+          const wrote = (st.wishes[f.id] || []).some((w) => w.from === 'me');
           return (
-            <View key={f.id} style={{ alignItems: 'center', width: 70, gap: 4 }}>
+            <Pressable key={f.id} onPress={() => { fx.tap(); setStory(k); }} style={{ alignItems: 'center', width: 70, gap: 4, opacity: wrote ? 0.6 : 1 }}
+              accessibilityLabel={`${f.name}さんのストーリーを開く${n === 0 ? '（今日が誕生日）' : `（あと${n}日）`}`}>
               {n === 0 && <Text style={{ position: 'absolute', top: -12, zIndex: 2, fontSize: 18 }}>👑</Text>}
               <Avatar f={f} size={62} ring={n === 0 ? C.gold : C.accent} />
               <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{f.name}</Text>
-              <Text style={{ color: n === 0 ? C.gold : C.muted, fontSize: 10, fontWeight: '700' }}>{n === 0 ? '今日🎂' : `あと${n}日`}</Text>
-            </View>
+              <Text style={{ color: n === 0 ? C.gold : C.muted, fontSize: 10, fontWeight: '700' }}>{wrote ? '✓ 送った' : n === 0 ? '今日🎂' : `あと${n}日`}</Text>
+            </Pressable>
           );
         })}
       </ScrollView>
 
       <Text style={s.h}>きょうの投稿</Text>
       {st.postedToday ? (
-        <View style={card}><Text style={{ color: C.muted, textAlign: 'center' }}>今日の投稿をしました。また明日！（何回でも撮れます）</Text></View>
+        <Card className="p-4"><UIText className="text-center text-sm text-muted-foreground">今日の投稿をしました。また会ったら何回でも撮れます</UIText></Card>
       ) : null}
-      <Pressable onPress={nav.openLink} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+      <Pressable onPress={nav.openLink} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-4">
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
           <Sub>スマホを重ねて振ると、みんなで同時に撮れます</Sub>
@@ -72,6 +81,7 @@ export default function TodayScreen() {
           <PostCard post={p} isTarget={target === p.id} />
         </View>
       ))}
+      <BirthdayStory people={people} start={story} onClose={() => setStory(null)} />
     </ScrollView>
   );
 }
@@ -93,7 +103,7 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
   }, [st.burst]);
 
   return (
-    <View style={[card, { gap: 10 }, isTarget && { borderColor: C.accent }]}>
+    <Card className={isTarget ? 'gap-2.5 p-4 border-primary' : 'gap-2.5 p-4'}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <Avatar f={u} size={36} />}
         <View style={{ flex: 1 }}>
@@ -122,7 +132,7 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
         )}
       </View>
       <ReactionChain post={post} />
-    </View>
+    </Card>
   );
 }
 

@@ -8,6 +8,10 @@ import { fx } from '../fx';
 import { daysUntil, Friend, LinkRecord, rng } from '../data';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Tabs, TabsList, TabsTrigger } from '../components/nativecn/Tabs';
+import { Text as UIText } from '../components/nativecn/Text';
 
 type Period = 'month' | 'year' | 'all';
 const PERIODS: [Period, string, number][] = [['month', '今月', 31], ['year', '今年', 365], ['all', 'ぜんぶ', 1e9]];
@@ -90,14 +94,13 @@ export default function SkyScreen() {
         </Pressable>
       </View>
 
-      <View style={s.seg}>
-        {PERIODS.map(([p, l]) => (
-          <Pressable key={p} onPress={() => { fx.tap(); setPeriod(p); }} style={[s.segBtn, period === p && { backgroundColor: C.accent }]}
-            accessibilityRole="tab" accessibilityState={{ selected: period === p }}>
-            <Text style={{ color: period === p ? '#fff' : C.muted, fontWeight: '700', fontSize: 13 }}>{l}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Tabs value={period} onValueChange={(v) => { fx.tap(); setPeriod(v as Period); }}>
+        <TabsList>
+          {PERIODS.map(([p, l]) => (
+            <TabsTrigger key={p} value={p}><UIText>{l}</UIText></TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', aspectRatio: W / H, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
@@ -163,7 +166,7 @@ export default function SkyScreen() {
 function SelCard({ f, n, last, h, label, onOpen }: { f: Friend; n: number; last: number; h: LinkRecord[]; label: string; onOpen: () => void }) {
   const t = h.find((x) => x.title);
   return (
-    <View style={[card, { gap: 10 }]}>
+    <Card className="gap-2.5 p-4">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Avatar f={f} size={36} />
         <View style={{ flex: 1 }}>
@@ -178,10 +181,8 @@ function SelCard({ f, n, last, h, label, onOpen }: { f: Friend; n: number; last:
           </View>
         ))}
       </View>
-      <Pressable onPress={onOpen} style={{ backgroundColor: C.ink, borderRadius: 999, paddingVertical: 11, alignItems: 'center' }}>
-        <Text style={{ color: C.bg, fontWeight: '800' }}>{f.name}との思い出を見る</Text>
-      </Pressable>
-    </View>
+      <Button variant="light" onPress={onOpen}><UIText>{f.name}との思い出を見る</UIText></Button>
+    </Card>
   );
 }
 
