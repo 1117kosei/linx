@@ -403,6 +403,8 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .chat-who:active{background:var(--surface)}
 .chat-who .chev{opacity:.5;font-weight:400}
 button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
+.pm-grp{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);margin:4px 0}
+.pm-grp .relrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
 .ps-tabs button{border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px}
 .ps-tabs button.on{background:#fff;color:#111}
@@ -664,7 +666,8 @@ let calGroup='all',friendQ='',friendGroup='all';
 const inGroup=(p,g)=>g==='all'||(g==='best'?!!p.best:g==='partner'||g==='family'?p.rel===g:g==='restricted'?!!p.restricted:p.group===g);
 const VIS={all:'全員',best:'親友だけ',partner:'恋人だけ',family:'家族だけ',custom:'選んだ人だけ',private:'自分だけ'};
 const visLabel=a=>a.vis==='custom'?`${(a.to||[]).length}人に公開`:VIS[a.vis||'all'];
-function relBadge(p){const b=[];if(p.best)b.push('<span class="rb gold">★親友</span>');if(p.rel==='partner')b.push('<span class="rb pink">♥恋人</span>');if(p.rel==='family')b.push('<span class="rb green">家族</span>');if(p.restricted)b.push('<span class="rb mute">制限中</span>');return b.length?' '+b.join(' '):'';}
+/* 親友・恋人・家族は公開範囲を決めるためだけのグループ。名前の横には出さない（関係はリンクの段階で表す） */
+function relBadge(p){const b=[];if(p.restricted)b.push('<span class="rb mute">制限中</span>');return b.length?' '+b.join(' '):'';}
 let curFromDay=false,meWlOpen=false,meProfOpen=false,meImgDraft=null;
 function chipsHTML(cur,attr){return `<div class="fchips" role="group" aria-label="グループで絞り込み">${[['all','全員'],['best','親友'],['partner','恋人'],['family','家族'],...GROUPS.map(g=>[g,g]),['restricted','制限中']].map(([k,l])=>`<button class="fchip ${cur===k?'on':''}" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>`;}
 let tab='cal',calY=TODAY.getFullYear(),calM=TODAY.getMonth(),calSel=null,calPhoto=false;
@@ -1180,7 +1183,6 @@ function openPerson(id,fromDay){
     <header class="phead"><button class="pback" ${fromDay?'data-backday="1" aria-label="'+(calM+1)+'月'+calSel+'日に戻る"':'id="sheet-close" aria-label="戻る"'}>‹</button><h2>${esc(p.name)}</h2>${p.id==='me'?'<span style="width:38px"></span>':`<button class="pback" data-pmenu="${p.id}" aria-label="${esc(p.name)}さんのメニュー">⋯</button>`}</header>
     <div style="display:grid;gap:10px;margin-top:${n===0?'14px':'0'}">
       ${profileHeader(p,`<button class="pbtn pri" data-wish="${p.id}" aria-label="${n===0?'寄せ書きを書く':'寄せ書きを予約'}">✍️ 寄せ書き</button><button class="pbtn" data-page="wl:${p.id}">🎁 欲しいもの ${(wishlists[p.id]||[]).length}</button><button class="pbtn" data-dm="${p.id}" aria-label="${esc(p.name)}さんとチャット">💬 チャット</button>`)}
-      ${p.id!=='me'?`<div class="relrow" role="group" aria-label="${esc(p.name)}さんとの関係">${[['best','★ 親友'],['partner','♥ 恋人'],['family','家族']].map(([k,l])=>{const on=k==='best'?!!p.best:p.rel===k;return `<button class="fchip ${on?'on':''}" data-rel="${p.id}|${k}" aria-pressed="${on}">${l}</button>`;}).join('')}</div>`:''}
       ${n===0?`<div class="count" id="sheet-count" style="text-align:center">${wishCount()}<small>人がお祝い中</small></div>`:''}
     </div>
     ${pinsHTML(p)}
@@ -1207,7 +1209,8 @@ function openPMenu(id,step){
   const item=(attr,ico,l,sub,danger)=>`<button class="menu-item" ${attr} style="${danger?'color:#ff6b6b':''}"><span>${ico} ${l}<span class="sub" style="display:block;font-weight:400;font-size:12px">${sub}</span></span></button>`;
   const body=step==='unfriend'?`<div class="name">${esc(p.name)}さんを友達から削除しますか？</div><p class="sub" style="margin:0">相手に通知は届きません。お互いのカレンダーから誕生日・記念日が消えます</p><button class="btn" data-pact="unfriend|${id}" style="background:#ff6b6b;color:#fff">友達から削除</button><button class="btn ghost" data-pmenu="${id}">やめる</button>`
    :step==='block'?`<div class="name">${esc(p.name)}さんをブロックしますか？</div><p class="sub" style="margin:0">相手はあなたを見つけたり、友達申請したりできなくなります。相手に通知は届きません</p><button class="btn" data-pact="block|${id}" style="background:#ff6b6b;color:#fff">ブロックする</button><button class="btn ghost" data-pmenu="${id}">やめる</button>`
-   :`<div class="row">${av(p,'sm')}<div class="name grow">${esc(p.name)}</div></div><div class="menu">${item(`data-restrict="${id}"`,'🙈',p.restricted?'制限を解除':'制限する',p.restricted?'記念日や欲しいものリストがまた見えるようになります':'友達のまま、記念日や欲しいものリストを見せなくします')}${item(`data-pstep="unfriend|${id}"`,'👋','友達から削除','お互いのカレンダーから消えます',true)}${item(`data-pstep="block|${id}"`,'⛔','ブロック','相手からあなたが見えなくなります',true)}</div><button class="btn ghost" id="wish-close">キャンセル</button>`;
+   :`<div class="row">${av(p,'sm')}<div class="name grow">${esc(p.name)}</div></div>
+   <div class="pm-grp"><div class="sub" style="font-size:12px;font-weight:700">公開範囲のグループ</div><div class="relrow" role="group" aria-label="${esc(p.name)}さんのグループ">${[['best','親友'],['partner','恋人'],['family','家族']].map(([k,l])=>{const on=k==='best'?!!p.best:p.rel===k;return `<button class="fchip ${on?'on':''}" data-rel="${p.id}|${k}" aria-pressed="${on}">${on?'✓ ':''}${l}</button>`;}).join('')}</div><div class="sub" style="font-size:11px">「親友だけ」などで投稿や記念日を見せる相手を選ぶときに使います。相手には見えません</div></div><div class="menu">${item(`data-restrict="${id}"`,'🙈',p.restricted?'制限を解除':'制限する',p.restricted?'記念日や欲しいものリストがまた見えるようになります':'友達のまま、記念日や欲しいものリストを見せなくします')}${item(`data-pstep="unfriend|${id}"`,'👋','友達から削除','お互いのカレンダーから消えます',true)}${item(`data-pstep="block|${id}"`,'⛔','ブロック','相手からあなたが見えなくなります',true)}</div><button class="btn ghost" id="wish-close">キャンセル</button>`;
   $('#wish-root').innerHTML=`<div class="sheet-bg wish-bg"><div class="sheet wishsheet" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんのメニュー"><div class="grab" id="wish-close" aria-label="閉じる"><span></span></div>${body}</div></div>`;
 }
 function closeWish(){$('#wish-root').innerHTML='';}
@@ -1401,9 +1404,9 @@ document.addEventListener('click',e=>{
   if(t.closest('#me-prof-toggle')){meProfOpen=!meProfOpen;meImgDraft=null;render();return;}
   if(t.id==='me-icon-clear'){meImgDraft='';$('#me-icon-prev').innerHTML=av({...me,img:''},'lg');t.remove();return;}
   if(t.closest('#me-wl-toggle')){meWlOpen=!meWlOpen;render();return;}
-  const rl=t.closest('[data-rel]'); if(rl){const [id,k]=rl.dataset.rel.split('|');const f=byId(id);if(k==='best'){f.best=!f.best;toast(f.best?f.name+'さんを親友にしました':'親友から外しました');}else{f.rel=f.rel===k?null:k;toast(f.rel?`${f.name}さんを${k==='partner'?'恋人':'家族'}に設定しました`:'設定を外しました');}openPerson(id,curFromDay);return;}
+  const rl=t.closest('[data-rel]'); if(rl){const [id,k]=rl.dataset.rel.split('|');const f=byId(id);if(k==='best'){f.best=!f.best;toast(f.best?f.name+'さんを親友グループに入れました':'親友グループから外しました');}else{f.rel=f.rel===k?null:k;toast(f.rel?`${f.name}さんを${k==='partner'?'恋人':'家族'}グループに入れました`:'グループから外しました');}if($('#wish-root').innerHTML)openPMenu(id);openPerson(id,curFromDay);return;}
   const rr=t.closest('[data-restrict]'); if(rr){closeWish();const f=byId(rr.dataset.restrict);f.restricted=!f.restricted;toast(f.restricted?f.name+'さんを制限しました。記念日や欲しいものリストが見えなくなります':'制限を解除しました');openPerson(f.id,curFromDay);return;}
-  const bf=t.closest('[data-best]'); if(bf){const f=byId(bf.dataset.best);f.best=!f.best;toast(f.best?f.name+'さんを親友にしました':'親友から外しました');openPerson(f.id);return;}
+  const bf=t.closest('[data-best]'); if(bf){const f=byId(bf.dataset.best);f.best=!f.best;toast(f.best?f.name+'さんを親友グループに入れました':'親友グループから外しました');openPerson(f.id);return;}
   const dq=t.closest('[data-dq]'); if(dq){const d=new Date(TODAY);d.setDate(d.getDate()-(+dq.dataset.dq));$('#ad-y').value=d.getFullYear();$('#ad-m').value=d.getMonth()+1;$('#ad-d').innerHTML=dayOpts(d.getFullYear(),d.getMonth()+1,d.getDate());syncAD();return;}
   const dm=t.closest('[data-dm]'); if(dm){const id=dm.dataset.dm;let c=chats.find(x=>!x.group&&x.with===id);if(!c){c={id:'c'+Date.now(),with:id,t:'今',unread:0,msgs:[]};chats.unshift(c);}c.unread=0;openChat(c.id);return;}
   const ch=t.closest('button[data-chat]'); if(ch){openChat(ch.dataset.chat);return;}
