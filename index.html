@@ -256,6 +256,34 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .kname .kdate{font-size:17px;flex:none}
 .day{position:relative}
 .day.rep .dn{color:var(--accent);font-weight:800}
+.sky{display:grid;gap:10px}
+.skhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.skhead h2{margin:0;font-size:20px}
+.skl{font-family:var(--f-latin);font-weight:800;color:var(--accent);margin-left:4px}
+.skcal{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;flex:none}
+.skseg{display:flex;gap:4px;justify-self:center;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.skseg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px}
+.skseg button.on{background:var(--accent);color:#fff}
+.skysvg{width:100%;height:auto;display:block;border-radius:24px;background:radial-gradient(ellipse at 50% 50%,#151b3d 0%,#07080f 75%);border:1px solid var(--line)}
+.skname{font-size:11px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#07080f;stroke-width:3px}
+.skstar{cursor:pointer}
+.skstar.bday{animation:sktw 1.6s ease-in-out infinite}
+@keyframes sktw{50%{opacity:.6}}
+.sknew{animation:sknew 1.8s ease-in-out infinite}
+@keyframes sknew{50%{opacity:1;stroke-width:5}}
+.skhint{text-align:center;font-size:12px;margin:0}
+.skcard{display:grid;gap:10px}
+.skph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.skph img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block}
+.skgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.skgrid figure{margin:0;display:grid;gap:4px}
+.skgrid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block}
+.skgrid figcaption{font-size:12px;color:var(--muted)}
+.skgrid figcaption b{font-family:var(--f-latin);color:var(--accent)}
+.calback{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.calback button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700}
+.calback .sub{font-size:12px}
+.vtog{display:none!important}
 .grid:not(.photo) .day.rep:not(.today):not(.sel){background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .myrec{margin:12px 0 4px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);display:grid;gap:8px}
 .mrh{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
@@ -820,6 +848,7 @@ let tab='report',calY=TODAY.getFullYear(),calM=TODAY.getMonth(),calSel=null,calP
 
 // ---------- タブ ----------
 const ICONS={
+ sky:'<path d="M12 3.5l2.2 5.1 5.3.4-4 3.6 1.2 5.3L12 15.1l-4.7 2.8 1.2-5.3-4-3.6 5.3-.4z"/>',
  chat:'<path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="2.6"/>',
  report:'<path d="M12 3.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.8l5-.7z"/>',
  home:'<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/>',
@@ -827,11 +856,11 @@ const ICONS={
  friends:'<circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="8" r="2.5"/><path d="M16 13.5c2.8.2 5 2.6 5 5.5"/>',
  notif:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
  me:'<circle cx="12" cy="8.5" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.2 2 8 6"/>'};
-const TABS=[['report','きょう'],['cal','カレンダー'],['post',''],['chat','チャット'],['me','プロフィール']];
+const TABS=[['report','きょう'],['sky','Sky'],['post',''],['chat','チャット'],['me','プロフィール']];
 function renderTabs(){
   const un=notifs.filter(n=>n.unread).length;
-  const bb=$('#bell-badge');if(bb){bb.hidden=!un;bb.textContent=un;}$('#bell').classList.toggle('on',tab==='notif');$('#gear').hidden=tab!=='me';$('#annbtn').hidden=tab!=='me';$('#addfr').hidden=!['report','cal','me'].includes(tab);$('#bell').hidden=!['cal','report','notif'].includes(tab);
-  $('#tabs').innerHTML=TABS.map(([k,l])=>k==='post'?`<div class="postwrap"><button class="postbtn ${postedToday()?'':'glow'}" data-compose="1" aria-label="リンクして今日を撮る"><svg class="pbr" viewBox="0 0 40 20" fill="none" stroke-width="2.6" aria-hidden="true"><circle class="pl" cx="10" cy="10" r="6.5" stroke="#fff"/><circle class="pr" cx="30" cy="10" r="6.5" stroke="#1b2140"/></svg></button></div>`:`<button id="tab-${k}" class="${tab===k?'on':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==='notif'&&un?`<span class="badge">${un}</span>`:''}</button>`).join('');
+  const bb=$('#bell-badge');if(bb){bb.hidden=!un;bb.textContent=un;}$('#bell').classList.toggle('on',tab==='notif');$('#gear').hidden=tab!=='me';$('#annbtn').hidden=tab!=='me';$('#addfr').hidden=!['report','sky','cal','me'].includes(tab);$('#bell').hidden=!['sky','cal','report','notif'].includes(tab);
+  $('#tabs').innerHTML=TABS.map(([k,l])=>k==='post'?`<div class="postwrap"><button class="postbtn ${postedToday()?'':'glow'}" data-compose="1" aria-label="リンクして今日を撮る"><svg class="pbr" viewBox="0 0 40 20" fill="none" stroke-width="2.6" aria-hidden="true"><circle class="pl" cx="10" cy="10" r="6.5" stroke="#fff"/><circle class="pr" cx="30" cy="10" r="6.5" stroke="#1b2140"/></svg></button></div>`:`<button id="tab-${k}" class="${tab===k||(k==='sky'&&tab==='cal')?'on':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==='notif'&&un?`<span class="badge">${un}</span>`:''}</button>`).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='notif')setTimeout(()=>{notifs.forEach(n=>n.unread=false);renderTabs();},600);render();window.scrollTo(0,0);}});
 
@@ -884,7 +913,7 @@ function calView(){
     const evs=annivs.filter(a=>a.m===calM+1&&a.d===d&&annOk(a));
     const isT=calY===TODAY.getFullYear()&&calM===TODAY.getMonth()&&d===TODAY.getDate();
     const items=[...ps.map(p=>['p',p]),...evs.map(a=>['a',a])],shown=items.slice(0,3),rest=items.length-shown.length;
-    cells+=`<button class="day ${ps.length||evs.length?'has':''} ${recOn(calY,calM,d)?'rep':''} ${isT?'today':''} ${calSel===d?'sel':''}" data-day="${d}" aria-label="${calM+1}月${d}日${recOn(calY,calM,d)?'、あなたの記録あり':''}${linkOn(calY,calM,d).length?'、リンクした日':''}${ps.length?'、'+ps.length+'人の誕生日':''}${evs.length?'、記念日'+evs.length+'件':''}">${calPhoto&&recOn(calY,calM,d)?`<img class="pimg" src="${myDayPhoto(d)}" alt="">`:''}<span class="dn">${d}</span>${linkOn(calY,calM,d).length?'<i class="lkm" aria-hidden="true"></i>':''}<span class="dots">${shown.map(([k,x])=>k==='p'?`<span class="dot" style="background:${x.color}">${x.img?`<img src="${x.img}" alt="">`:esc(x.name[0])}</span>`:x.img?`<span class="dot sq"><img src="${x.img}" alt=""></span>`:`<span class="dot" style="background:var(--gold-soft);font-size:10px">${x.emoji}</span>`).join('')}${rest>0?`<span class="more cnt">+${rest}</span>`:''}</span></button>`;
+    cells+=`<button class="day ${ps.length||evs.length?'has':''} ${isT?'today':''} ${calSel===d?'sel':''}" data-day="${d}" aria-label="${calM+1}月${d}日${ps.length?'、'+ps.length+'人の誕生日':''}${evs.length?'、記念日'+evs.length+'件':''}"><span class="dn">${d}</span><span class="dots">${shown.map(([k,x])=>k==='p'?`<span class="dot" style="background:${x.color}">${x.img?`<img src="${x.img}" alt="">`:esc(x.name[0])}</span>`:x.img?`<span class="dot sq"><img src="${x.img}" alt=""></span>`:`<span class="dot" style="background:var(--gold-soft);font-size:10px">${x.emoji}</span>`).join('')}${rest>0?`<span class="more cnt">+${rest}</span>`:''}</span></button>`;
   }
   const monthList=all.filter(p=>p.m===calM+1).sort((a,b)=>a.d-b.d);
   const list=calSel?monthList.filter(p=>p.d===calSel):monthList;
@@ -895,12 +924,12 @@ function calView(){
   const week=friends.filter(f=>{const n=daysUntil(f);return n>0&&n<=7;}).sort((a,b)=>daysUntil(a)-daysUntil(b));
   const postedToday=reports.some(r=>r.day===0&&r.from==='me');
   const myA=annivs.filter(a=>a.who==='me').length;
-  return `<button class="lxw annw" data-annadd="" aria-label="記念日を追加"><span class="lxw-l"><span class="lxw-row"><span class="lxw-h">記念日を追加</span><span class="lxw-s">登録 ${myA}件</span></span><span class="lxw-row"><span class="lxw-s" style="opacity:.7">付き合った日など。毎年みんなのカレンダーに</span></span></span><span class="annw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></span></button>
+  return `<div class="calback"><button type="button" data-tab="sky" aria-label="Skyに戻る">‹ Sky</button><b>カレンダー</b><span class="sub">誕生日と記念日</span></div><button class="lxw annw" data-annadd="" aria-label="記念日を追加"><span class="lxw-l"><span class="lxw-row"><span class="lxw-h">記念日を追加</span><span class="lxw-s">登録 ${myA}件</span></span><span class="lxw-row"><span class="lxw-s" style="opacity:.7">付き合った日など。毎年みんなのカレンダーに</span></span></span><span class="annw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></span></button>
   <section class="sec">
     <div class="calnav cn2"><div class="cnl"><button id="cal-prev" aria-label="前の月">‹</button><span class="month">${calY}年 ${calM+1}月</span><button id="cal-next" aria-label="次の月">›</button></div><div class="cnr"><div class="vtog" role="tablist" aria-label="カレンダーの表示"><span class="knob ${calPhoto?'r':''}" aria-hidden="true"></span><button role="tab" data-calview="0" class="${calPhoto?'':'on'}" aria-selected="${!calPhoto}" aria-label="カレンダーで見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><button role="tab" data-calview="1" class="${calPhoto?'on':''}" aria-selected="${calPhoto}" aria-label="写真で見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button></div></div></div>${isThisMonth?'':'<button class="btn ghost sm" id="cal-today" style="justify-self:center">今月に戻る</button>'}
     <div class="grid ${calPhoto?'photo':''}">${['日','月','火','水','木','金','土'].map(w=>`<div class="dow">${w}</div>`).join('')}${cells}</div>
   </section>
-  <p class="sub" style="text-align:center;margin:6px 0 0;font-size:11px">${calPhoto?'記録がある日は、その日の自分の写真で表示しています':'<span class="lg" style="color:var(--accent);font-family:var(--f-latin);font-weight:800">青い日</span> = 記録がある日 ・ <i class="lkm lg-l" aria-hidden="true"></i> = リンクした日'}</p>`;
+  <p class="sub" style="text-align:center;margin:6px 0 0;font-size:11px">リンクや写真の記録は Sky で見られます</p>`;
 }
 function annivRow(a,edit){
   const n=daysUntil(a),o=byId(a.who);
@@ -1566,11 +1595,9 @@ function openDay(d){
   $('#sheet-root').innerHTML=`<div class="sheet-bg day-bg" id="sheet-bg"><div class="sheet daysheet" role="dialog" aria-modal="true" aria-label="${calM+1}月${d}日の予定">
     <div class="grab" id="day-grab"><span></span></div>
     <div class="dayhead"><span class="dnum">${d}</span><div><div class="dmon">${calY}年${calM+1}月 ・ ${wd}曜日</div><div class="sub">${ps.length?`誕生日 ${ps.length}人`:''}${ps.length&&evs.length?' ・ ':''}${evs.length?`記念日 ${evs.length}件`:''}${!ps.length&&!evs.length?'予定はありません':''}</div></div></div>
-    ${myRecHTML(d)}
     ${ps.map(p=>personRow(p,'',true)).join('')}${evs.map(annivRow).join('')}
     ${!ps.length&&!evs.length?'<div class="card empty">この日の誕生日・記念日はありません</div>':''}
     <button class="annadd" data-annadd="${calY}-${calM+1}-${d}">＋ この日に記念日を追加</button>
-    ${dayPostsHTML(d)}
   </div></div>`;
   const g=$('#day-grab');let y0=null;
   g.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;},{passive:true});
@@ -1752,9 +1779,51 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='me-form'){me.name=$('#me-name').value.trim()||'あなた';me.bio=$('#me-bio').value.trim();if(meImgDraft!==null)me.img=meImgDraft||null;meImgDraft=null;meProfOpen=false;me.bvis=$('#me-bvis').value;const d=$('#me-bday').value.split('-');if(d.length===3){me.m=+d[1];me.d=+d[2];}try{localStorage.setItem('omedeto_me',JSON.stringify({name:me.name,m:me.m,d:me.d}));}catch(e){}closePage();render();toast('プロフィールを保存しました');}
 });
 
+/* Sky: リンクの記録を星座で見せる。真ん中が自分、友達が星。よく会う人ほど大きく・太く・近く、最近会った人ほど明るい */
+let skyP='year',skySel=null;
+const SKYP=[['month','今月',31],['year','今年',365],['all','ぜんぶ',1e9]];
+function skyData(){const lim=SKYP.find(x=>x[0]===skyP)[2];
+  return friends.filter(f=>!f.pending).map(f=>{const h=linkHistory(f.id).filter(x=>x.off<lim);return {f,h,n:h.length,last:h.length?Math.min(...h.map(x=>x.off)):1e9};}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n||a.last-b.last);}
+function skyView(){
+  const D=skyData(),W=360,H=420,cx=W/2,cy=H/2,mx=Math.max(1,...D.map(x=>x.n));
+  /* 名前つきの星はよく会う上位12人まで（内側5人・外側7人）。それ以外は外周の小さな星（名前なし、タップで見られる） */
+  const P={},nr=Math.min(5,D.length),nr2=Math.min(7,Math.max(0,D.length-5)),nout=Math.max(0,D.length-12);
+  D.forEach((x,i)=>{let a,dist,big=i<12;
+    if(i<5){a=-Math.PI/2+i*2*Math.PI/nr;dist=86+(1-x.n/mx)*18;}
+    else if(i<12){a=-Math.PI/2+Math.PI/nr2+(i-5)*2*Math.PI/nr2;dist=140+(1-x.n/mx)*10;}
+    else{a=(i-12)*2*Math.PI/nout+hnum('sa'+x.f.id,0,20)/100;dist=178+hnum('sd'+x.f.id,0,16);}
+    let px=cx+Math.cos(a)*dist*.9,py=cy+Math.sin(a)*dist;px=Math.max(14,Math.min(W-14,px));py=Math.max(14,Math.min(H-14,py));P[x.f.id]={x:px,y:py,big};});
+  const bg=Array.from({length:70},(_,i)=>`<circle cx="${hnum('bx'+i,0,W)}" cy="${hnum('by'+i,0,H)}" r="${[.6,.8,1.1][i%3]}" fill="#fff" opacity="${hnum('bo'+i,12,55)/100}"/>`).join('');
+  /* いっしょにリンクした人どうしの線 */
+  const pairs=[];links.filter(l=>l.grp).forEach(l=>links.filter(m=>m.grp===l.grp&&m.with>l.with).forEach(m=>pairs.push([l.with,m.with])));
+  liveNow.forEach(l=>pairs.push([l.a,l.b]));
+  const gl=pairs.filter(([a,b])=>P[a]&&P[b]).map(([a,b])=>`<line x1="${P[a].x}" y1="${P[a].y}" x2="${P[b].x}" y2="${P[b].y}" stroke="#fff" stroke-width="1" stroke-dasharray="3 4" opacity=".35"/>`).join('');
+  const lines=D.map(x=>{const q=P[x.f.id],br=x.last<7?1:x.last<30?.75:.5;return q.big?`<line class="${x.last===0?'sknew':''}" x1="${cx}" y1="${cy}" x2="${q.x}" y2="${q.y}" stroke="${x.f.color}" stroke-width="${(0.8+Math.sqrt(x.n)*0.9).toFixed(1)}" opacity="${(0.3+br*0.45).toFixed(2)}" stroke-linecap="round"/>`:`<line x1="${cx}" y1="${cy}" x2="${q.x}" y2="${q.y}" stroke="${x.f.color}" stroke-width=".6" opacity=".12"/>`;}).join('');
+  const order=x=>P[x.f.id].big?1:0;
+  const stars=[...D].sort((a,b)=>order(a)-order(b)).map(x=>{const q=P[x.f.id];if(!q.big){const sel=skySel===x.f.id;return `<g class="skstar sm" data-skystar="${x.f.id}" role="button" tabindex="0" aria-label="${esc(x.f.name)}、${x.n}回リンク">${sel?`<circle cx="${q.x}" cy="${q.y}" r="7" fill="none" stroke="#fff" stroke-width="1.2"/>`:''}<circle cx="${q.x}" cy="${q.y}" r="2.4" fill="${x.f.color}"/><circle cx="${q.x}" cy="${q.y}" r="9" fill="transparent"/></g>`;}const r=3+Math.sqrt(x.n)*1.9,br=x.last<7?1:x.last<30?.78:.55,sel=skySel===x.f.id,bd=daysUntil(x.f)===0;
+    return `<g class="skstar ${bd?'bday':''}" data-skystar="${x.f.id}" role="button" tabindex="0" aria-label="${esc(x.f.name)}、${x.n}回リンク" opacity="${br}"><circle cx="${q.x}" cy="${q.y}" r="${r*3}" fill="${x.f.color}" opacity=".16"/>${sel?`<circle cx="${q.x}" cy="${q.y}" r="${r+7}" fill="none" stroke="#fff" stroke-width="1.5"/>`:''}<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="${x.f.color}"/><circle cx="${q.x}" cy="${q.y}" r="${r*.42}" fill="#fff"/>${bd?`<text x="${q.x+r+2}" y="${q.y-r}" font-size="12">✨</text>`:''}<text x="${q.x}" y="${q.y+r+14}" text-anchor="middle" class="skname">${esc(x.f.name)}</text><circle cx="${q.x}" cy="${q.y}" r="${Math.max(18,r+6)}" fill="transparent"/></g>`;}).join('');
+    const meS=`<circle cx="${cx}" cy="${cy}" r="34" fill="var(--accent)" opacity=".16"/><circle cx="${cx}" cy="${cy}" r="14" fill="var(--accent)"/><circle cx="${cx}" cy="${cy}" r="6.5" fill="#fff"/><text x="${cx}" y="${cy+30}" text-anchor="middle" class="skname" style="font-weight:800">あなた</text>`;
+  const sel=D.find(x=>x.f.id===skySel);
+  const card=sel?(()=>{const t=sel.h.find(x=>x.title),ago=sel.last===0?'今日':sel.last+'日前',ph=sel.h.slice(0,3).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));
+      return `<div class="card skcard"><div class="row">${av(sel.f,'sm')}<div class="grow"><div class="name">${esc(sel.f.name)}</div><div class="sub" style="font-size:12px">${SKYP.find(x=>x[0]===skyP)[1]} ${sel.n}回リンク ・ 最後は${ago}${t?` ・「${esc(t.title)}」`:''}</div></div></div><div class="skph">${ph.map(u=>`<img src="${u}" alt="">`).join('')}</div><button class="btn sm" data-skyhist="${sel.f.id}">${esc(sel.f.name)}との思い出を見る</button></div>`;})()
+    :`<p class="sub skhint">星をタップすると、その人との思い出が見られます</p>`;
+  return `<section class="sky">
+    <div class="skhead"><div><h2>あなたの<span class="skl">Sky</span></h2><div class="sub" style="font-size:12px">${D.length}人とつながっています${D.length>12?` ・ 名前つきはよく会う12人`:''}</div></div><button type="button" class="skcal" data-tab="cal" aria-label="カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
+    <div class="skseg" role="tablist">${SKYP.map(([k,l])=>`<button role="tab" data-skyp="${k}" class="${skyP===k?'on':''}" aria-selected="${skyP===k}">${l}</button>`).join('')}</div>
+    <svg class="skysvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="あなたのSky">${bg}${gl}${lines}${meS}${stars}</svg>
+    ${D.length?'':'<p class="sub skhint">まだ星がありません。会った人とリンクして撮ると、星が増えていきます</p>'}
+    ${card}
+  </section>`;}
+function skyHistPage(id){const f=byId(id),h=linkHistory(id);
+  openPage(f.name+'との思い出',`<div class="row" style="gap:12px">${av(f)}<div><div class="name">${esc(f.name)}</div><div class="sub" style="font-size:12px">${h.length}回リンク ・ はじめて ${fmtD(offDate(h[h.length-1].off))}</div></div></div>
+  <div class="skgrid">${h.map(x=>{const d=offDate(x.off);return `<figure><img src="${x.img||fakePhotoC(x.ph||PIN_PH[0])}" alt="${d.getMonth()+1}月${d.getDate()}日の写真"><figcaption><b>${d.getMonth()+1}.${d.getDate()}</b>${x.title?' '+esc(x.title):''}</figcaption></figure>`;}).join('')}</div>`);}
+document.addEventListener('click',e=>{const t=e.target;
+  const st=t.closest('[data-skystar]');if(st){skySel=skySel===st.dataset.skystar?null:st.dataset.skystar;render();return;}
+  const sp=t.closest('[data-skyp]');if(sp){skyP=sp.dataset.skyp;render();return;}
+  const sh=t.closest('[data-skyhist]');if(sh){skyHistPage(sh.dataset.skyhist);return;}});
 function render(){
   renderTabs();setTimeout(updFring,0);
-  $('#view').innerHTML={home:homeView,report:reportView,cal:calView,chat:chatView,notif:notifView,me:meView}[tab]();
+  $('#view').innerHTML={home:homeView,report:reportView,sky:skyView,cal:calView,chat:chatView,notif:notifView,me:meView}[tab]();
 }
 render();
 })();
