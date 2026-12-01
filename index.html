@@ -1129,7 +1129,7 @@ reports.forEach(r=>{if(!r.img||r.from==='me')return;const pool=friends.filter(f=
 const ringEl=g=>`<i class="hring" style="left:${g.x}%;top:${g.y}%;--rc:${g.c}"></i>`;
 /* 輪は写真の上に残さない（見づらくなるため）。当たった瞬間だけ見せて、写真の下の鎖に並べる */
 function ringsHTML(r){return '<div class="rings"></div>';}
-function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>g.who==='me'?`<button type="button" class="rc-me" data-rcancel="${r.id}" aria-label="自分の${SHAPES[g.s][0]}を取り消す"><i>${shp(g.s,g.c,13)}</i></button>`:`<i>${shp(g.s,g.c,13)}</i>`).join('')}${nr?'':`<i>${shp('ring','var(--line)',13)}</i>`}<b>${nr}</b></span>${threwOn(r.id)?'<span class="sub rc-tip">自分のをタップで取り消し</span>':''}<span class="sub rxhint">＋から上にはじいて投げる（＋の上の輪で形を変える）</span></div>`;}
+function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>g.who==='me'?`<button type="button" class="rc-me" data-rcancel="${r.id}" aria-label="自分の${SHAPES[g.s][0]}を取り消す"><i>${shp(g.s,g.c,13)}</i></button>`:`<i>${shp(g.s,g.c,13)}</i>`).join('')}${nr?'':`<i>${shp('ring','var(--line)',13)}</i>`}<b>${nr}</b></span>${threwOn(r.id)?'<span class="sub rc-tip">自分のをタップで取り消し</span>':''}<span class="sub rxhint">＋か上の小さな輪から上にはじいて投げる</span></div>`;}
 function updRx(id){const r=reports.find(x=>String(x.id)===String(id));const el=$('#rx-'+id);if(r&&el)el.outerHTML=rxStat(r);}
 /* 写真のどこに当たったか→誰の側か（同時シャッターの並びと同じ） */
 function whoAt(r,x,y){const u=byId(r.from),G=[u,...(r.with||[]).map(byId).filter(Boolean)],k=G.length;if(k===1)return u;if(k===2)return G[y<50?0:1];
@@ -1152,17 +1152,17 @@ addEventListener('scroll',()=>requestAnimationFrame(updFring),{passive:true});['
 function cancelRing(id){const mine=threwOn(id);if(!mine)return;ringsOn[id]=(ringsOn[id]||[]).filter(g=>g.who!=='me');updRx(id);updFring();if(navigator.vibrate)navigator.vibrate(15);toast(`${SHAPES[mine.s][0]}を取り消しました`);}
 document.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.stopPropagation();e.preventDefault();}},true);
 document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('#fring')){e.preventDefault();const t0=performance.now(),id=fTarget&&fTarget.dataset.rid;const lp=setTimeout(()=>{fring._lp=null;if(id&&threwOn(id)){suppressClick=true;setTimeout(()=>suppressClick=false,500);cancelRing(id);}},550);fring._lp=lp;return;}
-  const pb=e.target.closest('.postbtn');if(!pb||tab!=='report'||!fTarget)return;
-  ringDrag={wrap:fTarget,shape:myShape,fl:null,pts:[[e.clientX,e.clientY,performance.now()]]};try{pb.setPointerCapture(e.pointerId);}catch(_){}});
-document.addEventListener('pointermove',e=>{if(!ringDrag)return;const d=ringDrag;d.pts.push([e.clientX,e.clientY,performance.now()]);if(d.pts.length>6)d.pts.splice(1,1);
-  const a0=d.pts[0];if(!d.fl&&a0[1]-e.clientY>18){d.fl=document.createElement('div');d.fl.className='fshape';d.fl.innerHTML=shp(d.shape,me.color,10);document.body.appendChild(d.fl);fring.classList.add('held');}
-  if(d.fl){d.fl.style.left=e.clientX+'px';d.fl.style.top=e.clientY+'px';}});
-document.addEventListener('pointerup',e=>{
-  if(fring._lp!==undefined&&e.target.closest('#fring')){if(fring._lp){clearTimeout(fring._lp);fring._lp=undefined;myShape=SHK[(SHK.indexOf(myShape)+1)%SHK.length];updFring();fring.classList.remove('swap');void fring.offsetWidth;fring.classList.add('swap');toast(`${SHAPES[myShape][0]}を投げます（＋から上にはじく）`);}else fring._lp=undefined;suppressClick=true;setTimeout(()=>suppressClick=false,400);return;}
-  if(fring._lp){clearTimeout(fring._lp);fring._lp=undefined;}
-  if(!ringDrag)return;const d=ringDrag;ringDrag=null;fring.classList.remove('held');if(!d.fl)return;/* 上にはじいていない＝ふつうのタップ（リンクして撮る） */
-  suppressClick=true;setTimeout(()=>suppressClick=false,500);throwAt(d);});
+  const fr=e.target.closest('#fring'),pb=e.target.closest('.postbtn');if(!fr&&!(pb&&tab==='report'))return;if(!fTarget)return;
+  if(fr)e.preventDefault();
+  const d={src:fr?'fring':'post',wrap:fTarget,shape:myShape,fl:null,pts:[[e.clientX,e.clientY,performance.now()]]};ringDrag=d;try{(fr||pb).setPointerCapture(e.pointerId);}catch(_){}
+  if(fr){/* 長押し＝取り消し（投げたあとだけ） */d.lp=setTimeout(()=>{if(ringDrag!==d||d.fl)return;d.lp=null;const id=d.wrap.dataset.rid;if(threwOn(id)){ringDrag=null;suppressClick=true;setTimeout(()=>suppressClick=false,500);cancelRing(id);}},550);}});
+document.addEventListener('pointermove',e=>{const d=ringDrag;if(!d)return;d.pts.push([e.clientX,e.clientY,performance.now()]);if(d.pts.length>6)d.pts.splice(1,1);
+  const a0=d.pts[0];if(!d.fl&&a0[1]-e.clientY>14){clearTimeout(d.lp);d.lp=null;d.fl=document.createElement('div');d.fl.className='fshape';d.fl.innerHTML=shp(d.shape,me.color,10);document.body.appendChild(d.fl);fring.classList.add('held');}
+  if(d.fl){d.fl.style.left=e.clientX+'px';d.fl.style.top=e.clientY+'px';}},{passive:true});
+const endDrag=e=>{const d=ringDrag;ringDrag=null;fring.classList.remove('held');if(!d)return;clearTimeout(d.lp);
+  if(d.fl){if(e.type==='pointercancel'){d.fl.remove();return;}suppressClick=true;setTimeout(()=>suppressClick=false,500);throwAt(d);return;}
+  if(d.src==='fring'&&e.type==='pointerup'){/* 小さな輪をタップ＝形を切り替え */suppressClick=true;setTimeout(()=>suppressClick=false,400);myShape=SHK[(SHK.indexOf(myShape)+1)%SHK.length];updFring();fring.classList.remove('swap');void fring.offsetWidth;fring.classList.add('swap');toast(`${SHAPES[myShape][0]}にしました（上にはじいて投げる）`);}};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 /* 大きな形が写真全体にかかり、弾けて、小さな形になって下の鎖につながる */
 function throwAt(d){const wrap=d.wrap,id=wrap.dataset.rid,rc=wrap.getBoundingClientRect();
   const r=reports.find(x=>String(x.id)===String(id));const cx=rc.left+rc.width/2,cy=rc.top+rc.height/2,size=Math.min(rc.width,rc.height)*.92;
