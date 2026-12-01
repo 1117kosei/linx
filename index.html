@@ -548,6 +548,8 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .rxstat b{font-family:var(--f-latin)}
 .rchain{display:inline-flex;align-items:center}
 .rchain i{width:16px;height:16px;margin-right:-4px;display:block}
+.rc-me{border:0;background:transparent;padding:0;display:block;margin-right:-4px}.rc-me i{margin:0;filter:drop-shadow(0 0 3px var(--accent))}
+.rc-tip{font-size:11px;margin-left:12px}
 .rchain i svg{width:100%;height:100%;display:block}
 .rchain i.empty{--rc:var(--line)}
 .rchain b{margin-left:9px}
@@ -1118,17 +1120,19 @@ reports.forEach(r=>{if(!r.img||r.from==='me')return;const pool=friends.filter(f=
 const ringEl=g=>`<i class="hring" style="left:${g.x}%;top:${g.y}%;--rc:${g.c}"></i>`;
 /* 輪は写真の上に残さない（見づらくなるため）。当たった瞬間だけ見せて、写真の下の鎖に並べる */
 function ringsHTML(r){return '<div class="rings"></div>';}
-function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>`<i>${shp(g.s,g.c,13)}</i>`).join('')}${nr?'':`<i>${shp('ring','var(--line)',13)}</i>`}<b>${nr}</b></span><span class="sub rxhint">右下をタップで形を変えて、写真へはじいて投げる</span></div>`;}
+function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;const rs=ringsOn[r.id]||[];return `<div class="rxstat" id="rx-${r.id}"><span class="rchain" aria-label="輪 ${nr}">${rs.slice(-8).map(g=>g.who==='me'?`<button type="button" class="rc-me" data-rcancel="${r.id}" aria-label="自分の${SHAPES[g.s][0]}を取り消す"><i>${shp(g.s,g.c,13)}</i></button>`:`<i>${shp(g.s,g.c,13)}</i>`).join('')}${threwOn(r.id)?'<span class="sub rc-tip">自分のをタップで取り消し</span>':''}${nr?'':`<i>${shp('ring','var(--line)',13)}</i>`}<b>${nr}</b></span><span class="sub rxhint">右下をタップで形を変えて写真へはじく・長押しで取り消し</span></div>`;}
 function updRx(id){const r=reports.find(x=>String(x.id)===String(id));const el=$('#rx-'+id);if(r&&el)el.outerHTML=rxStat(r);}
 /* 写真のどこに当たったか→誰の側か（同時シャッターの並びと同じ） */
 function whoAt(r,x,y){const u=byId(r.from),G=[u,...(r.with||[]).map(byId).filter(Boolean)],k=G.length;if(k===1)return u;if(k===2)return G[y<50?0:1];
   const span=k%2===1,rows=span?(k+1)/2:Math.ceil(k/2),row=Math.min(rows-1,Math.floor(y/100*rows));if(span){if(row===0)return G[0];const j=row*2+(x<50?0:1)-1;return G[Math.min(k-1,j)];}return G[Math.min(k-1,row*2+(x<50?0:1))];}
 function spawnRipple(wrap,x,y,c,big){const l=wrap.querySelector('.ripl');if(!l)return;const e=document.createElement('i');e.className='rip'+(big?' big':'');e.style.cssText=`left:${x}%;top:${y}%;--rc:${c}`;l.appendChild(e);setTimeout(()=>e.remove(),1500);}
 let ringDrag=null;
-document.addEventListener('pointerdown',e=>{const tok=e.target.closest('.ringtok');if(!tok)return;e.preventDefault();const fl=document.createElement('div');fl.className='fshape';fl.innerHTML=shp(myShape,me.color,10);document.body.appendChild(fl);ringDrag={id:tok.dataset.ring,tok,fl,shape:myShape,pts:[[e.clientX,e.clientY,performance.now()]]};fl.style.left=e.clientX+'px';fl.style.top=e.clientY+'px';tok.classList.add('held');try{tok.setPointerCapture(e.pointerId);}catch(_){}});
+/* 反応の取り消し: 投げたあとのボタンを長押し、または鎖の中の自分の輪をタップ */
+function cancelRing(id){const mine=threwOn(id);if(!mine)return;ringsOn[id]=(ringsOn[id]||[]).filter(g=>g.who!=='me');updRx(id);const tok=document.querySelector(`.ringtok[data-ring="${id}"]`);if(tok){tok.classList.remove('done');tok.innerHTML=shp(myShape,'#fff',12);tok.setAttribute('aria-label',SHAPES[myShape][0]+'を投げる（はじいて投げる・タップで形を変える）');}if(navigator.vibrate)navigator.vibrate(15);toast(`${SHAPES[mine.s][0]}を取り消しました`);}
+document.addEventListener('pointerdown',e=>{const tok=e.target.closest('.ringtok');if(!tok)return;e.preventDefault();const fl=document.createElement('div');fl.className='fshape';fl.innerHTML=shp(myShape,me.color,10);document.body.appendChild(fl);ringDrag={id:tok.dataset.ring,tok,fl,shape:myShape,pts:[[e.clientX,e.clientY,performance.now()]]};if(tok.classList.contains('done')){const rd=ringDrag;rd.lp=setTimeout(()=>{if(ringDrag!==rd)return;const p0=rd.pts[0],pl=rd.pts[rd.pts.length-1];if(Math.hypot(pl[0]-p0[0],pl[1]-p0[1])>8)return;ringDrag=null;rd.fl.remove();rd.tok.classList.remove('held');cancelRing(rd.id);},550);}fl.style.left=e.clientX+'px';fl.style.top=e.clientY+'px';tok.classList.add('held');try{tok.setPointerCapture(e.pointerId);}catch(_){}});
 document.addEventListener('pointermove',e=>{if(!ringDrag)return;ringDrag.pts.push([e.clientX,e.clientY,performance.now()]);if(ringDrag.pts.length>6)ringDrag.pts.shift();ringDrag.fl.style.left=e.clientX+'px';ringDrag.fl.style.top=e.clientY+'px';});
 /* 離したら大きな輪が写真全体にかかり、弾けて、小さな輪になって下の鎖につながる */
-document.addEventListener('pointerup',e=>{if(!ringDrag)return;const d=ringDrag;ringDrag=null;d.tok.classList.remove('held');
+document.addEventListener('pointerup',e=>{if(!ringDrag)return;const d=ringDrag;ringDrag=null;clearTimeout(d.lp);d.tok.classList.remove('held');
   const a0=d.pts[0];if(Math.hypot(e.clientX-a0[0],e.clientY-a0[1])<8&&performance.now()-a0[2]<450){d.fl.remove();myShape=SHK[(SHK.indexOf(myShape)+1)%SHK.length];document.querySelectorAll('.ringtok').forEach(b=>{b.innerHTML=shp(myShape,b.classList.contains('done')?me.color:'#fff',12);b.setAttribute('aria-label',SHAPES[myShape][0]+'を投げる（はじいて投げる・タップで形を変える）');b.classList.remove('swap');void b.offsetWidth;b.classList.add('swap');});toast(`${SHAPES[myShape][0]}を投げます`);return;}
   const wrap=d.tok.closest('.rwrap'),rc=wrap.getBoundingClientRect();
   const r=reports.find(x=>String(x.id)===String(d.id));const cx=rc.left+rc.width/2,cy=rc.top+rc.height/2,size=Math.min(rc.width,rc.height)*.92;
@@ -1581,6 +1585,7 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
   const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkGroup.map(byId).forEach(pf=>{if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}});linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='more'){linkTitleDraft=($('#l-title')||{}).value||'';linkStep='more';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='more')return;const id=pickNearby();if(id){linkGroup.push(id);if(navigator.vibrate)navigator.vibrate([30,40,30]);}else toast('近くにほかの友達が見つかりませんでした');linkTitleDraft=($('#l-title')||{}).value||linkTitleDraft;linkStep='found';rerenderLink();},1400);}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
   const lkrm=t.closest('[data-lkrm]');if(lkrm){const id=lkrm.dataset.lkrm,pf=byId(id);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}linkTitleDraft=($('#l-title')||{}).value||'';linkGroup=linkGroup.filter(x=>x!==id);linkWith=linkGroup[0];rerenderLink();return;}
+  const rcn=t.closest('[data-rcancel]');if(rcn){cancelRing(rcn.dataset.rcancel);return;}
   if(t.id==='l-shoot'){myShot=null;startShoot();return;}
   if(t.id==='l-img-clear'){lImgDraft=null;myShot=null;$('#l-prev').innerHTML=lslotHTML();return;}
   if(t.id==='l-demo'){lImgDraft=fakePhoto('#F2B5C9','#7D92FF','🤝');$('#l-prev').innerHTML=lslotHTML();return;}
