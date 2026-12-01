@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
-import { useStore } from '../store';
+import { Measurable, useStore } from '../store';
 import { C } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, Shape, SHAPE_LABEL } from '../data';
@@ -20,9 +20,8 @@ export default function AimToken({ bottom }: { bottom: number }) {
   const did = useRef(false);
   const ref = useRef(st);
   ref.current = st;
-  const win = useWindowDimensions();
-  const winRef = useRef(win);
-  winRef.current = win;
+  // 重ねている面の位置と大きさ（パソコンで中央寄せのときもずれないように、画面全体ではなくここを基準にする）
+  const box = useRef<Measurable | null>(null);
   // 投げたマーク: ＋の上から投稿の写真のまん中まで、回りながら大きくなって飛ぶ
   const fly = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const flyT = useRef(new Animated.Value(0)).current;
@@ -43,7 +42,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
   };
 
   const toss = (postId: string, shape: Shape, power: number) => {
-    const { width, height } = winRef.current;
+    const start = (ox: number, oy: number, width: number, height: number) => {
     const sx = width / 2, sy = height - bottomRef.current - 29;
     const go = (tx: number, ty: number) => {
       fly.setValue({ x: sx, y: sy - power * 0.6 });
@@ -58,8 +57,12 @@ export default function AimToken({ bottom }: { bottom: number }) {
       ]).start(() => { setFlying(null); land(postId, shape); });
     };
     const v = ref.current.photoRefs.current[postId];
-    if (v && v.measureInWindow) v.measureInWindow((x, y, w, h) => go(x + w / 2, y + h / 2));
+    if (v && v.measureInWindow) v.measureInWindow((x, y, w, h) => go(x - ox + w / 2, y - oy + h / 2));
     else go(width / 2, height * 0.4);
+    };
+    const b = box.current;
+    if (b) b.measureInWindow(start);
+    else start(0, 0, 390, 800);
   };
 
   const post = st.posts.find((p) => p.id === st.target);
@@ -113,7 +116,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
 
   if (!post && !flying) return null;
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center' }]}>
+    <View ref={(r) => { box.current = r as unknown as Measurable | null; }} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center' }]}>
       {flying && (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -60, top: -60, width: 120, height: 120, alignItems: 'center', justifyContent: 'center', zIndex: 20,
           transform: [{ translateX: fly.x }, { translateY: fly.y },
