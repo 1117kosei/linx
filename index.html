@@ -512,6 +512,26 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .topic-card b{font-size:15px}
 .topic-tag{font-size:12px;font-weight:700;color:var(--accent)}
 .rimg{width:100%;max-width:100%;border-radius:14px;display:block;aspect-ratio:4/3;object-fit:cover}
+.rwrap{position:relative;border-radius:14px;overflow:hidden;touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none}
+.rwrap .rimg{pointer-events:none}
+.rings,.ripl{position:absolute;inset:0;pointer-events:none}
+.hring{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:5px solid var(--rc);box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 1px 2px rgba(0,0,0,.3);box-sizing:border-box}
+.hring.land{animation:hland .45s cubic-bezier(.3,1.7,.5,1)}
+@keyframes hland{0%{transform:scale(1.9) rotate(-40deg);opacity:.4}100%{transform:none;opacity:1}}
+.hring.flying{position:fixed;z-index:90;pointer-events:none;width:38px;height:38px;margin:-19px 0 0 -19px;border-width:6px}
+.hring.flying.go{transition:left .35s cubic-bezier(.2,.8,.3,1),top .35s cubic-bezier(.2,.8,.3,1),transform .35s;transform:scale(.8) rotate(200deg)}
+.ringtok{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;touch-action:none;cursor:grab}
+.ringtok::after{content:"";width:22px;height:22px;border-radius:50%;border:4px solid #fff;box-sizing:border-box}
+.ringtok.held{opacity:.35}
+.rip{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2.5px solid var(--rc);animation:rip 1.4s ease-out forwards}
+.rip.big{border-width:3.5px;animation-duration:1.1s}
+.rip::after{content:"";position:absolute;inset:-2.5px;border-radius:50%;border:2px solid var(--rc);animation:rip2 1.4s .18s ease-out forwards;opacity:0}
+@keyframes rip{0%{transform:scale(.3);opacity:1}100%{transform:scale(5);opacity:0}}
+@keyframes rip2{0%{transform:scale(.6);opacity:.8}100%{transform:scale(3.4);opacity:0}}
+.rxstat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px;margin-top:8px}
+.rxstat b{font-family:var(--f-latin)}
+.ripplay{border:1px solid var(--line);background:transparent;color:var(--accent);border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700}
+.rxhint{width:100%;font-size:11px}
 .post.locked .rimg{filter:blur(18px)}
 .post.locked{overflow:hidden}
 .pslot{position:relative;aspect-ratio:4/5;border-radius:20px;overflow:hidden;background:var(--card,#1a1a1e);border:1.5px dashed color-mix(in srgb,var(--ink) 25%,transparent);display:grid;place-items:center;max-height:52vh;width:100%;justify-self:center}
@@ -1064,13 +1084,39 @@ function cmHTML(id){const ls=comments[id]||[];return `${ls.map(c=>{const u=byId(
 const joined={};
 /* 投稿しなくてもみんなの投稿はいつでも見られる（2026-12-01 ロック廃止）。撮ると「得」が増える形にする */
 const todayFree=()=>true;
+/* 投稿への反応（お試し）: ①輪投げ＝自分の輪をはじいて写真に投げる、引っかかった人に届く ②波紋＝写真をタップすると輪の波紋が広がる */
+const ringsOn={},ripplesOn={};
+reports.forEach(r=>{if(!r.img||r.from==='me')return;const pool=friends.filter(f=>f.id!==r.from);const nr=hnum('rg'+r.id,0,3);ringsOn[r.id]=Array.from({length:nr},(_,i)=>{const f=pool[hnum('rgw'+r.id+i,0,pool.length-1)];return {x:hnum('rgx'+r.id+i,15,85),y:hnum('rgy'+r.id+i,15,85),c:f.color,who:f.id};});
+  const np=hnum('rp'+r.id,3,9);ripplesOn[r.id]=Array.from({length:np},(_,i)=>({x:hnum('rpx'+r.id+i,8,92),y:hnum('rpy'+r.id+i,8,92),c:pool[hnum('rpw'+r.id+i,0,pool.length-1)].color}));});
+const ringEl=g=>`<i class="hring" style="left:${g.x}%;top:${g.y}%;--rc:${g.c}"></i>`;
+function ringsHTML(r){return `<div class="rings">${(ringsOn[r.id]||[]).map(ringEl).join('')}</div>`;}
+function rxStat(r){const nr=(ringsOn[r.id]||[]).length,np=(ripplesOn[r.id]||[]).length;return `<div class="rxstat" id="rx-${r.id}"><span>◯ 輪 <b>${nr}</b></span><span>〰 波紋 <b>${np}</b></span>${np?`<button type="button" class="ripplay" data-ripplay="${r.id}">波紋を再生</button>`:''}<span class="sub rxhint">写真をタップで波紋・右下の輪をはじいて投げる</span></div>`;}
+function updRx(id){const r=reports.find(x=>String(x.id)===String(id));const el=$('#rx-'+id);if(r&&el)el.outerHTML=rxStat(r);}
+/* 写真のどこに当たったか→誰の側か（同時シャッターの並びと同じ） */
+function whoAt(r,x,y){const u=byId(r.from),G=[u,...(r.with||[]).map(byId).filter(Boolean)],k=G.length;if(k===1)return u;if(k===2)return G[y<50?0:1];
+  const span=k%2===1,rows=span?(k+1)/2:Math.ceil(k/2),row=Math.min(rows-1,Math.floor(y/100*rows));if(span){if(row===0)return G[0];const j=row*2+(x<50?0:1)-1;return G[Math.min(k-1,j)];}return G[Math.min(k-1,row*2+(x<50?0:1))];}
+function spawnRipple(wrap,x,y,c,big){const l=wrap.querySelector('.ripl');if(!l)return;const e=document.createElement('i');e.className='rip'+(big?' big':'');e.style.cssText=`left:${x}%;top:${y}%;--rc:${c}`;l.appendChild(e);setTimeout(()=>e.remove(),1500);}
+let ringDrag=null;
+document.addEventListener('pointerdown',e=>{const tok=e.target.closest('.ringtok');if(!tok)return;e.preventDefault();const fl=document.createElement('i');fl.className='hring flying';fl.style.setProperty('--rc',me.color);document.body.appendChild(fl);ringDrag={id:tok.dataset.ring,tok,fl,pts:[[e.clientX,e.clientY,performance.now()]]};fl.style.left=e.clientX+'px';fl.style.top=e.clientY+'px';tok.classList.add('held');try{tok.setPointerCapture(e.pointerId);}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!ringDrag)return;ringDrag.pts.push([e.clientX,e.clientY,performance.now()]);if(ringDrag.pts.length>6)ringDrag.pts.shift();ringDrag.fl.style.left=e.clientX+'px';ringDrag.fl.style.top=e.clientY+'px';});
+document.addEventListener('pointerup',e=>{if(!ringDrag)return;const d=ringDrag;ringDrag=null;d.tok.classList.remove('held');const wrap=d.tok.closest('.rwrap'),rc=wrap.getBoundingClientRect();
+  const a=d.pts[0],b=[e.clientX,e.clientY,performance.now()],dt=Math.max(16,b[2]-a[2]);let vx=(b[0]-a[0])/dt,vy=(b[1]-a[1])/dt;const sp=Math.hypot(vx,vy);
+  let tx=b[0]+vx*140,ty=b[1]+vy*140;
+  if(sp<.15&&!(b[0]>rc.left&&b[0]<rc.right&&b[1]>rc.top&&b[1]<rc.bottom)){/* はじいていない＝デモ用にランダムに投げる */tx=rc.left+rc.width*(.25+Math.random()*.5);ty=rc.top+rc.height*(.2+Math.random()*.6);}
+  const inside=tx>rc.left&&tx<rc.right&&ty>rc.top&&ty<rc.bottom;
+  d.fl.classList.add('go');d.fl.style.left=tx+'px';d.fl.style.top=ty+'px';
+  setTimeout(()=>{d.fl.remove();if(!inside){toast('外れた！もう一回はじいてみて');return;}
+    const r=reports.find(x=>String(x.id)===String(d.id));const x=Math.round((tx-rc.left)/rc.width*100),y=Math.round((ty-rc.top)/rc.height*100);
+    (ringsOn[d.id]=ringsOn[d.id]||[]).push({x,y,c:me.color,who:'me'});const rr=wrap.querySelector('.rings');if(rr)rr.insertAdjacentHTML('beforeend',ringEl({x,y,c:me.color}).replace('hring','hring land'));
+    spawnRipple(wrap,x,y,me.color,true);if(navigator.vibrate)navigator.vibrate([10,30,40]);audioUnlock();linxChime(1);
+    const w=whoAt(r,x,y);toast(w.id==='me'?'自分に輪がかかった':`${w.name}に輪がかかった！`);updRx(d.id);},360);});
 function reportCard(r,locked){
   const u=byId(r.from);const isMe=r.from==='me';const W=(r.with||[]).map(byId).filter(Boolean);
   return `<article class="card post ${locked?'locked':''} ${W.length?'co':''}">
     <div class="row">${W.length?avPile([u,...W],'sm'):av(u,'sm')}<div class="grow"><span class="name">${W.length?`${esc(isMe?'あなた':u.name)} × ${esc(names(W))}`:esc(u.name)}</span>${isMe||W.length?'':relBadge(u)}${W.length?'<span class="cotag"><i class="lkm" aria-hidden="true"></i>リンク</span>':''}<div class="time">${r.t}${isMe?` ・ <span class="vis">🔒 ${RVIS[r.vis]}</span>`:''}</div></div></div>
     <div class="ktitle" ${locked?'aria-hidden="true"':''}>${kd(r.title||'きょうの投稿',(d=>(d.getMonth()+1)+'.'+d.getDate())(offDate(r.day||0)))}</div>
     ${r.text?`<p ${locked?'aria-hidden="true"':''}>${esc(r.text)}</p>`:''}
-    ${r.img?`<img class="rimg" src="${PHOTOS[r.img]||r.img}" alt="${esc(u.name)}さんの写真" ${locked?'aria-hidden="true"':''}>`:''}${locked?'<div class="lockmsg">🔒 今日の投稿をすると見られます</div>':''}
+    ${r.img?`<div class="rwrap" data-rid="${r.id}"><img class="rimg" src="${PHOTOS[r.img]||r.img}" alt="${esc(W.length?names([u,...W]):u.name)}の写真" ${locked?'aria-hidden="true"':''}>${ringsHTML(r)}<div class="ripl" aria-hidden="true"></div><button type="button" class="ringtok" data-ring="${r.id}" aria-label="輪を投げる（写真に向かってはじく）"></button></div>${rxStat(r)}`:''}${locked?'<div class="lockmsg">🔒 今日の投稿をすると見られます</div>':''}
     <div class="reacts" ${locked?'hidden':''}>${RE.map(k=>{const on=!!myRR[r.id+k];return `<button class="re ${on?'on':''}" data-rr="${r.id}|${k}" aria-pressed="${on}">${k} ${r.re[k]+(on?1:0)}</button>`;}).join('')}<button class="re" data-cm="${r.id}" id="cmb-${r.id}" aria-expanded="false" aria-controls="cm-${r.id}">💬 ${(comments[r.id]||[]).length}</button>${isMe?'':`<button class="re ${joined[r.id]?'on':''}" data-join="${r.id}" aria-pressed="${!!joined[r.id]}">${joined[r.id]?'🙋 いっしょの記念日':'🙋 その場にいた'}</button>`}</div>
     <div class="cmts" id="cm-${r.id}" hidden>${cmHTML(r.id)}</div>
   </article>`;
@@ -1507,6 +1553,8 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
   const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkGroup.map(byId).forEach(pf=>{if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}});linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='more'){linkTitleDraft=($('#l-title')||{}).value||'';linkStep='more';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='more')return;const id=pickNearby();if(id){linkGroup.push(id);if(navigator.vibrate)navigator.vibrate([30,40,30]);}else toast('近くにほかの友達が見つかりませんでした');linkTitleDraft=($('#l-title')||{}).value||linkTitleDraft;linkStep='found';rerenderLink();},1400);}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
   const lkrm=t.closest('[data-lkrm]');if(lkrm){const id=lkrm.dataset.lkrm,pf=byId(id);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}linkTitleDraft=($('#l-title')||{}).value||'';linkGroup=linkGroup.filter(x=>x!==id);linkWith=linkGroup[0];rerenderLink();return;}
+  const rpl=t.closest('[data-ripplay]');if(rpl){const id=rpl.dataset.ripplay,w=document.querySelector(`.rwrap[data-rid="${id}"]`);(ripplesOn[id]||[]).forEach((p,i)=>setTimeout(()=>w&&spawnRipple(w,p.x,p.y,p.c),i*220));return;}
+  const rw=t.closest('.rwrap');if(rw&&!t.closest('.ringtok')){const rc=rw.getBoundingClientRect(),x=Math.round((e.clientX-rc.left)/rc.width*100),y=Math.round((e.clientY-rc.top)/rc.height*100);spawnRipple(rw,x,y,me.color);(ripplesOn[rw.dataset.rid]=ripplesOn[rw.dataset.rid]||[]).push({x,y,c:me.color});if(navigator.vibrate)navigator.vibrate(8);updRx(rw.dataset.rid);return;}
   if(t.id==='l-shoot'){myShot=null;startShoot();return;}
   if(t.id==='l-img-clear'){lImgDraft=null;myShot=null;$('#l-prev').innerHTML=lslotHTML();return;}
   if(t.id==='l-demo'){lImgDraft=fakePhoto('#F2B5C9','#7D92FF','🤝');$('#l-prev').innerHTML=lslotHTML();return;}
