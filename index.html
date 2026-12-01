@@ -369,8 +369,8 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .live-row::-webkit-scrollbar{display:none}
 .card.live{flex:none;min-width:150px;display:grid;gap:4px;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line))}
 .lv-av{display:flex}.lv-av .av+.av{margin-left:-10px;box-shadow:0 0 0 2px var(--surface)}
-.pstory.la .ps-center.ps-lk{margin-bottom:220px;gap:12px}
-.pstory.la .memv-prev,.pstory.la .memv-next{bottom:230px}
+.pstory.la .ps-center.ps-lk{margin-bottom:150px;gap:12px}
+.pstory.la .memv-prev,.pstory.la .memv-next{bottom:150px}
 .lkcard{width:230px;border-radius:22px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);padding:12px;display:grid;gap:6px;text-align:left;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .lkc-h{display:flex;align-items:center;gap:6px;font-size:14px}
 .lkc-m{display:grid;gap:4px;grid-template-columns:1fr 1fr;border-radius:14px;overflow:hidden}
@@ -408,6 +408,26 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .lvline .sub{font-size:11px}
 .lvline .chev{opacity:.5}
 .wishsheet .lvbox{margin:0}
+.todaycard{padding:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
+.tc-main{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:16px}
+.tc-main b{display:block;font-size:17px}
+.tc-sub{display:block;font-size:12.5px;margin-top:2px}
+.tc-sub b{display:inline;font-size:inherit}
+.ps-stamp{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);font-size:22px;padding:0}
+.lkc-wrap{position:relative;pointer-events:auto}
+.lkc-x{position:absolute;top:-10px;right:-10px;width:30px;height:30px;border-radius:50%;border:0;background:#fff;color:#111;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.ps-lkadd{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;font-size:12.5px;padding:7px 14px}
+.tc-plus{flex:none;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:28px;font-weight:300;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tc-links{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line)}
+.tc-links button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:0}
+.waitrow{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px}
+.waitrow::-webkit-scrollbar{display:none}
+.wait{flex:none;width:60px;display:grid;justify-items:center;gap:4px;border:0;background:transparent;color:var(--ink);font:inherit;padding:0;position:relative}
+.wait .wn{font-size:11px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wait .wb{position:absolute;top:28px;right:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+.wait.rest .wb,.wait.night .wb{background:var(--surface)}
+.wait.done .wb{background:var(--good);color:#000}
+.wait.rest .av,.wait.night .av{opacity:.5}
 .pm-grp{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);margin:4px 0}
 .pm-grp .relrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
@@ -998,12 +1018,11 @@ function reportView(){
   const waiting=friends.filter(f=>isClose(f)&&!today.some(r=>r.from===f.id));
   return `<section class="sec">
     <div class="sec-h"><h2>きょうの投稿</h2><span class="chip gold">🔥 ${streak}日連続</span></div>
-    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<button class="card compose-cta" data-compose="1"><b>＋ 今日にタイトルをつける</b><span class="sub">1日1回だけ。つくると友達の今日の投稿が見られます</span></button>
-    <div class="card nudge" style="display:grid;gap:8px">${pokeRest?`💤 <span><b>今日はつつかれ休み中</b><br><span class="sub">友達にはつつくボタンの代わりに「お休み中」と表示され、通知も届きません。明日の朝に自動で戻ります</span></span><button class="btn ghost sm" id="poke-rest" style="justify-self:start">つつかれ休みをやめる</button>`:`👉 <span>${pokeSummary(pokers)}。あなたの今日の投稿を待っています</span><button class="btn ghost sm" id="lock-demo" style="justify-self:start">つつかれたときの通知を見る</button>`}</div>`}
+    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日にタイトルをつける</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true">＋</span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}</div></div>`}
   </section>
   ${liveHTML()}
   <section class="sec"><div class="sec-h"><h2>仲いい人の今日の投稿</h2><span class="sub">${today.length}件</span></div>${today.map(r=>reportCard(r,!posted&&r.from!=='me')).join('')}</section>
-  ${waiting.length?`<section class="sec"><div class="sec-h"><h2>まだつくっていない仲いい人</h2></div>${waiting.map(f=>`<div class="card row">${av(f,'sm')}<div class="grow"><span class="name">${esc(f.name)}</span>${relBadge(f)}</div>${f.rest?'<span class="chip">💤 お休み中</span>':pokeNight()&&!poked[f.id]?'<span class="chip">🌙 7時からつつけます</span>':`<button class="btn ${poked[f.id]?'ghost':''} sm" data-poke="${f.id}" ${poked[f.id]?'disabled':''}>${poked[f.id]==='anon'?'匿名でつつきました':poked[f.id]?'つつきました':'👉 つつく'}</button>`}</div>`).join('')}</section>`:''}
+  ${waiting.length?`<section class="sec"><div class="sec-h"><h2>まだの仲いい人</h2><span class="sub">タップでつつく</span></div><div class="waitrow">${waiting.map(f=>{const st=f.rest?'rest':pokeNight()&&!poked[f.id]?'night':poked[f.id]?'done':'ok';return `<button class="wait ${st}" ${st==='ok'?`data-poke="${f.id}"`:'disabled'} aria-label="${esc(f.name)}${st==='rest'?'（お休み中）':st==='night'?'（7時からつつけます）':st==='done'?'（つつきました）':'をつつく'}">${av(f)}<span class="wn">${esc(f.name)}</span><span class="wb">${st==='rest'?'💤':st==='night'?'🌙':st==='done'?'✓':'👉'}</span></button>`;}).join('')}</div></section>`:''}
   <section class="sec"><div class="sec-h"><h2>きのうの投稿</h2><span class="sub">${yest.length}件</span></div>${yest.map(r=>reportCard(r,false)).join('')}</section>`;
 }
 let composeMode='today';
@@ -1137,11 +1156,10 @@ function openMem(i){
   }else{const p=it.p,n=daysUntil(p),done=wrote[p.id];if(psPid!==p.id){psPid=p.id;psMode='wish';}const gm=psMode==='gift',wl=(wishlists[p.id]||[]).length;const lh=linkHistory(p.id).length;if(lkAttach[p.id]===undefined)lkAttach[p.id]=lh>0;const la=lh>0&&lkAttach[p.id]&&!gm&&!done;
     $('#page-root').innerHTML=`<div class="memv pstory ${gm?'gm':''} ${la?'la':''}" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんの誕生日カード" style="--pc:${p.color}">${bars}
     <div class="memv-top"><button class="ps-who" data-storyperson="${p.id}">${av(p,'sm')}<b>${esc(p.name)}</b><span>${n===0?'今日が誕生日':'あと'+n+'日 ・ '+md(p)}</span></button><button id="mem-close" aria-label="閉じる">×</button></div>
-    ${la?`<div class="ps-center ps-lk"><div class="ps-msg" style="font-size:17px">${n===0?`${esc(p.name)}さん、今日が誕生日！`:`${esc(p.name)}さんの誕生日まで あと${n}日`}</div>${lkCard(p)}<div class="ps-sub" style="font-size:12px">このカードが寄せ書きと一緒に届きます</div></div>`:''}<div class="ps-center" ${la?'hidden':''}>${n===0?'<div class="ps-crown">👑</div>':''}<div class="ps-ini">${p.img?`<img src="${p.img}" alt="">`:esc(p.name[0])}</div>
+    ${la?`<div class="ps-center ps-lk"><div class="ps-msg" style="font-size:17px">${n===0?`${esc(p.name)}さん、今日が誕生日！`:`${esc(p.name)}さんの誕生日まで あと${n}日`}</div><div class="lkc-wrap">${lkCard(p)}<button type="button" class="lkc-x" data-lkatt="${p.id}" aria-label="リンクの思い出カードをはずす">×</button></div><div class="ps-sub" style="font-size:12px">このカードが寄せ書きと一緒に届きます</div></div>`:''}<div class="ps-center" ${la?'hidden':''}>${n===0?'<div class="ps-crown">👑</div>':''}<div class="ps-ini">${p.img?`<img src="${p.img}" alt="">`:esc(p.name[0])}</div>
       <div class="ps-msg">${n===0?`${esc(p.name)}さん、今日が誕生日！`:`${esc(p.name)}さんの誕生日まで あと${n}日`}</div>
-      <div class="ps-sub">${p===star?wishCount()+'人がお祝い中':n===0?'まだお祝いが少なめです':'寄せ書きは当日に届きます'}</div></div>
-    <div class="ps-bottom"><div class="ps-tabs" role="tablist"><button type="button" role="tab" data-psmode="wish" class="${gm?'':'on'}" aria-selected="${!gm}">✍️ 寄せ書き${done?' ✓':''}</button><button type="button" role="tab" data-psmode="gift" class="${gm?'on':''}" aria-selected="${gm}">🎁 プレゼント${wl?`<span class="ps-cnt">${wl}</span>`:''}</button></div>${gm?giftPanel(p,n):done?`<div class="ps-done">✓ 寄せ書きを${n===0?'送りました':'予約しました'}</div>`:`${lh?`<button type="button" class="ps-lkt ${lkAttach[p.id]?'on':''}" data-lkatt="${p.id}" aria-pressed="${!!lkAttach[p.id]}"><i class="lkm" aria-hidden="true"></i>${lkAttach[p.id]?'✓ ':''}リンクの思い出を添える ・ ${lh}回</button>`:''}<div class="stamps" role="group" aria-label="スタンプ">${['🎉','🎂','💐','🎁','✨'].map(s=>`<button type="button" class="${s===curStamp?'on':''}" data-stamp="${s}" aria-pressed="${s===curStamp}">${s}</button>`).join('')}</div>
-      <form id="story-wish" data-to="${p.id}" class="ps-form"><label for="sw-text" class="sub" hidden>メッセージ</label><input type="text" id="sw-text" placeholder="${esc(p.name)}さんへ寄せ書き…" autocomplete="off"><button class="btn sm" type="submit">${n===0?'送る':'予約'}</button></form>`}</div>
+      <div class="ps-sub">${p===star?wishCount()+'人がお祝い中':n===0?'まだお祝いが少なめです':'寄せ書きは当日に届きます'}</div>${lh&&!gm&&!done?`<button type="button" class="ps-lkadd" data-lkatt="${p.id}"><i class="lkm" aria-hidden="true"></i>リンクの思い出を添える</button>`:''}</div>
+    <div class="ps-bottom"><div class="ps-tabs" role="tablist"><button type="button" role="tab" data-psmode="wish" class="${gm?'':'on'}" aria-selected="${!gm}">✍️ 寄せ書き${done?' ✓':''}</button><button type="button" role="tab" data-psmode="gift" class="${gm?'on':''}" aria-selected="${gm}">🎁 プレゼント${wl?`<span class="ps-cnt">${wl}</span>`:''}</button></div>${gm?giftPanel(p,n):done?`<div class="ps-done">✓ 寄せ書きを${n===0?'送りました':'予約しました'}</div>`:`<form id="story-wish" data-to="${p.id}" class="ps-form"><button type="button" class="ps-stamp" id="stamp-cycle" aria-label="スタンプを変える（いまは${curStamp}）">${curStamp}</button><label for="sw-text" class="sub" hidden>メッセージ</label><input type="text" id="sw-text" placeholder="${esc(p.name)}さんへ寄せ書き…" autocomplete="off"><button class="btn sm" type="submit">${n===0?'送る':'予約'}</button></form>`}</div>
     <button class="memv-prev" id="mem-prev" aria-label="前へ"></button><button class="memv-next" id="mem-next" aria-label="次へ"></button></div>`;
   }
   if(it.k==='p'&&psMode==='gift')return;
@@ -1443,6 +1461,7 @@ document.addEventListener('click',e=>{
   if(t.id==='sheet-close'||t.id==='sheet-bg'||t.classList.contains('sheet-bg')){closeSheet();return;}
   const re=t.closest('[data-re]'); if(re){const [id,k]=re.dataset.re.split('|');myRe[id+k]=!myRe[id+k];render();return;}
   const ae=t.closest('[data-aemoji]'); if(ae){document.querySelectorAll('[data-aemoji]').forEach(b=>{b.classList.toggle('on',b===ae);b.setAttribute('aria-pressed',b===ae);});return;}
+  if(t.closest('#stamp-cycle')){const L=['🎉','🎂','💐','🎁','✨'];curStamp=L[(L.indexOf(curStamp)+1)%L.length];const b=t.closest('#stamp-cycle');b.textContent=curStamp;b.setAttribute('aria-label',`スタンプを変える（いまは${curStamp}）`);return;}
   const st=t.closest('[data-stamp]'); if(st){curStamp=st.dataset.stamp;document.querySelectorAll('[data-stamp]').forEach(b=>{b.classList.toggle('on',b===st);b.setAttribute('aria-pressed',b===st);});return;}
   if(t.id==='send-wish'){
     const txt=$('#wish-text').value.trim()||'おめでとう！';const to=t.dataset.to;
