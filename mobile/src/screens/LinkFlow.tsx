@@ -103,7 +103,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             <Text style={s.big}>今日会った人と{'\n'}スマホを重ねて、軽く振ろう</Text>
             <Sub style={{ textAlign: 'center', fontSize: 13 }}>何人でもいっしょにリンクできます。{'\n'}リンクしたら、全員のスマホで同時に撮ります</Sub>
             <Pressable style={s.btn} onPress={() => { fx.tap(); setStep('search'); }}><Text style={s.btnText}>リンクをはじめる</Text></Pressable>
-            <Pressable onPress={() => { setGroup([]); setStep('shoot'); }}><Text style={{ color: C.muted, fontSize: 13 }}>今日は誰とも会ってない → ひとりで撮る</Text></Pressable>
+            <Sub style={{ textAlign: 'center' }}>会えなかった日も、みんなの投稿は見られます</Sub>
           </View>
         )}
 

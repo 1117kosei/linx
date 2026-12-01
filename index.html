@@ -1292,7 +1292,7 @@ function linkPage(){
     <div class="lk-stage ${searching?'on':''}">${RINGS}<span class="lk-pulse" aria-hidden="true"></span></div>
     <div class="lnk-h">${linkStep==='wait'?'いっしょに軽く振って！':linkStep==='search'?'近くの友達をさがしています…':linkNew?'スマホを重ねて、リンクしよう':postedToday()?'ほかの人ともリンクする？':'今日会った人とスマホを重ねよう'}</div>
     <p class="sub" style="margin:0">${linkStep==='idle'?(linkNew?'友達のスマホと重ねて、いっしょに軽く振ると、同じ時間・同じ場所にいた人がつながります。何人でもOK':'重ねて軽く振ったら、3・2・1でみんなのスマホが同時にシャッター。その1枚が全員の今日の投稿になります。何人でもOK'):'2台を重ねたまま、軽く1回振ってください'}</p>
-    ${linkStep==='idle'?`<button class="btn lk-go" data-lk="start">📳 リンクをはじめる</button>${linkNew||postedToday()?'':'<button class="btn ghost sm" data-cmode="solo" style="justify-self:center">今日は誰とも会ってない → ひとりで撮る</button>'}<button class="ppick" data-lk="qr" style="border:0;background:none;color:inherit">うまくいかないときはQRコードで</button>`:`<button class="btn ghost sm" data-lk="cancel" style="justify-self:center">やめる</button>`}
+    ${linkStep==='idle'?`<button class="btn lk-go" data-lk="start">📳 リンクをはじめる</button><button class="ppick" data-lk="qr" style="border:0;background:none;color:inherit">うまくいかないときはQRコードで</button>`:`<button class="btn ghost sm" data-lk="cancel" style="justify-self:center">やめる</button>`}
     ${linkStep==='qr'?'':''}
   </div>
   `;
