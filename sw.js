@@ -1,5 +1,5 @@
 // Linx: オフラインでも開けるようにアプリ本体をキャッシュする
-const CACHE = 'linx-v34';
+const CACHE = 'linx-v35';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
