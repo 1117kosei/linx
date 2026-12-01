@@ -255,6 +255,9 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .day.sel.rep .dn{color:#fff}
 .day .dn{line-height:1.2}
 .cn2 .cnl{display:flex;align-items:center;gap:8px;min-width:0}
+.cnr{display:flex;align-items:center;gap:8px;flex:none}
+.cn-add{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:20px;line-height:1;display:grid;place-items:center;padding:0}
+.annadd{display:block;width:100%;margin:10px 0 4px;padding:12px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--accent) 60%,var(--line));background:transparent;color:var(--accent);font:inherit;font-weight:700;font-size:14px}
 .cn2 .cnl button{width:32px;height:32px;font-size:16px;flex:none}
 .cn2 .month{font-size:20px;white-space:nowrap}
 .vtog{position:relative;display:grid;grid-template-columns:36px 36px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line);flex:none}
@@ -802,7 +805,7 @@ function calView(){
   const postedToday=reports.some(r=>r.day===0&&r.from==='me');
   return `${postedToday?'':linxWidget()}
   <section class="sec">
-    <div class="calnav cn2"><div class="cnl"><button id="cal-prev" aria-label="前の月">‹</button><span class="month">${calY}年 ${calM+1}月</span><button id="cal-next" aria-label="次の月">›</button></div><div class="vtog" role="tablist" aria-label="カレンダーの表示"><span class="knob ${calPhoto?'r':''}" aria-hidden="true"></span><button role="tab" data-calview="0" class="${calPhoto?'':'on'}" aria-selected="${!calPhoto}" aria-label="カレンダーで見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><button role="tab" data-calview="1" class="${calPhoto?'on':''}" aria-selected="${calPhoto}" aria-label="写真で見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button></div></div>${isThisMonth?'':'<button class="btn ghost sm" id="cal-today" style="justify-self:center">今月に戻る</button>'}
+    <div class="calnav cn2"><div class="cnl"><button id="cal-prev" aria-label="前の月">‹</button><span class="month">${calY}年 ${calM+1}月</span><button id="cal-next" aria-label="次の月">›</button></div><div class="cnr"><button class="cn-add" data-annadd="" aria-label="記念日を追加">＋</button><div class="vtog" role="tablist" aria-label="カレンダーの表示"><span class="knob ${calPhoto?'r':''}" aria-hidden="true"></span><button role="tab" data-calview="0" class="${calPhoto?'':'on'}" aria-selected="${!calPhoto}" aria-label="カレンダーで見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><button role="tab" data-calview="1" class="${calPhoto?'on':''}" aria-selected="${calPhoto}" aria-label="写真で見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button></div></div></div>${isThisMonth?'':'<button class="btn ghost sm" id="cal-today" style="justify-self:center">今月に戻る</button>'}
     <div class="grid ${calPhoto?'photo':''}">${['日','月','火','水','木','金','土'].map(w=>`<div class="dow">${w}</div>`).join('')}${cells}</div>
   </section>
   <p class="sub" style="text-align:center;margin:6px 0 0;font-size:11px">${calPhoto?'投稿した日は、その日の自分の写真で表示しています':'<span class="lg" style="color:var(--accent);font-family:var(--f-latin);font-weight:800">青い日付</span> = 投稿した日 ・ <i class="lkm lg-l" aria-hidden="true"></i> = リンクした日'}</p>`;
@@ -1137,7 +1140,7 @@ function rerenderLink(){if(['link','today'].includes(composeMode)&&$('.pbody'))$
 function pslotHTML(){return rImgDraft?`<div class="pslot has"><img src="${rImgDraft}" alt="今日の写真"><button type="button" class="pclr" id="r-img-clear" aria-label="写真をはずす">×</button><label for="r-img" class="pre">📸 撮りなおす</label></div>`
  :`<div class="pslot"><div class="pempty"><label for="r-img" class="pshoot" aria-label="今撮る">📸</label><b>今日の1枚を撮ろう</b><span class="sub" style="font-size:12px;margin-top:-8px">空でも、机でも、足元でもOK</span><label for="r-img2" class="ppick">🖼 今日撮った写真から選ぶ</label><button type="button" class="pdemo" id="r-demo">（デモ用の写真を使う）</button></div></div>`;}
 function composePage(){
-  const seg=`<div class="cseg" role="tablist" aria-label="つくるもの">${[['today','きょうの投稿'],['date','日付の記念日']].map(([k,l])=>`<button type="button" role="tab" class="${(k==='today'?['today','link','solo'].includes(composeMode):composeMode===k)?'on':''}" data-cmode="${k}" aria-selected="${k==='today'?['today','link','solo'].includes(composeMode):composeMode===k}">${l}</button>`).join('')}</div>`;
+  const seg='';/* 記念日の登録はカレンダーへ移動（日付シート・月の横の＋） */
   if(composeMode==='link'||composeMode==='today')return seg+linkPage();
   if(composeMode==='date'){const mine=annivs.filter(x=>x.who==='me');return seg+annivForm()+`<h3 style="margin:20px 0 4px">登録した記念日 <span class="sub">${mine.length}件</span></h3><p class="sub" style="margin:0 0 10px">タップすると編集できます</p><div style="display:grid;gap:10px">${mine.map(x=>annivRow(x,true)).join('')||'<div class="card empty">まだ記念日はありません</div>'}</div>`;}
   if(postedToday())return seg+`<div class="card empty">今日はもう投稿しました。また明日！</div>`;
@@ -1157,8 +1160,8 @@ let aImgDraft=null;
 function dayOpts(y,m,sel){const n=new Date(y,m,0).getDate();return Array.from({length:n},(_,i)=>i+1).map(d=>`<option value="${d}" ${d===Math.min(sel,n)?'selected':''}>${d}日</option>`).join('');}
 function syncAD(){const y=+$('#ad-y').value,m=+$('#ad-m').value,ds=$('#ad-d'),d=Math.min(+ds.value,new Date(y,m,0).getDate());ds.innerHTML=dayOpts(y,m,d);const pad=n=>String(n).padStart(2,'0');$('#anniv-date').value=`${y}-${pad(m)}-${pad(d)}`;}
 function aPrevHTML(src){return src?`<div class="aprev"><img src="${src}" alt="選んだ写真"><button type="button" id="a-img-clear" aria-label="写真をはずす">×</button></div>`:'';}
-function annivForm(a){
-  const pad=n=>String(n).padStart(2,'0'),dv=a?`${a.y||TODAY.getFullYear()}-${pad(a.m)}-${pad(a.d)}`:`${TODAY.getFullYear()}-${pad(TODAY.getMonth()+1)}-${pad(TODAY.getDate())}`,[dy,dm,dd]=dv.split('-').map(Number),to=a?(a.to||[]):[],em=a?a.emoji:'💞';
+function annivForm(a,pre){
+  const pad=n=>String(n).padStart(2,'0'),P=pre||TODAY,dv=a?`${a.y||TODAY.getFullYear()}-${pad(a.m)}-${pad(a.d)}`:`${P.getFullYear()}-${pad(P.getMonth()+1)}-${pad(P.getDate())}`,[dy,dm,dd]=dv.split('-').map(Number),to=a?(a.to||[]):[],em=a?a.emoji:'💞';
   return `${a?'':'<p class="sub" style="margin:0 0 10px">付き合った日、結成記念日、推しの誕生日など。毎年その日に友達のカレンダーにも表示されます</p>'}
   <form class="card" id="anniv-form" style="display:grid;gap:10px"${a?` data-edit="${annivs.indexOf(a)}"`:''}>
       <label for="anniv-title" class="sub">記念日の名前</label><input type="text" id="anniv-title" placeholder="例：付き合って1年、推しの誕生日" value="${a?esc(a.title):''}">
@@ -1245,7 +1248,7 @@ function pageFor(key,anim=true){
   else if(key==='settings')openPage('設定',settingsPage(),anim);
   else if(key.startsWith('ae:')){aImgDraft=null;const a=annivs[+key.slice(3)];if(a)openPage('記念日を編集',annivForm(a),anim);}
   else if(key==='pinpick')openPage('ピン留めをえらぶ',pinPicker(),anim);
-  else if(key==='myannivs')openPage('自分の記念日',`<p class="sub" style="margin:0 0 12px">タップすると名前・日付・公開範囲・写真を編集できます。新しい記念日は、画面下の＋ボタンの「日付の記念日」から追加できます</p><div style="display:grid;gap:10px">${annivs.filter(a=>a.who==='me').map(a=>annivRow(a,true)).join('')||'<div class="card empty">まだ記念日はありません</div>'}</div>`,anim);
+  else if(key==='myannivs')openPage('自分の記念日',`<p class="sub" style="margin:0 0 12px">タップすると名前・日付・公開範囲・写真を編集できます。新しい記念日は、カレンダーで日付を押すか、月の横の＋から追加できます</p><button class="annadd" data-annadd="" style="margin-bottom:12px">＋ 記念日を追加</button><div style="display:grid;gap:10px">${annivs.filter(a=>a.who==='me').map(a=>annivRow(a,true)).join('')||'<div class="card empty">まだ記念日はありません</div>'}</div>`,anim);
   else if(key==='addfriend')openPage('友達を追加',addFriendHTML(),anim);
   else if(key==='flist')openPage('友達',friendListPage(),anim);
   else if(key==='mywl')openPage('欲しいものリスト',myWlPage(),anim);
@@ -1381,6 +1384,7 @@ function openDay(d){
     <div class="dayhead"><span class="dnum">${d}</span><div><div class="dmon">${calY}年${calM+1}月 ・ ${wd}曜日</div><div class="sub">${ps.length?`誕生日 ${ps.length}人`:''}${ps.length&&evs.length?' ・ ':''}${evs.length?`記念日 ${evs.length}件`:''}${!ps.length&&!evs.length?'予定はありません':''}</div></div></div>
     ${ps.map(p=>personRow(p,'',true)).join('')}${evs.map(annivRow).join('')}
     ${!ps.length&&!evs.length?'<div class="card empty">この日の誕生日・記念日はありません</div>':''}
+    <button class="annadd" data-annadd="${calY}-${calM+1}-${d}">＋ この日に記念日を追加</button>
     ${dayPostsHTML(d)}
   </div></div>`;
   const g=$('#day-grab');let y0=null;
@@ -1461,6 +1465,7 @@ document.addEventListener('click',e=>{
   if(t.id==='a-img-clear'){aImgDraft='';$('#a-prev').innerHTML='';return;}
   if(t.id==='r-img-clear'){rImgDraft=null;$('#r-prev').innerHTML=pslotHTML();return;}
   if(t.id==='r-demo'){rImgDraft=fakePhoto(...[['#7FB3D5','#2E4053','🍜'],['#F6C89F','#C98B5E','☕'],['#A8E6A3','#3E8E41','🌿']][Math.floor(Math.random()*3)]);$('#r-prev').innerHTML=pslotHTML();return;}
+  const aad=t.closest('[data-annadd]');if(aad){const v=aad.dataset.annadd.split('-').map(Number);const pre=v.length===3?new Date(v[0],v[1]-1,v[2]):null;if($('#sheet-root').innerHTML)closeSheet();aImgDraft=null;openPage(pre?`${pre.getMonth()+1}月${pre.getDate()}日に記念日を追加`:'記念日を追加',annivForm(null,pre));setTimeout(()=>{const k=$('#anniv-title');if(k)k.focus();},350);return;}
   if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
   const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkGroup.map(byId).forEach(pf=>{if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}});linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='more'){linkTitleDraft=($('#l-title')||{}).value||'';linkStep='more';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='more')return;const id=pickNearby();if(id){linkGroup.push(id);if(navigator.vibrate)navigator.vibrate([30,40,30]);}else toast('近くにほかの友達が見つかりませんでした');linkTitleDraft=($('#l-title')||{}).value||linkTitleDraft;linkStep='found';rerenderLink();},1400);}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
   const lkrm=t.closest('[data-lkrm]');if(lkrm){const id=lkrm.dataset.lkrm,pf=byId(id);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}linkTitleDraft=($('#l-title')||{}).value||'';linkGroup=linkGroup.filter(x=>x!==id);linkWith=linkGroup[0];rerenderLink();return;}
