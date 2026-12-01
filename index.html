@@ -399,6 +399,10 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .afhero{display:grid;gap:10px;justify-items:center;text-align:center;padding:22px 18px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line))}
 .af-rings{width:96px;height:64px}
 .unl{display:inline-block;width:18px;height:12px;margin-left:6px;vertical-align:-1px;flex:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Ccircle cx='10' cy='10' r='7' fill='none' stroke='%239A9AA3' stroke-width='2' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='20' cy='10' r='7' fill='none' stroke='%239A9AA3' stroke-width='2' stroke-dasharray='3 2.5'/%3E%3C/svg%3E")}
+.chat-who{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;font-size:16px;padding:4px 8px;border-radius:999px}
+.chat-who:active{background:var(--surface)}
+.chat-who .chev{opacity:.5;font-weight:400}
+button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
 .ps-tabs button{border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px}
 .ps-tabs button.on{background:#fff;color:#111}
@@ -790,8 +794,9 @@ function chatView(){
 }
 function openChat(id,anim=true){
   const c=chats.find(x=>x.id===id);if(!c)return;c.unread=0;render();
-  openPage(chatTitle(c),`${c.group?`<p class="sub" style="text-align:center;margin:0 0 10px">🔒 ${esc(c.note)}</p>`:''}<div class="bubbles" id="bubbles">${c.msgs.map(([w,tx])=>`${c.group&&w!=='me'?`<div class="bwho">${esc(byId(w).name)}</div>`:''}<div class="bub ${w==='me'?'me':''}">${esc(tx)}</div>`).join('')}</div>
+  openPage(chatTitle(c),`${c.group?`<p class="sub" style="text-align:center;margin:0 0 10px">🔒 ${esc(c.note)}</p>`:''}<div class="bubbles" id="bubbles">${c.msgs.map(([w,tx])=>`${c.group&&w!=='me'?`<button class="bwho" data-chatwho="${w}">${esc(byId(w).name)}</button>`:''}<div class="bub ${w==='me'?'me':''}">${esc(tx)}</div>`).join('')}</div>
    <div class="chatin"><form id="chat-form" data-chat="${c.id}"><label for="chat-text" class="sub" hidden>メッセージ</label><input type="text" id="chat-text" placeholder="メッセージ" autocomplete="off"><button class="btn sm" type="submit">送信</button></form></div>`,anim);
+  if(!c.group){const f=byId(c.with),h=document.querySelector('.page .phead h2');if(f&&h)h.innerHTML=`<button class="chat-who" data-chatwho="${f.id}" aria-label="${esc(f.name)}さんのプロフィールを見る">${av(f,'xs')}<span>${esc(f.name)}</span><span class="chev" aria-hidden="true">›</span></button>`;}
   const pg=document.querySelector('.page');if(pg)pg.scrollTop=pg.scrollHeight;
 }
 function addFriendHTML(){
@@ -1171,7 +1176,7 @@ function openPerson(id,fromDay){
   const p=byId(id); if(!p)return; curFromDay=!!fromDay;
   const n=daysUntil(p), isStar=p.id===star.id;
   const list=isStar?wishes:[];
-  $('#sheet-root').innerHTML=`<div class="sheet-bg pfull-bg" id="sheet-bg"><div class="sheet pfull" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんのプロフィール">
+  $('#sheet-root').innerHTML=`<div class="sheet-bg pfull-bg" id="sheet-bg" data-pid="${p.id}"><div class="sheet pfull" role="dialog" aria-modal="true" aria-label="${esc(p.name)}さんのプロフィール">
     <header class="phead"><button class="pback" ${fromDay?'data-backday="1" aria-label="'+(calM+1)+'月'+calSel+'日に戻る"':'id="sheet-close" aria-label="戻る"'}>‹</button><h2>${esc(p.name)}</h2>${p.id==='me'?'<span style="width:38px"></span>':`<button class="pback" data-pmenu="${p.id}" aria-label="${esc(p.name)}さんのメニュー">⋯</button>`}</header>
     <div style="display:grid;gap:10px;margin-top:${n===0?'14px':'0'}">
       ${profileHeader(p,`<button class="pbtn pri" data-wish="${p.id}" aria-label="${n===0?'寄せ書きを書く':'寄せ書きを予約'}">✍️ 寄せ書き</button><button class="pbtn" data-page="wl:${p.id}">🎁 欲しいもの ${(wishlists[p.id]||[]).length}</button><button class="pbtn" data-dm="${p.id}" aria-label="${esc(p.name)}さんとチャット">💬 チャット</button>`)}
@@ -1417,6 +1422,7 @@ document.addEventListener('click',e=>{
   const pa=t.closest('[data-pact]'); if(pa){const [k,id]=pa.dataset.pact.split('|');const f=byId(id);const i=friends.indexOf(f);if(i>=0)friends.splice(i,1);closeWish();closeSheet();toast(k==='block'?f.name+'さんをブロックしました':f.name+'さんを友達から削除しました');return;}
   const wb=t.closest('[data-wish]'); if(wb){openWish(wb.dataset.wish);return;}
   if(t.closest('#wish-close')||t.classList.contains('wish-bg')){closeWish();return;}
+  const cw=t.closest('[data-chatwho]'); if(cw){const id=cw.dataset.chatwho,pf=document.querySelector('#sheet-root .pfull-bg');if(document.querySelector('.page.over')&&pf&&pf.dataset.pid===id){closePage();return;}if(document.querySelector('.page.over'))closePage();openPerson(id);return;}
   const per=t.closest('[data-person]'); if(per){openPerson(per.dataset.person,!!per.closest('.daysheet'));return;}
   if(t.closest('[data-backday]')){openDay(calSel);return;}
   if(t.closest('#wl-toggle')){const w=$('#wl'),b=t.closest('#wl-toggle');w.hidden=!w.hidden;b.setAttribute('aria-expanded',!w.hidden);if(!w.hidden)w.scrollIntoView({behavior:'smooth',block:'start'});return;}
