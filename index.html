@@ -383,6 +383,19 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .ps-lkt{justify-self:center;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:12.5px;padding:7px 14px}
 .ps-lkt.on{background:#fff;color:#111;border-color:#fff}
 .ps-lkt.on .lkm{filter:brightness(.2)}
+.lvbox{display:flex;gap:12px;align-items:center;margin:12px 0 0;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid color-mix(in srgb,var(--lc,var(--line)) 45%,var(--line))}
+.lvbox.none{color:var(--muted);border-style:dashed}
+.lvbox.none b{color:var(--ink);font-size:13px}
+.lv-r{flex:none;display:grid;place-items:center}
+.lv-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lv-t b{font-size:14px;color:var(--lc)}
+.lv-bar{height:5px;border-radius:999px;background:color-mix(in srgb,var(--ink) 12%,transparent);margin:6px 0 4px;overflow:hidden}
+.lv-bar i{display:block;height:100%;border-radius:inherit;background:var(--lc)}
+.lkc-lv{font-family:var(--f-latin);font-size:22px;font-weight:800;margin-right:2px}
+.lvup{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--lc)}
+.lvup b{color:var(--lc)}
+.lvup.up{animation:lvpop .6s cubic-bezier(.3,1.6,.5,1) .4s both}
+@keyframes lvpop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
 .ps-tabs button{border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px}
 .ps-tabs button.on{background:#fff;color:#111}
@@ -825,7 +838,7 @@ function profileHeader(p,actions){
       ${n===0?'<span class="ph-crown">👑 今日が誕生日</span>':''}
       <div class="ph-over"><div class="ph-name">${esc(p.name)}<span class="ph-fire">🔥${s.st}</span>${relBadge(p)}</div><div class="ph-handle">@${esc(mine?(me.handle||'your_id'):p.id)} ・ 🎂 ${md(p)}${p.group?' ・ '+esc(p.group):''}</div>${p.bio?`<div class="ph-obio">${esc(p.bio)}</div>`:''}</div>
     </div>
-    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span>${mine?'':(()=>{const h=linkHistory(p.id);return h.length?`<span><b>${h.length}</b> リンク</span>`:'';})()}</div>
+    <div class="ph-meta">${mine?`<button class="ph-frbtn" data-page="flist"><b>${s.fr}</b> 友達 ›</button>`:`<span><b>${s.fr}</b> 友達</span>`}<span><b>${s.an}</b> 記念日</span></div>${mine?'':lvChip(p)}
     ${badges.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${badges.map(b=>`<span class="chip gold">${b[1]} ${b[2]}</span>`).join('')}</div>`:''}
     <div class="ph-actions">${actions}</div>
   </div>`;
@@ -981,7 +994,7 @@ const linkOn=(y,m,d)=>links.filter(l=>{const x=offDate(l.off);return x.getFullYe
 const RINGS=`<svg class="lk-rings" viewBox="0 0 120 70" aria-hidden="true"><circle class="r1" cx="42" cy="35" r="26" fill="none" stroke="var(--ink)" stroke-width="7"/><circle class="r2" cx="78" cy="35" r="26" fill="none" stroke="var(--accent)" stroke-width="7"/></svg>`;
 function linkPage(){
   const f=linkWith&&byId(linkWith);
-  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${esc(f.name)}とリンクした</div><div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div><p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':'2人だけの記録として残りました'}。1年後の今日、「${esc(f.name)}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
+  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${esc(f.name)}とリンクした</div><div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>${(()=>{const L=linkLv(f.id);const up=LV.some(x=>x[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,40)}<b>${up?'レベルアップ！ ':''}Lv.${L.lv} ${L.name}</b></div>`;})()}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':'2人だけの記録として残りました'}。1年後の今日、「${esc(f.name)}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
   if(linkStep==='found')return `<form id="link-form" class="lk-wrap" style="text-align:left">
     <div class="lk-found">${av(me)}<span class="lk-mini">${RINGS}</span>${av(f)}</div>
     <div class="lnk-h" style="text-align:center">${esc(f.name)}が見つかりました</div>
@@ -1000,7 +1013,7 @@ function linkPage(){
     ${linkStep==='idle'?`<button class="btn lk-go" data-lk="start">📳 リンクをはじめる</button><button class="ppick" data-lk="qr" style="border:0;background:none;color:inherit">うまくいかないときはQRコードで</button>`:`<button class="btn ghost sm" data-lk="cancel" style="justify-self:center">やめる</button>`}
     ${linkStep==='qr'?'':''}
   </div>
-  <section class="sec" style="margin-top:18px"><div class="sec-h"><h2>最近のリンク</h2><span class="sub">${links.length}回</span></div>${links.slice().sort((a,b)=>a.off-b.off).slice(0,4).map(linkRow).join('')}</section>`;
+  <section class="sec" style="margin-top:18px"><div class="sec-h"><h2>最近のリンク</h2></div>${links.slice().sort((a,b)=>a.off-b.off).slice(0,4).map(linkRow).join('')}</section>`;
 }
 function lslotHTML(){return lImgDraft?`<div class="pslot has lslot"><img src="${lImgDraft}" alt="2人の写真"><button type="button" class="pclr" id="l-img-clear" aria-label="写真をはずす">×</button></div>`:`<div class="lslot-empty"><label for="l-img" class="btn ghost sm" style="cursor:pointer">📸 2人で1枚撮る</label><button type="button" class="pdemo" id="l-demo">（デモ用の写真）</button><span class="sub" style="font-size:11px">なくてもOK</span></div>`;}
 function linkRow(l){const f=byId(l.with),d=offDate(l.off);return `<button class="card row lkrow" data-person="${f.id}">${av(f,'sm')}<div class="grow" style="text-align:left"><div class="name"><span class="kdate" style="font-size:13px">${d.getMonth()+1}.${d.getDate()}</span> ${esc(f.name)}とリンク</div>${l.title?`<div class="sub">${esc(l.title)}</div>`:''}</div><span class="lk-ico" aria-hidden="true"></span></button>`;}
@@ -1016,8 +1029,13 @@ function linkHistory(id){const real=links.filter(l=>l.with===id).map(l=>({off:l.
   if(!_lh[id]){const f=byId(id);const n=f&&isClose(f)?hnum('lkn'+id,5,14):hnum('lkn'+id,0,4);const arr=[];for(let i=0;arr.length<n&&i<60;i++){const o=i===0?hnum(id+'lo0',3,21):hnum(id+'lo'+i,26,360);if(arr.some(x=>Math.abs(x.off-o)<3))continue;const pp=PAST_POOL[hnum(id+'lt'+i,0,PAST_POOL.length-1)];arr.push({off:o,title:hnum(id+'lz'+i,0,2)?pp[0]:'',ph:PIN_PH[hnum(id+'lp'+i,0,4)]});}_lh[id]=arr;}
   return [...real,..._lh[id]].sort((a,b)=>a.off-b.off);}
 const lkAttach={};
+const LV=[[1,'はじめまして','#8A93B8'],[3,'顔なじみ','#7D92FF'],[6,'なかよし','#38D9A9'],[10,'いつもの','#FF8FB1'],[20,'相棒','#FFB38A'],[50,'運命','#FFC44D']];
+function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return null;const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
+function lvRings(L,size=34){const w=1.6+L.lv*0.45;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
+function lvChip(p){const L=linkLv(p.id);if(!L)return `<div class="lvbox none"><span class="lv-r">${'<svg width="34" height="22" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><circle cx="20" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg>'}</span><div class="grow"><b>まだリンクしていません</b><div class="sub" style="font-size:11px">会ったときにスマホを重ねると、2人のレベルがはじまります</div></div></div>`;
+  return `<div class="lvbox" style="--lc:${L.color}"><span class="lv-r">${lvRings(L)}</span><div class="grow"><div class="lv-t"><b>Lv.${L.lv} ${L.name}</b><span class="sub" style="font-size:11px">🔒 2人だけに見えています</span></div><div class="lv-bar"><i style="width:${Math.round(L.prog*100)}%"></i></div><div class="sub" style="font-size:11px">${L.next?`次は「${L.next}」 ・ ${L.n}回リンク`:`最高レベル ・ ${L.n}回リンク`}</div></div></div>`;}
 function lkCard(p){const h=linkHistory(p.id);if(!h.length)return '';const first=h[h.length-1],last=h[0];const ph=h.slice(0,4).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));const ago=last.off===0?'今日':last.off+'日前';const tl=h.find(x=>x.title);
-  return `<div class="lkcard"><div class="lkc-h"><i class="lkm" aria-hidden="true"></i><b>${esc(p.name)}との1年</b></div><div class="lkc-m n${ph.length}">${ph.map(u=>`<img src="${u}" alt="">`).join('')}</div><div class="lkc-n"><span class="lkc-big">${h.length}</span>回リンク</div><div class="lkc-s">はじめて ${fmtD(offDate(first.off))} ・ 最後 ${ago}</div>${tl?`<div class="lkc-t">「${esc(tl.title)}」</div>`:''}</div>`;}
+  return `<div class="lkcard"><div class="lkc-h"><i class="lkm" aria-hidden="true"></i><b>${esc(p.name)}との1年</b></div><div class="lkc-m n${ph.length}">${ph.map(u=>`<img src="${u}" alt="">`).join('')}</div>${(()=>{const L=linkLv(p.id);return `<div class="lkc-n"><span class="lkc-lv" style="color:${L.color}">Lv.${L.lv}</span> ${L.name} <span style="opacity:.7;font-weight:400">・ ${h.length}回リンク</span></div>`;})()}<div class="lkc-s">はじめて ${fmtD(offDate(first.off))} ・ 最後 ${ago}</div>${tl?`<div class="lkc-t">「${esc(tl.title)}」</div>`:''}</div>`;}
 function rerenderLink(){if(composeMode==='link'&&$('.pbody'))$('.pbody').innerHTML=composePage();}
 function pslotHTML(){return rImgDraft?`<div class="pslot has"><img src="${rImgDraft}" alt="今日の写真"><button type="button" class="pclr" id="r-img-clear" aria-label="写真をはずす">×</button><label for="r-img" class="pre">📸 撮りなおす</label></div>`
  :`<div class="pslot"><div class="pempty"><label for="r-img" class="pshoot" aria-label="今撮る">📸</label><b>今日の1枚を撮ろう</b><span class="sub" style="font-size:12px;margin-top:-8px">空でも、机でも、足元でもOK</span><label for="r-img2" class="ppick">🖼 今日撮った写真から選ぶ</label><button type="button" class="pdemo" id="r-demo">（デモ用の写真を使う）</button></div></div>`;}
