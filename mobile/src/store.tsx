@@ -19,6 +19,13 @@ type Store = {
   cancelReaction: (postId: string) => void;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
+  /** ＋の上のマークで送る先（画面でいちばん大きく見えている投稿）と、送る形 */
+  target: string | null;
+  setTarget: (id: string | null) => void;
+  aim: Shape;
+  setAim: (s: Shape) => void;
+  burst: { postId: string; shape: Shape; k: number } | null;
+  fire: (postId: string, shape: Shape) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -31,6 +38,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [annivs, setAnnivs] = useState(seed.annivs);
   const [chats, setChats] = useState(seed.chats);
   const [toast, setToast] = useState<string | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [aim, setAim] = useState<Shape>('heart');
+  const [burst, setBurst] = useState<Store['burst']>(null);
+  const fire = useCallback((postId: string, shape: Shape) => setBurst({ postId, shape, k: Date.now() }), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const friend = useCallback((id: string) => (id === 'me' ? ME : friends.find((f) => f.id === id)), [friends]);
@@ -86,6 +97,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     friends, posts, links, annivs, chats, toast, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addAnniversary, send,
+    target, setTarget, aim, setAim, burst, fire,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

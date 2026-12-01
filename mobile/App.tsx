@@ -15,6 +15,7 @@ import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
+import AimToken from './src/components/AimToken';
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ function Root() {
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const { toast } = useStore();
+  const insets = useSafeAreaInsets();
   const nav: Nav = {
     tab,
     setTab: (t) => { setPages([]); setTab(t); },
@@ -57,6 +59,7 @@ function Root() {
           )}
         </View>
         {!(page && page.kind === 'chat') && <TabBar />}
+        {tab === 'today' && !page && <AimToken bottom={Math.max(insets.bottom, 10) + 66 + 12} />}
         {toast && <Toast text={toast} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>

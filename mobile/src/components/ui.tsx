@@ -148,7 +148,7 @@ const s = StyleSheet.create({
     position: 'absolute', left: 8, bottom: 8, color: '#fff', fontSize: 11, fontWeight: '700',
     backgroundColor: 'rgba(0,0,0,.45)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden',
   },
-  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 120, alignItems: 'center' },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 190, alignItems: 'center' },
   toast: {
     backgroundColor: C.ink, color: C.bg, fontWeight: '800', fontSize: 14, paddingHorizontal: 16, paddingVertical: 10,
     borderRadius: 999, overflow: 'hidden',

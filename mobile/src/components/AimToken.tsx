@@ -1,0 +1,107 @@
+import React, { useMemo, useRef } from 'react';
+import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
+import { useStore } from '../store';
+import { C } from '../theme';
+import { chime, fx } from '../fx';
+import { Friend, SHAPE_LABEL } from '../data';
+import { ShapeIcon } from './ui';
+
+/**
+ * ＋の上に浮かぶ小さなマーク。
+ * 下に引っ張って離す（パチンコ）→ 画面でいちばん大きく見えている投稿にハート/星を送る。
+ * タップでハート⇄星、送ったあとは長押しで取り消し。
+ */
+export default function AimToken({ bottom }: { bottom: number }) {
+  const st = useStore();
+  const pull = useRef(new Animated.Value(0)).current;
+  const pullNum = useRef(0);
+  const lp = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const did = useRef(false);
+  const ref = useRef(st);
+  ref.current = st;
+
+  const post = st.posts.find((p) => p.id === st.target);
+  const mine = post?.reactions.find((r) => r.who === 'me');
+
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      did.current = false;
+      lp.current = setTimeout(() => {
+        const s = ref.current, p = s.posts.find((x) => x.id === s.target);
+        const m = p?.reactions.find((r) => r.who === 'me');
+        if (p && m && pullNum.current < 8) {
+          did.current = true;
+          fx.tap();
+          s.cancelReaction(p.id);
+          s.show(`${SHAPE_LABEL[m.shape]}を取り消しました`);
+        }
+      }, 550);
+    },
+    onPanResponderMove: (_, g) => {
+      const v = Math.max(0, Math.min(80, g.dy));
+      pullNum.current = v;
+      pull.setValue(v);
+      if (v > 8 && lp.current) { clearTimeout(lp.current); lp.current = null; }
+    },
+    onPanResponderRelease: (_, g) => {
+      if (lp.current) { clearTimeout(lp.current); lp.current = null; }
+      const s = ref.current;
+      if (!did.current) {
+        if (g.dy > 30 && s.target) {
+          const p = s.posts.find((x) => x.id === s.target)!;
+          const prev = s.react(p.id, s.aim);
+          s.fire(p.id, s.aim);
+          fx.pop();
+          chime(1);
+          const G = [p.from, ...p.with].filter((id) => id !== 'me').map(s.friend).filter((f): f is Friend => !!f);
+          const L = SHAPE_LABEL[s.aim];
+          s.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : G.length ? `${s.names(G.map((f) => f.id))}に${L}を送った！` : `${L}を送った！`);
+        } else if (Math.abs(g.dx) < 8 && Math.abs(g.dy) < 8) {
+          fx.tap();
+          const nx = s.aim === 'heart' ? 'star' : 'heart';
+          s.setAim(nx);
+          s.show(`${SHAPE_LABEL[nx]}にしました（下に引っ張って離すと送れる）`);
+        }
+      }
+      pullNum.current = 0;
+      Animated.spring(pull, { toValue: 0, useNativeDriver: false, speed: 30, bounciness: 16 }).start();
+    },
+    onPanResponderTerminate: () => {
+      if (lp.current) { clearTimeout(lp.current); lp.current = null; }
+      pullNum.current = 0;
+      Animated.spring(pull, { toValue: 0, useNativeDriver: false }).start();
+    },
+  }), [pull]);
+
+  if (!post) return null;
+  return (
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center' }]}>
+      {/* 引っ張っている間のゴム */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: Animated.subtract(bottom + 29, pull), height: pull, width: 2, alignItems: 'center' }}>
+        <Svg width={2} height="100%"><Line x1={1} y1={0} x2={1} y2="100%" stroke={C.accent} strokeWidth={2} strokeDasharray="3 3" /></Svg>
+      </Animated.View>
+      <Animated.View
+        {...pan.panHandlers}
+        accessibilityRole="button"
+        accessibilityLabel={mine ? `${SHAPE_LABEL[mine.shape]}を送りました。長押しで取り消し` : `${SHAPE_LABEL[st.aim]}を送る。下に引っ張って離す。タップで切り替え`}
+        style={[s.token, { bottom }, mine && { backgroundColor: 'rgba(255,255,255,0.92)' }, {
+          transform: [{ translateY: pull }, { scale: pull.interpolate({ inputRange: [0, 80], outputRange: [1, 0.82] }) }],
+        }]}
+      >
+        <ShapeIcon shape={st.aim} size={32} color={mine ? C.accent : '#fff'} stroke={11} fill={!!mine} />
+      </Animated.View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  token: {
+    position: 'absolute', width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(20,20,26,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
+    shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+  },
+});
