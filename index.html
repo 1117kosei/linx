@@ -223,7 +223,12 @@ nav.tabs button.on::after{content:"";position:absolute;bottom:3px;width:4px;heig
 [hidden]{display:none!important}
 .postwrap{display:grid;place-items:center}
 nav.tabs .postbtn{padding:0;width:52px;height:52px;border-radius:18px;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;transform:translateY(-6px);box-shadow:0 6px 18px rgba(125,146,255,.35)}
-nav.tabs .postbtn svg{width:26px;height:26px}
+nav.tabs .postbtn{width:68px;border-radius:999px}
+nav.tabs .postbtn svg.pbr{width:48px;height:24px;overflow:visible}
+/* B: ふだんは離れた2つの輪、押すとカチッとはまる */
+.pbr circle{transition:transform .16s cubic-bezier(.3,1.8,.5,1)}
+nav.tabs .postbtn:active .pl,nav.tabs .postbtn.snap .pl{transform:translateX(5px)}
+nav.tabs .postbtn:active .pr,nav.tabs .postbtn.snap .pr{transform:translateX(-5px)}
 nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(125,146,255,.55)}50%{box-shadow:0 0 0 10px rgba(125,146,255,0)}}
 .dayposts{display:grid;gap:10px}
@@ -251,6 +256,13 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .kname .kdate{font-size:17px;flex:none}
 .day{position:relative}
 .day.rep .dn{color:var(--accent);font-weight:800}
+.grid:not(.photo) .day.rep:not(.today):not(.sel){background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.myrec{margin:12px 0 4px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);display:grid;gap:8px}
+.mrh{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
+.mrh .sub{margin-left:auto;font-weight:400;font-size:12px}
+.mrimg{width:100%;aspect-ratio:3/4;max-height:46vh;object-fit:cover;border-radius:12px;display:block}
+.mrt{font-weight:800;font-size:16px}
+.mrw{display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:0;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .day.today.rep .dn{color:var(--accent-on-inv,var(--accent))}
 .day.sel.rep .dn{color:#fff}
 .day .dn{line-height:1.2}
@@ -470,6 +482,8 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .lkc-wrap{position:relative;pointer-events:auto}
 .lkc-x{position:absolute;top:-10px;right:-10px;width:30px;height:30px;border-radius:50%;border:0;background:#fff;color:#111;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .ps-lkadd{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:700;font-size:12.5px;padding:7px 14px}
+.tc-plus svg{width:40px;height:20px;overflow:visible}
+.tc-main:active .pl{transform:translateX(5px)}.tc-main:active .pr{transform:translateX(-5px)}
 .tc-plus{flex:none;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:28px;font-weight:300;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent)}
 .tc-links{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line)}
 .tc-links button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:0}
@@ -817,7 +831,7 @@ const TABS=[['report','きょう'],['cal','カレンダー'],['post',''],['chat'
 function renderTabs(){
   const un=notifs.filter(n=>n.unread).length;
   const bb=$('#bell-badge');if(bb){bb.hidden=!un;bb.textContent=un;}$('#bell').classList.toggle('on',tab==='notif');$('#gear').hidden=tab!=='me';$('#annbtn').hidden=tab!=='me';$('#addfr').hidden=!['report','cal','me'].includes(tab);$('#bell').hidden=!['cal','report','notif'].includes(tab);
-  $('#tabs').innerHTML=TABS.map(([k,l])=>k==='post'?`<div class="postwrap"><button class="postbtn ${postedToday()?'':'glow'}" data-compose="1" aria-label="今日を投稿する"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:`<button id="tab-${k}" class="${tab===k?'on':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==='notif'&&un?`<span class="badge">${un}</span>`:''}</button>`).join('');
+  $('#tabs').innerHTML=TABS.map(([k,l])=>k==='post'?`<div class="postwrap"><button class="postbtn ${postedToday()?'':'glow'}" data-compose="1" aria-label="リンクして今日を撮る"><svg class="pbr" viewBox="0 0 40 20" fill="none" stroke-width="2.6" aria-hidden="true"><circle class="pl" cx="10" cy="10" r="6.5" stroke="#fff"/><circle class="pr" cx="30" cy="10" r="6.5" stroke="#1b2140"/></svg></button></div>`:`<button id="tab-${k}" class="${tab===k?'on':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==='notif'&&un?`<span class="badge">${un}</span>`:''}</button>`).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='notif')setTimeout(()=>{notifs.forEach(n=>n.unread=false);renderTabs();},600);render();window.scrollTo(0,0);}});
 
@@ -870,7 +884,7 @@ function calView(){
     const evs=annivs.filter(a=>a.m===calM+1&&a.d===d&&annOk(a));
     const isT=calY===TODAY.getFullYear()&&calM===TODAY.getMonth()&&d===TODAY.getDate();
     const items=[...ps.map(p=>['p',p]),...evs.map(a=>['a',a])],shown=items.slice(0,3),rest=items.length-shown.length;
-    cells+=`<button class="day ${ps.length||evs.length?'has':''} ${reportedOn(calY,calM,d)?'rep':''} ${isT?'today':''} ${calSel===d?'sel':''}" data-day="${d}" aria-label="${calM+1}月${d}日${reportedOn(calY,calM,d)?'、投稿した日':''}${linkOn(calY,calM,d).length?'、リンクした日':''}${ps.length?'、'+ps.length+'人の誕生日':''}${evs.length?'、記念日'+evs.length+'件':''}">${calPhoto&&reportedOn(calY,calM,d)?`<img class="pimg" src="${myDayPhoto(d)}" alt="">`:''}<span class="dn">${d}</span>${linkOn(calY,calM,d).length?'<i class="lkm" aria-hidden="true"></i>':''}<span class="dots">${shown.map(([k,x])=>k==='p'?`<span class="dot" style="background:${x.color}">${x.img?`<img src="${x.img}" alt="">`:esc(x.name[0])}</span>`:x.img?`<span class="dot sq"><img src="${x.img}" alt=""></span>`:`<span class="dot" style="background:var(--gold-soft);font-size:10px">${x.emoji}</span>`).join('')}${rest>0?`<span class="more cnt">+${rest}</span>`:''}</span></button>`;
+    cells+=`<button class="day ${ps.length||evs.length?'has':''} ${recOn(calY,calM,d)?'rep':''} ${isT?'today':''} ${calSel===d?'sel':''}" data-day="${d}" aria-label="${calM+1}月${d}日${recOn(calY,calM,d)?'、あなたの記録あり':''}${linkOn(calY,calM,d).length?'、リンクした日':''}${ps.length?'、'+ps.length+'人の誕生日':''}${evs.length?'、記念日'+evs.length+'件':''}">${calPhoto&&recOn(calY,calM,d)?`<img class="pimg" src="${myDayPhoto(d)}" alt="">`:''}<span class="dn">${d}</span>${linkOn(calY,calM,d).length?'<i class="lkm" aria-hidden="true"></i>':''}<span class="dots">${shown.map(([k,x])=>k==='p'?`<span class="dot" style="background:${x.color}">${x.img?`<img src="${x.img}" alt="">`:esc(x.name[0])}</span>`:x.img?`<span class="dot sq"><img src="${x.img}" alt=""></span>`:`<span class="dot" style="background:var(--gold-soft);font-size:10px">${x.emoji}</span>`).join('')}${rest>0?`<span class="more cnt">+${rest}</span>`:''}</span></button>`;
   }
   const monthList=all.filter(p=>p.m===calM+1).sort((a,b)=>a.d-b.d);
   const list=calSel?monthList.filter(p=>p.d===calSel):monthList;
@@ -886,7 +900,7 @@ function calView(){
     <div class="calnav cn2"><div class="cnl"><button id="cal-prev" aria-label="前の月">‹</button><span class="month">${calY}年 ${calM+1}月</span><button id="cal-next" aria-label="次の月">›</button></div><div class="cnr"><div class="vtog" role="tablist" aria-label="カレンダーの表示"><span class="knob ${calPhoto?'r':''}" aria-hidden="true"></span><button role="tab" data-calview="0" class="${calPhoto?'':'on'}" aria-selected="${!calPhoto}" aria-label="カレンダーで見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><button role="tab" data-calview="1" class="${calPhoto?'on':''}" aria-selected="${calPhoto}" aria-label="写真で見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button></div></div></div>${isThisMonth?'':'<button class="btn ghost sm" id="cal-today" style="justify-self:center">今月に戻る</button>'}
     <div class="grid ${calPhoto?'photo':''}">${['日','月','火','水','木','金','土'].map(w=>`<div class="dow">${w}</div>`).join('')}${cells}</div>
   </section>
-  <p class="sub" style="text-align:center;margin:6px 0 0;font-size:11px">${calPhoto?'投稿した日は、その日の自分の写真で表示しています':'<span class="lg" style="color:var(--accent);font-family:var(--f-latin);font-weight:800">青い日付</span> = 投稿した日 ・ <i class="lkm lg-l" aria-hidden="true"></i> = リンクした日'}</p>`;
+  <p class="sub" style="text-align:center;margin:6px 0 0;font-size:11px">${calPhoto?'記録がある日は、その日の自分の写真で表示しています':'<span class="lg" style="color:var(--accent);font-family:var(--f-latin);font-weight:800">青い日</span> = 記録がある日 ・ <i class="lkm lg-l" aria-hidden="true"></i> = リンクした日'}</p>`;
 }
 function annivRow(a,edit){
   const n=daysUntil(a),o=byId(a.who);
@@ -1151,6 +1165,9 @@ function updFring(){const w=pickTarget();document.querySelectorAll('.rwrap.targe
   fring.style.left=(r.left+r.width/2)+'px';fring.style.top=(r.top-40)+'px';fring.classList.toggle('done',!!mine);fring.innerHTML=shp(myShape,mine?me.color:'#fff',12);
   fring.setAttribute('aria-label',mine?`${SHAPES[mine.s][0]}を投げました。タップで形を変える、長押しで取り消し`:`${SHAPES[myShape][0]}を投げる準備。タップで形を変える。下に引っ張って離すと投げます`);}
 addEventListener('scroll',()=>requestAnimationFrame(updFring),{passive:true});['#page-root','#sheet-root'].forEach(q=>{const el=$(q);if(el)new MutationObserver(()=>requestAnimationFrame(updFring)).observe(el,{childList:true});});addEventListener('resize',()=>requestAnimationFrame(updFring));
+/* ＋ボタン(B): 押している間は輪がはまる */
+document.addEventListener('pointerdown',e=>{const pb=e.target.closest('.postbtn');if(pb){pb.classList.add('snap');if(navigator.vibrate)navigator.vibrate(8);}},true);
+['pointerup','pointercancel'].forEach(k=>document.addEventListener(k,()=>{const pb=document.querySelector('.postbtn.snap');if(pb)setTimeout(()=>pb.classList.remove('snap'),120);},true));
 function cancelRing(id){const mine=threwOn(id);if(!mine)return;ringsOn[id]=(ringsOn[id]||[]).filter(g=>g.who!=='me');updRx(id);updFring();if(navigator.vibrate)navigator.vibrate(15);toast(`${SHAPES[mine.s][0]}を取り消しました`);}
 document.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.stopPropagation();e.preventDefault();}},true);
 document.addEventListener('pointerdown',e=>{
@@ -1205,7 +1222,7 @@ function reportView(){
   const waiting=friends.filter(f=>isClose(f)&&!today.some(r=>r.from===f.id));
   return `${storiesHTML()}<section class="sec">
     <div class="sec-h"><h2>きょうの投稿</h2><span class="chip gold">🔥 ${streak}日連続</span></div>
-    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日会った人とリンクして撮る</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true">＋</span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}</div></div>`}
+    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日会った人とリンクして撮る</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true"><svg class="pbr" viewBox="0 0 40 20" fill="none" stroke-width="2.6"><circle class="pl" cx="10" cy="10" r="6.5" stroke="#fff"/><circle class="pr" cx="30" cy="10" r="6.5" stroke="#1b2140"/></svg></span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}</div></div>`}
   </section>
   ${liveHTML()}
   <section class="sec"><div class="sec-h"><h2>仲いい人の今日の投稿</h2><span class="sub">${today.length}件</span></div>${today.map(r=>reportCard(r,!posted&&!todayFree()&&r.from!=='me')).join('')}</section>
@@ -1216,6 +1233,8 @@ let composeMode='today';
 let linkTitleDraft='',linkNew=false,linkStep='idle',linkWith=null,linkGroup=[],lImgDraft=null,linkLive=true,shakeOn=false,linkTimer=null;
 const links=[{with:'mio.mio',off:3,title:'フィルム現像しに行った',grp:'g1'},{with:'haruto.k',off:3,title:'フィルム現像しに行った',grp:'g1'},{with:'yui_yui',off:9,title:'深夜のファミレス'},{with:'ren_r',off:17,title:'はじめての遠出'},{with:'yui_yui',off:24,title:''}];
 const liveNow=[{a:'mio.mio',b:'haruto.k',t:'2時間前',title:'フットサル観戦'},{a:'sota88',b:'yui_yui',t:'40分前',title:''}];
+/* 自分の記録がある日＝投稿した日 or リンクした日 */
+const recOn=(y,m,d)=>reportedOn(y,m,d)||linkOn(y,m,d).length>0;
 const linkOn=(y,m,d)=>links.filter(l=>{const x=offDate(l.off);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d;});
 const RINGS=`<svg class="lk-rings" viewBox="0 0 120 70" aria-hidden="true"><circle class="r1" cx="42" cy="35" r="26" fill="none" stroke="var(--ink)" stroke-width="7"/><circle class="r2" cx="78" cy="35" r="26" fill="none" stroke="var(--accent)" stroke-width="7"/></svg>`;
 /* 何人でも同時にリンク: 同じ回のリンクは grp でまとめる（記録と段階は1人ずつ） */
@@ -1509,19 +1528,27 @@ function dayOffset(d){return Math.round((TODAY-new Date(calY,calM,d))/864e5);}
 function myDayPhoto(d){const o=dayOffset(d);if(o===0){const r=reports.find(x=>x.day===0&&x.from==='me');if(r&&r.img)return fakePhotoC(r.img);}return fakePhotoC(PIN_PH[hnum('phm'+o,0,4)]);}
 function postsForDay(d){
   const o=dayOffset(d);if(o<0)return [];
-  if(o===0)return reports.filter(r=>r.day===0);
-  const list=o===1?reports.filter(r=>r.day===1):[];
+  if(o===0)return reports.filter(r=>r.day===0&&r.from!=='me');
+  const list=o===1?reports.filter(r=>r.day===1&&r.from!=='me'):[];
   const n=hnum('n'+o,3,5);
   for(let i=0;i<n;i++){const f=friends[hnum('f'+o+'_'+i,0,friends.length-1)];if(list.some(r=>r.from===f.id))continue;const pp=PAST_POOL[hnum('p'+o+'_'+i,0,PAST_POOL.length-1)];list.push({from:f.id,dt:(calM+1)+'.'+d,img:PIN_PH[hnum('ph'+o+'_'+i,0,4)],title:pp[0],text:pp[1],sum:hnum('r'+o+'_'+i,2,24)});}
-  if(reportedOn(calY,calM,d)){const pp=PAST_POOL[hnum('me'+o,0,PAST_POOL.length-1)];list.unshift({from:'me',dt:(calM+1)+'.'+d,img:PIN_PH[hnum('phm'+o,0,4)],title:pp[0],text:pp[1],sum:hnum('rm'+o,3,20)});}
   return list;
 }
 function dayPostCard(r){const u=byId(r.from);const sum=r.sum||Object.values(r.re||{}).reduce((a,b)=>a+b,0);
   return `<article class="card dpost"><div class="row">${av(u,'sm')}<span class="name grow">${esc(u.name)}</span></div><div class="ktitle">${kd(r.title||'きょうの投稿',r.dt||'')}</div>${r.img?`<img class="rimg" src="${fakePhotoC(r.img)}" alt="${esc(u.name)}さんの写真">`:''}${r.text?`<p>${esc(r.text)}</p>`:''}<div class="retot">🎉👏🫂✨ ${sum}</div></article>`;}
 function dayPostsHTML(d){
   const o=dayOffset(d);if(o<0)return '';
-  const lks=linkOn(calY,calM,d);const lkh=lks.length?`<h3 style="margin:14px 0 6px;font-size:15px">🔗 この日リンクした人</h3>${groupLinks(lks).map(linkRow).join('')}`:'';
-  return lkh+dayPostsHTML2(d,o);}
+  return dayPostsHTML2(d,o);}
+/* その日の自分の記録: リンクして撮った写真・いっしょにいた人 */
+function myRecHTML(d){
+  const o=dayOffset(d);if(o<0)return '';const lks=linkOn(calY,calM,d),posted=reportedOn(calY,calM,d);if(!posted&&!lks.length)return '';
+  let img=null,title='',ws=[];
+  if(o===0){const r=reports.find(x=>x.day===0&&x.from==='me');if(r){img=r.img?fakePhotoC(r.img):null;title=r.title||'';ws=[...(r.with||[])];}}
+  else img=myDayPhoto(d);
+  lks.forEach(l=>{if(!ws.includes(l.with))ws.push(l.with);if(!title&&l.title)title=l.title;});
+  if(!title&&o>0&&posted)title=PAST_POOL[hnum('me'+o,0,PAST_POOL.length-1)][0];
+  const G=ws.map(byId).filter(Boolean);
+  return `<section class="myrec" aria-label="あなたの記録"><div class="mrh"><i class="lkm lg-l" aria-hidden="true"></i>あなたの記録${G.length?`<span class="sub">リンク ${G.length}人</span>`:''}</div>${img?`<img class="mrimg" src="${img}" alt="${G.length?'あなたと'+esc(names(G))+'の写真':'あなたの写真'}">`:''}${title?`<div class="mrt">${esc(title)}</div>`:''}${G.length?`<button type="button" class="mrw" data-person="${G[0].id}">${avPile(G,'sm')}<span>あなた × ${esc(names(G))}</span></button>`:'<div class="sub">ひとりで撮った日</div>'}</section>`;}
 function dayPostsHTML2(d,o){
   const list=postsForDay(d),mine=reportedOn(calY,calM,d);
   const head=`<h3 style="margin:14px 0 2px;font-size:15px">${o===0?'きょうの':'この日の'}みんなの投稿 <span class="sub">${list.length}件</span></h3>`;
@@ -1538,6 +1565,7 @@ function openDay(d){
   $('#sheet-root').innerHTML=`<div class="sheet-bg day-bg" id="sheet-bg"><div class="sheet daysheet" role="dialog" aria-modal="true" aria-label="${calM+1}月${d}日の予定">
     <div class="grab" id="day-grab"><span></span></div>
     <div class="dayhead"><span class="dnum">${d}</span><div><div class="dmon">${calY}年${calM+1}月 ・ ${wd}曜日</div><div class="sub">${ps.length?`誕生日 ${ps.length}人`:''}${ps.length&&evs.length?' ・ ':''}${evs.length?`記念日 ${evs.length}件`:''}${!ps.length&&!evs.length?'予定はありません':''}</div></div></div>
+    ${myRecHTML(d)}
     ${ps.map(p=>personRow(p,'',true)).join('')}${evs.map(annivRow).join('')}
     ${!ps.length&&!evs.length?'<div class="card empty">この日の誕生日・記念日はありません</div>':''}
     <button class="annadd" data-annadd="${calY}-${calM+1}-${d}">＋ この日に記念日を追加</button>
