@@ -396,6 +396,9 @@ nav.tabs .postbtn.glow{animation:glow 2s ease-in-out infinite}
 .lvup b{color:var(--lc)}
 .lvup.up{animation:lvpop .6s cubic-bezier(.3,1.6,.5,1) .4s both}
 @keyframes lvpop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.afhero{display:grid;gap:10px;justify-items:center;text-align:center;padding:22px 18px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line))}
+.af-rings{width:96px;height:64px}
+.unl{display:inline-block;width:18px;height:12px;margin-left:6px;vertical-align:-1px;flex:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Ccircle cx='10' cy='10' r='7' fill='none' stroke='%239A9AA3' stroke-width='2' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='20' cy='10' r='7' fill='none' stroke='%239A9AA3' stroke-width='2' stroke-dasharray='3 2.5'/%3E%3C/svg%3E")}
 .ps-tabs{display:flex;gap:6px;justify-content:center}
 .ps-tabs button{border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-weight:700;font-size:13px;display:flex;align-items:center;gap:5px}
 .ps-tabs button.on{background:#fff;color:#111}
@@ -758,7 +761,7 @@ function personRow(p,extra='',wish=false){
   const n=daysUntil(p),isMe=p.id==='me';
   if(wish&&!isMe)return `<div class="card row prow"><button class="prow-main" data-person="${p.id}">${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${relBadge(p)}</div><div class="sub">${md(p)}${n===0?' ・ 今日！':' ・ あと'+n+'日'}</div></div></button><button class="btn sm" data-wish="${p.id}">寄せ書き</button></div>`;
   return `<button class="card row" ${isMe?'data-tab="me"':`data-person="${p.id}"`} style="border:0;text-align:left;width:100%">
-    ${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${isMe?'（あなた）':''}${relBadge(p)}</div><div class="sub">${md(p)}${p.bio?' ・ '+esc(p.bio):''}</div></div>
+    ${av(p,'',n===0)}<div class="grow"><div class="name">${esc(p.name)}${isMe?'（あなた）':''}${relBadge(p)}${!isMe&&!linkHistory(p.id).length?'<i class="unl" title="まだリンクしていない" aria-label="まだリンクしていない"></i>':''}</div><div class="sub">${md(p)}${p.bio?' ・ '+esc(p.bio):''}</div></div>
     ${extra||(n===0?'<span class="chip gold">今日！</span>':`<span class="chip">あと${n}日</span>`)}
   </button>`;
 }
@@ -793,9 +796,18 @@ function openChat(id,anim=true){
 }
 function addFriendHTML(){
   return `<section class="sec" style="margin-top:0">
+    <div class="card afhero"><svg class="af-rings" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--ink)" stroke-width="2.6"/><circle cx="20" cy="10" r="7.5" fill="none" stroke="var(--accent)" stroke-width="2.6"/></svg>
+      <b style="font-size:17px">会った友達と、スマホを重ねて友達になろう</b>
+      <span class="sub">Linxの友達は、実際に会ってリンクした人がいちばん。リンクするとその場で友達になって、2人のレベルがはじまります</span>
+      <button class="btn lk-go" data-compose="link" data-lknew="1">🔗 リンクして友達になる</button>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-h"><h2>遠くにいる・まだ会えない人は</h2></div>
     <div class="card" style="display:grid;gap:10px">
       <form id="add-form" style="display:flex;gap:8px"><label for="add-id" class="sub" hidden>ユーザーID</label><input type="text" id="add-id" placeholder="ユーザーIDで検索（例：nana_n）"><button class="btn sm" type="submit">申請</button></form>
-      <div class="row"><div class="grow sub">グループの招待リンクを送ると、クラスやサークルのみんなと一度につながれます</div><button class="btn ghost sm" id="copy-invite">リンクをコピー</button></div>
+      <div class="row"><div class="grow sub">招待リンクを送って友達になることもできます。グループの招待リンクなら、クラスやサークルのみんなと一度につながれます</div><button class="btn ghost sm" id="copy-invite">招待リンク</button></div>
+      <div class="row sub" style="font-size:12px;gap:8px"><i class="unl" aria-hidden="true"></i><span>招待やIDで追加した友達は、はじめて会ってリンクするまで点線の輪で表示されます</span></div>
     </div>
   </section>
   ${requests.length?`<section class="sec"><h2>届いた友達申請</h2>${requests.map(r=>`<div class="card row">${av(r)}<div class="grow"><div class="name">${esc(r.name)}</div><div class="sub">${esc(r.bio)}</div></div><button class="btn sm" data-accept="${r.id}">承認</button></div>`).join('')}</section>`:''}
@@ -987,22 +999,22 @@ function reportView(){
   <section class="sec"><div class="sec-h"><h2>きのうの投稿</h2><span class="sub">${yest.length}件</span></div>${yest.map(r=>reportCard(r,false)).join('')}</section>`;
 }
 let composeMode='today';
-let linkStep='idle',linkWith=null,lImgDraft=null,linkLive=true,shakeOn=false,linkTimer=null;
+let linkNew=false,linkStep='idle',linkWith=null,lImgDraft=null,linkLive=true,shakeOn=false,linkTimer=null;
 const links=[{with:'mio.mio',off:3,title:'フィルム現像しに行った'},{with:'yui_yui',off:9,title:'深夜のファミレス'},{with:'ren_r',off:17,title:'はじめての遠出'},{with:'yui_yui',off:24,title:''}];
 const liveNow=[{a:'mio.mio',b:'haruto.k',t:'2時間前',title:'フットサル観戦'},{a:'sota88',b:'yui_yui',t:'40分前',title:''}];
 const linkOn=(y,m,d)=>links.filter(l=>{const x=offDate(l.off);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d;});
 const RINGS=`<svg class="lk-rings" viewBox="0 0 120 70" aria-hidden="true"><circle class="r1" cx="42" cy="35" r="26" fill="none" stroke="var(--ink)" stroke-width="7"/><circle class="r2" cx="78" cy="35" r="26" fill="none" stroke="var(--accent)" stroke-width="7"/></svg>`;
 function linkPage(){
   const f=linkWith&&byId(linkWith);
-  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${esc(f.name)}とリンクした</div><div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>${(()=>{const L=linkLv(f.id);const up=LV.some(x=>x[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,40)}<b>${up?'レベルアップ！ ':''}Lv.${L.lv} ${L.name}</b></div>`;})()}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':'2人だけの記録として残りました'}。1年後の今日、「${esc(f.name)}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
+  if(linkStep==='done'){const l=links.find(x=>x.off===0&&x.with===linkWith);return `<div class="lk-wrap done">${RINGS.replace('lk-rings','lk-rings snap')}<div class="lnk-date">${TODAY.getMonth()+1}.${TODAY.getDate()}</div><div class="lnk-h">${f.newFriend?`${esc(f.name)}と友達になった！`:`${esc(f.name)}とリンクした`}</div><div class="lk-pair">${av(me)}<span class="lk-x">×</span>${av(f)}</div>${(()=>{const L=linkLv(f.id);const up=LV.some(x=>x[0]===L.n);return `<div class="lvup ${up?'up':''}" style="--lc:${L.color}">${lvRings(L,40)}<b>${up?(L.n===1?'2人のレベルがはじまった！ ':'レベルアップ！ '):''}Lv.${L.lv} ${L.name}</b></div>`;})()}<p class="sub" style="margin:0">${l.live?'いっしょにいることを3時間だけ友達に表示しています':'2人だけの記録として残りました'}。1年後の今日、「${esc(f.name)}とリンクして1年」として戻ってきます</p><button class="btn" data-lk="again" style="justify-self:center">続けてほかの人ともリンク</button></div>`;}
   if(linkStep==='found')return `<form id="link-form" class="lk-wrap" style="text-align:left">
     <div class="lk-found">${av(me)}<span class="lk-mini">${RINGS}</span>${av(f)}</div>
-    <div class="lnk-h" style="text-align:center">${esc(f.name)}が見つかりました</div>
+    <div class="lnk-h" style="text-align:center">${esc(f.name)}が見つかりました</div>${f.pending?`<div class="chip" style="justify-self:center">✨ リンクすると友達になります${f.bio?' ・ '+esc(f.bio):''}</div>`:''}
     <p class="sub" style="margin:-6px 0 4px;text-align:center">${esc(f.name)}のスマホにも同じ画面が出ています</p>
     <div id="l-prev">${lslotHTML()}</div>
     <div class="kname"><span class="kdate">${TODAY.getMonth()+1}.${TODAY.getDate()}</span><label for="l-title" class="sub" hidden>リンクのタイトル</label><input type="text" id="l-title" maxlength="24" placeholder="なにしてる？（なくてもOK）"></div>
     <label class="lk-live"><input type="checkbox" id="l-live" ${linkLive?'checked':''}><span><b>いっしょにいることを友達に表示</b><br><span class="sub">3時間だけ「きょう」に出ます。場所は出ません</span></span></label>
-    <div class="row" style="gap:8px"><button type="button" class="btn ghost" data-lk="cancel">ちがう人</button><button class="btn" style="flex:1" type="submit">🔗 リンクする</button></div>
+    <div class="row" style="gap:8px"><button type="button" class="btn ghost" data-lk="cancel">${f.pending?'やめる':'ちがう人'}</button><button class="btn" style="flex:1" type="submit">🔗 ${f.pending?'リンクして友達になる':'リンクする'}</button></div>
     <input type="file" id="l-img" accept="image/*" capture="environment" hidden>
   </form>`;
   const searching=linkStep==='search'||linkStep==='wait';
@@ -1019,19 +1031,20 @@ function lslotHTML(){return lImgDraft?`<div class="pslot has lslot"><img src="${
 function linkRow(l){const f=byId(l.with),d=offDate(l.off);return `<button class="card row lkrow" data-person="${f.id}">${av(f,'sm')}<div class="grow" style="text-align:left"><div class="name"><span class="kdate" style="font-size:13px">${d.getMonth()+1}.${d.getDate()}</span> ${esc(f.name)}とリンク</div>${l.title?`<div class="sub">${esc(l.title)}</div>`:''}</div><span class="lk-ico" aria-hidden="true"></span></button>`;}
 function liveHTML(){const mine=links.filter(l=>l.off===0&&l.live).map(l=>({a:'me',b:l.with,t:'たった今',title:l.title}));const all=[...mine,...liveNow];if(!all.length)return '';
   return `<section class="sec"><div class="sec-h"><h2>🔗 いまいっしょ</h2><span class="sub">${all.length}組</span></div><div class="live-row">${all.map(x=>{const a=x.a==='me'?me:byId(x.a),b=byId(x.b);return `<div class="card live"><div class="lv-av">${av(a,'sm')}${av(b,'sm')}</div><div class="name" style="font-size:13px">${esc(a.name)} × ${esc(b.name)}</div><div class="sub" style="font-size:11px">${x.title?esc(x.title)+' ・ ':''}${x.t}にリンク</div></div>`;}).join('')}</div></section>`;}
-function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;const c=friends.filter(f=>isClose(f)&&!f.rest);linkWith=(c[Math.floor(Math.random()*c.length)]||friends[0]).id;linkStep='found';rerenderLink();if(navigator.vibrate)navigator.vibrate([30,40,30]);},1600);};
+function startShake(){linkStep='wait';rerenderLink();shakeOn=true;let done=false;const go=()=>{if(done)return;done=true;shakeOn=false;removeEventListener('devicemotion',mot);linkStep='search';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='search')return;if(linkNew){const np=requests.shift()||{id:'kaito'+Date.now(),name:'かいと',color:'#E0703A',m:7,d:21,bio:'共通の友達：はると'};np.pending=true;np.off=daysUntil(np);friends.push(np);linkWith=np.id;}else{const c=friends.filter(f=>isClose(f)&&!f.rest);linkWith=(c[Math.floor(Math.random()*c.length)]||friends[0]).id;}linkStep='found';rerenderLink();if(navigator.vibrate)navigator.vibrate([30,40,30]);},1600);};
   const mot=e=>{const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;const g=Math.hypot(a.x||0,a.y||0,a.z||0);if(g>22)go();};
   const listen=()=>addEventListener('devicemotion',mot);
   if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')listen();}).catch(()=>{});}else listen();
   clearTimeout(linkTimer);linkTimer=setTimeout(go,3500);/* デモ: 振れない端末でも3.5秒で進む */}
 const _lh={};
 function linkHistory(id){const real=links.filter(l=>l.with===id).map(l=>({off:l.off,title:l.title,img:l.img}));
-  if(!_lh[id]){const f=byId(id);const n=f&&isClose(f)?hnum('lkn'+id,5,14):hnum('lkn'+id,0,4);const arr=[];for(let i=0;arr.length<n&&i<60;i++){const o=i===0?hnum(id+'lo0',3,21):hnum(id+'lo'+i,26,360);if(arr.some(x=>Math.abs(x.off-o)<3))continue;const pp=PAST_POOL[hnum(id+'lt'+i,0,PAST_POOL.length-1)];arr.push({off:o,title:hnum(id+'lz'+i,0,2)?pp[0]:'',ph:PIN_PH[hnum(id+'lp'+i,0,4)]});}_lh[id]=arr;}
+  if(!_lh[id]){const f=byId(id);const n=!f||f.pending||f.newFriend?0:isClose(f)?hnum('lkn'+id,5,14):hnum('lkn'+id,0,4);const arr=[];for(let i=0;arr.length<n&&i<60;i++){const o=i===0?hnum(id+'lo0',3,21):hnum(id+'lo'+i,26,360);if(arr.some(x=>Math.abs(x.off-o)<3))continue;const pp=PAST_POOL[hnum(id+'lt'+i,0,PAST_POOL.length-1)];arr.push({off:o,title:hnum(id+'lz'+i,0,2)?pp[0]:'',ph:PIN_PH[hnum(id+'lp'+i,0,4)]});}_lh[id]=arr;}
   return [...real,..._lh[id]].sort((a,b)=>a.off-b.off);}
 const lkAttach={};
-const LV=[[1,'はじめまして','#8A93B8'],[3,'顔なじみ','#7D92FF'],[6,'なかよし','#38D9A9'],[10,'いつもの','#FF8FB1'],[20,'相棒','#FFB38A'],[50,'運命','#FFC44D']];
+/* 最初は3段階まで（格差が生まれにくいように）。上のレベルはあとで追加 */
+const LV=[[1,'はじめまして','#8A93B8'],[2,'顔なじみ','#7D92FF'],[4,'なかよし','#38D9A9'],[7,'相棒','#FFC44D']];
 function linkLv(id){const n=linkHistory(id).length;let i=-1;LV.forEach((l,k)=>{if(n>=l[0])i=k;});if(i<0)return null;const nx=LV[i+1];const prog=nx?(n-LV[i][0])/(nx[0]-LV[i][0]):1;return {lv:i+1,name:LV[i][1],color:LV[i][2],next:nx?nx[1]:null,prog,n};}
-function lvRings(L,size=34){const w=1.6+L.lv*0.45;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
+function lvRings(L,size=34){const w=1.8+L.lv*0.55;return `<svg width="${size}" height="${size*2/3}" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--ink)" stroke-width="${w}"/><circle cx="20" cy="10" r="7" fill="none" stroke="${L.color}" stroke-width="${w}"/></svg>`;}
 function lvChip(p){const L=linkLv(p.id);if(!L)return `<div class="lvbox none"><span class="lv-r">${'<svg width="34" height="22" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/><circle cx="20" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2.5"/></svg>'}</span><div class="grow"><b>まだリンクしていません</b><div class="sub" style="font-size:11px">会ったときにスマホを重ねると、2人のレベルがはじまります</div></div></div>`;
   return `<div class="lvbox" style="--lc:${L.color}"><span class="lv-r">${lvRings(L)}</span><div class="grow"><div class="lv-t"><b>Lv.${L.lv} ${L.name}</b><span class="sub" style="font-size:11px">🔒 2人だけに見えています</span></div><div class="lv-bar"><i style="width:${Math.round(L.prog*100)}%"></i></div><div class="sub" style="font-size:11px">${L.next?`次は「${L.next}」 ・ ${L.n}回リンク`:`最高レベル ・ ${L.n}回リンク`}</div></div></div>`;}
 function lkCard(p){const h=linkHistory(p.id);if(!h.length)return '';const first=h[h.length-1],last=h[0];const ph=h.slice(0,4).map(x=>x.img||fakePhotoC(x.ph||PIN_PH[0]));const ago=last.off===0?'今日':last.off+'日前';const tl=h.find(x=>x.title);
@@ -1365,8 +1378,8 @@ document.addEventListener('click',e=>{
   if(t.id==='a-img-clear'){aImgDraft='';$('#a-prev').innerHTML='';return;}
   if(t.id==='r-img-clear'){rImgDraft=null;$('#r-prev').innerHTML=pslotHTML();return;}
   if(t.id==='r-demo'){rImgDraft=fakePhoto(...[['#7FB3D5','#2E4053','🍜'],['#F6C89F','#C98B5E','☕'],['#A8E6A3','#3E8E41','🌿']][Math.floor(Math.random()*3)]);$('#r-prev').innerHTML=pslotHTML();return;}
-  if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
-  const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
+  if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
+  const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);{const pf=linkWith&&byId(linkWith);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}}linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;lImgDraft=null;rerenderLink();}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
   if(t.id==='l-img-clear'){lImgDraft=null;$('#l-prev').innerHTML=lslotHTML();return;}
   if(t.id==='l-demo'){lImgDraft=fakePhoto('#F2B5C9','#7D92FF','🤝');$('#l-prev').innerHTML=lslotHTML();return;}
   const cm=t.closest('[data-cmode]');if(cm){composeMode=cm.dataset.cmode;linkStep='idle';$('.pbody').innerHTML=composePage();return;}
@@ -1449,7 +1462,7 @@ document.addEventListener('input',e=>{if(e.target.id==='friend-q'){friendQ=e.tar
 document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.classList.contains('cm-form')){const id=e.target.dataset.id,inp=e.target.querySelector('input'),v=inp.value.trim();if(!v)return;(comments[id]=comments[id]||[]).push({from:'me',text:v});$('#cm-'+id).innerHTML=cmHTML(id);$('#cmb-'+id).textContent='💬 '+comments[id].length;$('#cm-'+id+' input').focus();return;}
-  if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();links.unshift({with:linkWith,off:0,title:tt,img:lImgDraft,live:linkLive});linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
+  if(e.target.id==='link-form'){const tt=$('#l-title').value.trim();{const pf=byId(linkWith);if(pf&&pf.pending){delete pf.pending;pf.newFriend=true;toast(`${pf.name}と友達になりました！`);}}links.unshift({with:linkWith,off:0,title:tt,img:lImgDraft,live:linkLive});linkStep='done';lImgDraft=null;rerenderLink();confetti();if(navigator.vibrate)navigator.vibrate(60);return;}
   if(e.target.id==='report-form'){if(postedToday()){toast('今日はもう投稿しました');return;}const kt=$('#k-title').value.trim();if(!rImgDraft){toast('今日の写真を1枚撮ってください');return;}if(!kt){toast('タイトルを入れてください');$('#k-title').focus();return;}const v=$('#report-text').value.trim();const img=rImgDraft;rImgDraft=null;reports.unshift({id:Date.now(),title:kt,from:'me',day:0,t:'たった今',text:v,img,topic:false,vis:$('#report-vis').value,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});const st=myStreak+1;const b=BADGES.find(x=>x[0]===st);closePage();tab='report';window.scrollTo(0,0);if(b&&!myBadges.includes(b)){myBadges.push(b);render();confetti();toast(`${b[1]} ${b[2]}バッジをゲット！友達の今日の投稿も見られるようになりました`);}else{render();confetti();toast('今日の投稿ができました！友達の投稿も見られます');}return;}
   if(e.target.id==='compose'){const v=$('#compose-text').value.trim();if(!v){toast('投稿する内容を書いてください');return;}posts.unshift({id:Date.now(),from:'me',t:'たった今',text:v,re:{'🎉':0,'❤️':0,'🎂':0}});render();toast('投稿しました');}
   if(e.target.id==='story-wish'){const id=e.target.dataset.to,p=byId(id),txt=$('#sw-text').value.trim()||'おめでとう！';wrote[id]=1;if(id===star.id){wishes.unshift({from:'me',stamp:curStamp,text:txt});confetti();}const wc=lkAttach[id]&&linkHistory(id).length?`と「${p.name}との1年」カード`:'';toast(daysUntil(p)===0?`${p.name}さんに寄せ書き${wc}を送りました`:`${p.name}さんの誕生日に寄せ書き${wc}が届くよう予約しました`);openMem(memIdx+1);return;}
