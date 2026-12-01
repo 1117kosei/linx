@@ -707,7 +707,7 @@ const visLabel=a=>a.vis==='custom'?`${(a.to||[]).length}人に公開`:VIS[a.vis|
 function relBadge(p){const b=[];if(p.restricted)b.push('<span class="rb mute">制限中</span>');return b.length?' '+b.join(' '):'';}
 let curFromDay=false,meWlOpen=false,meProfOpen=false,meImgDraft=null;
 function chipsHTML(cur,attr){return `<div class="fchips" role="group" aria-label="グループで絞り込み">${[['all','全員'],['best','親友'],['partner','恋人'],['family','家族'],...GROUPS.map(g=>[g,g]),['restricted','制限中']].map(([k,l])=>`<button class="fchip ${cur===k?'on':''}" ${attr}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>`;}
-let tab='cal',calY=TODAY.getFullYear(),calM=TODAY.getMonth(),calSel=null,calPhoto=false;
+let tab='report',calY=TODAY.getFullYear(),calM=TODAY.getMonth(),calSel=null,calPhoto=false;
 
 // ---------- タブ ----------
 const ICONS={
@@ -718,10 +718,10 @@ const ICONS={
  friends:'<circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="8" r="2.5"/><path d="M16 13.5c2.8.2 5 2.6 5 5.5"/>',
  notif:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
  me:'<circle cx="12" cy="8.5" r="4"/><path d="M4 20c.8-4 4-6 8-6s7.2 2 8 6"/>'};
-const TABS=[['cal','カレンダー'],['report','きょう'],['post',''],['chat','チャット'],['me','プロフィール']];
+const TABS=[['report','きょう'],['cal','カレンダー'],['post',''],['chat','チャット'],['me','プロフィール']];
 function renderTabs(){
   const un=notifs.filter(n=>n.unread).length;
-  const bb=$('#bell-badge');if(bb){bb.hidden=!un;bb.textContent=un;}$('#bell').classList.toggle('on',tab==='notif');$('#gear').hidden=tab!=='me';$('#annbtn').hidden=tab!=='me';$('#addfr').hidden=!['cal','me'].includes(tab);$('#bell').hidden=!['cal','report','notif'].includes(tab);
+  const bb=$('#bell-badge');if(bb){bb.hidden=!un;bb.textContent=un;}$('#bell').classList.toggle('on',tab==='notif');$('#gear').hidden=tab!=='me';$('#annbtn').hidden=tab!=='me';$('#addfr').hidden=!['report','cal','me'].includes(tab);$('#bell').hidden=!['cal','report','notif'].includes(tab);
   $('#tabs').innerHTML=TABS.map(([k,l])=>k==='post'?`<div class="postwrap"><button class="postbtn ${postedToday()?'':'glow'}" data-compose="1" aria-label="今日を投稿する"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`:`<button id="tab-${k}" class="${tab===k?'on':''}" data-tab="${k}" aria-current="${tab===k?'page':'false'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${k==='notif'&&un?`<span class="badge">${un}</span>`:''}</button>`).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='notif')setTimeout(()=>{notifs.forEach(n=>n.unread=false);renderTabs();},600);render();window.scrollTo(0,0);}});
@@ -786,7 +786,6 @@ function calView(){
   const week=friends.filter(f=>{const n=daysUntil(f);return n>0&&n<=7;}).sort((a,b)=>daysUntil(a)-daysUntil(b));
   const postedToday=reports.some(r=>r.day===0&&r.from==='me');
   return `${postedToday?'':linxWidget()}
-  ${stars.length||week.length||memories.length?`<div class="stories" role="list" aria-label="思い出と誕生日の人">${memories.length?`<button class="story mem" role="listitem" id="mem-open" aria-label="1年前の今日の思い出 ${memories.length}件"><span class="ring"><span class="av"><img src="${memories[0].img}" alt="" class="av-img"></span></span><span class="sn">1年前の今日</span><span class="sl">${new Set(memories.map(m=>m.y)).size>1?new Set(memories.map(m=>m.y)).size+'年分':'思い出'}</span></button>`:''}${[...stars,...week].map(p=>{const n=daysUntil(p);return `<button class="story ${n===0?'today':''}" role="listitem" data-storyp="${p.id}" aria-label="${esc(p.name)}さん ${n===0?'今日が誕生日':'誕生日まであと'+n+'日'}"><span class="ring">${n===0?CROWN:''}${av(p)}</span><span class="sn">${esc(p.name)}</span><span class="sl">${n===0?'今日🎂':'あと'+n+'日'}</span></button>`;}).join('')}</div>`:''}
   <section class="sec">
     <div class="calnav cn2"><div class="cnl"><button id="cal-prev" aria-label="前の月">‹</button><span class="month">${calY}年 ${calM+1}月</span><button id="cal-next" aria-label="次の月">›</button></div><div class="vtog" role="tablist" aria-label="カレンダーの表示"><span class="knob ${calPhoto?'r':''}" aria-hidden="true"></span><button role="tab" data-calview="0" class="${calPhoto?'':'on'}" aria-selected="${!calPhoto}" aria-label="カレンダーで見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><button role="tab" data-calview="1" class="${calPhoto?'on':''}" aria-selected="${calPhoto}" aria-label="写真で見る"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button></div></div>${isThisMonth?'':'<button class="btn ghost sm" id="cal-today" style="justify-self:center">今月に戻る</button>'}
     <div class="grid ${calPhoto?'photo':''}">${['日','月','火','水','木','金','土'].map(w=>`<div class="dow">${w}</div>`).join('')}${cells}</div>
@@ -865,7 +864,7 @@ function friendListPage(){
   </section>`;
 }
 function notifView(){
-  return `<section class="sec"><div class="row"><button class="calnav-back" data-tab="cal" aria-label="カレンダーに戻る">‹</button><h2>お知らせ</h2></div>
+  return `<section class="sec"><div class="row"><button class="calnav-back" data-tab="report" aria-label="戻る">‹</button><h2>お知らせ</h2></div>
   <p class="sub" style="margin:0">通知の受け取り方は、プロフィール右上の歯車（設定）で変えられます</p>
   ${notifs.map(n=>`<button class="card row" ${n.fid?`data-person="${n.fid}"`:(n.go?`data-tab="${n.go}"`:'data-page="addfriend"')} style="border:0;text-align:left;width:100%;${n.unread?'outline:2px solid var(--accent-soft)':''}"><div class="grow"><div>${n.text}</div><div class="time">${n.t}</div></div>${n.unread?'<span class="chip">新着</span>':''}</button>`).join('')}
   </section>`;
@@ -1023,12 +1022,16 @@ function reportCard(r,locked){
   </article>`;
 }
 const postedToday=()=>reports.some(r=>r.day===0&&r.from==='me');
+/* 思い出と誕生日の丸アイコン列（1つ目の「きょう」タブの一番上） */
+function storiesHTML(){const stars=friends.filter(f=>daysUntil(f)===0).sort((a,b)=>(b===star)-(a===star));
+  const week=friends.filter(f=>{const n=daysUntil(f);return n>0&&n<=7;}).sort((a,b)=>daysUntil(a)-daysUntil(b));
+  return `${stars.length||week.length||memories.length?`<div class="stories" role="list" aria-label="思い出と誕生日の人">${memories.length?`<button class="story mem" role="listitem" id="mem-open" aria-label="1年前の今日の思い出 ${memories.length}件"><span class="ring"><span class="av"><img src="${memories[0].img}" alt="" class="av-img"></span></span><span class="sn">1年前の今日</span><span class="sl">${new Set(memories.map(m=>m.y)).size>1?new Set(memories.map(m=>m.y)).size+'年分':'思い出'}</span></button>`:''}${[...stars,...week].map(p=>{const n=daysUntil(p);return `<button class="story ${n===0?'today':''}" role="listitem" data-storyp="${p.id}" aria-label="${esc(p.name)}さん ${n===0?'今日が誕生日':'誕生日まであと'+n+'日'}"><span class="ring">${n===0?CROWN:''}${av(p)}</span><span class="sn">${esc(p.name)}</span><span class="sl">${n===0?'今日🎂':'あと'+n+'日'}</span></button>`;}).join('')}</div>`:''}`;}
 function reportView(){
   const today=reports.filter(r=>r.day===0),yest=reports.filter(r=>r.day===1);
   const posted=postedToday();
   const streak=myStreak+(posted?1:0);
   const waiting=friends.filter(f=>isClose(f)&&!today.some(r=>r.from===f.id));
-  return `<section class="sec">
+  return `${storiesHTML()}<section class="sec">
     <div class="sec-h"><h2>きょうの投稿</h2><span class="chip gold">🔥 ${streak}日連続</span></div>
     ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日にタイトルをつける</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true">＋</span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}</div></div>`}
   </section>
