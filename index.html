@@ -420,6 +420,7 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 .lvline .sub{font-size:11px}
 .lvline .chev{opacity:.5}
 .wishsheet .lvbox{margin:0}
+.wknd-note{font-size:12px;color:var(--muted);margin:-2px 0 8px}
 .todaycard{padding:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
 .tc-main{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:16px}
 .tc-main b{display:block;font-size:17px}
@@ -1010,6 +1011,9 @@ const comments={2:[{from:'sota88',text:'まじか！おめでとう'},{from:'ren
 function cmHTML(id){const ls=comments[id]||[];return `${ls.map(c=>{const u=byId(c.from);return `<div class="row cm">${av(u,'xs')}<div class="grow"><span class="name">${esc(u.name)}</span> <span>${esc(c.text)}</span></div></div>`;}).join('')}
   <form class="cm-form row" data-id="${id}"><label for="cm-in-${id}" class="sub" hidden>コメント</label><input type="text" id="cm-in-${id}" maxlength="100" placeholder="コメントする"><button class="btn sm" type="submit">送信</button></form>`;}
 const joined={};
+/* 土日は投稿しなくてもみんなの投稿が見られる（平日だけ「投稿したら見られる」） */
+const isWknd=dt=>dt.getDay()===0||dt.getDay()===6;let demoWknd=false;
+const todayFree=()=>demoWknd||isWknd(TODAY);
 function reportCard(r,locked){
   const u=byId(r.from);const isMe=r.from==='me';
   return `<article class="card post ${locked?'locked':''}">
@@ -1033,10 +1037,10 @@ function reportView(){
   const waiting=friends.filter(f=>isClose(f)&&!today.some(r=>r.from===f.id));
   return `${storiesHTML()}<section class="sec">
     <div class="sec-h"><h2>きょうの投稿</h2><span class="chip gold">🔥 ${streak}日連続</span></div>
-    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日にタイトルをつける</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true">＋</span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}</div></div>`}
+    ${posted?`<div class="card empty">今日の投稿をしました。また明日！</div>`:`<div class="card todaycard"><button class="tc-main" data-compose="1"><span class="grow"><b>今日にタイトルをつける</b><span class="sub tc-sub">${pokeRest?'💤 今日はつつかれ休み中':`👉 ${pokeSummary(pokers)}`}</span></span><span class="tc-plus" aria-hidden="true">＋</span></button><div class="tc-links"><button id="poke-rest">${pokeRest?'つつかれ休みをやめる':'💤 つつかれ休み'}</button>${pokeRest?'':'<button id="lock-demo">つつかれ通知を見る</button>'}<button id="wknd-demo">${demoWknd?'平日にもどす':'🌴 土日の見え方'}</button></div></div>`}
   </section>
   ${liveHTML()}
-  <section class="sec"><div class="sec-h"><h2>仲いい人の今日の投稿</h2><span class="sub">${today.length}件</span></div>${today.map(r=>reportCard(r,!posted&&r.from!=='me')).join('')}</section>
+  <section class="sec"><div class="sec-h"><h2>仲いい人の今日の投稿</h2><span class="sub">${today.length}件</span></div>${!posted&&todayFree()?'<div class="wknd-note">🌴 土日は投稿しなくても見られます</div>':''}${today.map(r=>reportCard(r,!posted&&!todayFree()&&r.from!=='me')).join('')}</section>
   ${waiting.length?`<section class="sec"><div class="sec-h"><h2>まだの仲いい人</h2><span class="sub">タップでつつく</span></div><div class="waitrow">${waiting.map(f=>{const st=f.rest?'rest':pokeNight()&&!poked[f.id]?'night':poked[f.id]?'done':'ok';return `<button class="wait ${st}" ${st==='ok'?`data-poke="${f.id}"`:'disabled'} aria-label="${esc(f.name)}${st==='rest'?'（お休み中）':st==='night'?'（7時からつつけます）':st==='done'?'（つつきました）':'をつつく'}">${av(f)}<span class="wn">${esc(f.name)}</span><span class="wb">${st==='rest'?'💤':st==='night'?'🌙':st==='done'?'✓':'👉'}</span></button>`;}).join('')}</div></section>`:''}
   <section class="sec"><div class="sec-h"><h2>きのうの投稿</h2><span class="sub">${yest.length}件</span></div>${yest.map(r=>reportCard(r,false)).join('')}</section>`;
 }
@@ -1332,11 +1336,11 @@ function dayPostsHTML(d){
 function dayPostsHTML2(d,o){
   const list=postsForDay(d),mine=reportedOn(calY,calM,d);
   const head=`<h3 style="margin:14px 0 2px;font-size:15px">${o===0?'きょうの':'この日の'}みんなの投稿 <span class="sub">${list.length}件</span></h3>`;
-  if(!mine){
+  if(!mine&&!(isWknd(new Date(calY,calM,d))||(o===0&&todayFree()))){
     const faces=list.slice(0,5).map(r=>av(byId(r.from),'sm')).join('');
-    return head+`<div class="card daylock"><div class="blurs">${faces}</div><b>🔒 ${o===0?'今日の投稿をすると見られます':'この日はあなたが投稿していないので見られません'}</b><span class="sub">${o===0?'':'自分も投稿した日だけ、みんなの投稿を振り返れます'}</span>${o===0?'<button class="btn sm" data-compose="1">今日を投稿する</button>':''}</div>`;
+    return head+`<div class="card daylock"><div class="blurs">${faces}</div><b>🔒 ${o===0?'今日の投稿をすると見られます':'この日はあなたが投稿していないので見られません'}</b><span class="sub">${o===0?'土日は投稿しなくても見られます':'平日は自分も投稿した日だけ振り返れます。土日はいつでも見られます'}</span>${o===0?'<button class="btn sm" data-compose="1">今日を投稿する</button>':''}</div>`;
   }
-  return head+`<div class="dayposts">${list.map(dayPostCard).join('')}</div>`;
+  return head+(!mine?'<div class="wknd-note">🌴 土日は投稿しなくても見られます</div>':'')+`<div class="dayposts">${list.map(dayPostCard).join('')}</div>`;
 }
 function openDay(d){
   const ps=[...friends,me].filter(p=>p.m===calM+1&&p.d===d);
@@ -1430,6 +1434,7 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-compose]')){aImgDraft=null;if($('#sheet-root').innerHTML)closeSheet();{const dc=t.closest('[data-compose]').dataset.compose;composeMode=dc==='date'?'date':dc==='link'?'link':'today';linkNew=!!t.closest('[data-lknew]');}linkStep='idle';lImgDraft=null;rImgDraft=null;topicOn=true;openPage('つくる',composePage());setTimeout(()=>{const k=$(composeMode==='date'?'#anniv-title':'#k-title');if(k)k.focus();},350);return;}
   const lk=t.closest('[data-lk]');if(lk){const a=lk.dataset.lk;if(a==='start')startShake();else if(a==='cancel'){clearTimeout(linkTimer);linkGroup.map(byId).forEach(pf=>{if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}});linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='again'){linkStep='idle';linkWith=null;linkGroup=[];lImgDraft=null;rerenderLink();}else if(a==='more'){linkTitleDraft=($('#l-title')||{}).value||'';linkStep='more';rerenderLink();clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(linkStep!=='more')return;const id=pickNearby();if(id){linkGroup.push(id);if(navigator.vibrate)navigator.vibrate([30,40,30]);}else toast('近くにほかの友達が見つかりませんでした');linkTitleDraft=($('#l-title')||{}).value||linkTitleDraft;linkStep='found';rerenderLink();},1400);}else if(a==='qr'){toast('QRコードでのリンクは本番版で入ります。デモでは「リンクをはじめる」を押してください');}return;}
   const lkrm=t.closest('[data-lkrm]');if(lkrm){const id=lkrm.dataset.lkrm,pf=byId(id);if(pf&&pf.pending){friends.splice(friends.indexOf(pf),1);delete pf.pending;requests.unshift(pf);}linkTitleDraft=($('#l-title')||{}).value||'';linkGroup=linkGroup.filter(x=>x!==id);linkWith=linkGroup[0];rerenderLink();return;}
+  if(t.id==='wknd-demo'){demoWknd=!demoWknd;toast(demoWknd?'デモ: 今日を土曜日として表示しています':'平日の表示にもどしました');render();return;}
   if(t.id==='l-img-clear'){lImgDraft=null;$('#l-prev').innerHTML=lslotHTML();return;}
   if(t.id==='l-demo'){lImgDraft=fakePhoto('#F2B5C9','#7D92FF','🤝');$('#l-prev').innerHTML=lslotHTML();return;}
   const cm=t.closest('[data-cmode]');if(cm){composeMode=cm.dataset.cmode;linkStep='idle';$('.pbody').innerHTML=composePage();return;}
