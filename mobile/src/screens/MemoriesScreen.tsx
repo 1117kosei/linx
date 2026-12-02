@@ -3,7 +3,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C } from '../theme';
-import { LinkRecord, longDate, shortDate } from '../data';
+import { daysUntil, LinkRecord, longDate, shortDate } from '../data';
+import { BirthdayStory } from './BirthdayStory';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
 import { fx } from '../fx';
 import { Badge } from '../components/nativecn/Badge';
 import { Text as UIText } from '../components/nativecn/Text';
@@ -46,6 +49,7 @@ export default function MemoriesScreen({ id }: { id: string }) {
             </View>
           </View>
         </View>
+        <WishSection id={id} />
         {h.length ? (
           <View style={s.grid} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
             {h.map((x, i) => (
@@ -59,6 +63,39 @@ export default function MemoriesScreen({ id }: { id: string }) {
         ) : <Sub style={{ textAlign: 'center', marginTop: 30 }}>まだ写真がありません。会ったらリンクして撮ろう</Sub>}
       </ScrollView>
       <Viewer items={h} index={open} names={f.name} onIndex={setOpen} />
+    </View>
+  );
+}
+
+/** 誕生日の寄せ書き（送ったあとはきょうの上から消えて、ここで見られる） */
+function WishSection({ id }: { id: string }) {
+  const st = useStore();
+  const [open, setOpen] = useState(false);
+  const f = st.friend(id);
+  if (!f) return null;
+  const n = daysUntil(f.month, f.day);
+  const ws = st.wishes[id] || [];
+  const mine = ws.some((w) => w.from === 'me');
+  if (n > 2 && !ws.length) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>🎂 誕生日の寄せ書き <Text style={{ color: C.muted, fontWeight: '600', fontSize: 13 }}>{ws.length}件</Text></Text>
+        <Button size="sm" variant={mine ? 'outline' : 'default'} className="h-8 px-3" onPress={() => { fx.tap(); setOpen(true); }}>
+          <UIText className="text-xs">{mine ? 'ストーリーで見る' : n === 0 ? '寄せ書きを送る' : '寄せ書きを予約'}</UIText>
+        </Button>
+      </View>
+      {ws.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+          {[...ws].sort((a, b) => Number(b.from === 'me') - Number(a.from === 'me')).map((w) => (
+            <Card key={w.id} className={w.from === 'me' ? 'w-44 gap-1 border-primary p-3' : 'w-44 gap-1 p-3'}>
+              <Text style={{ color: C.ink, fontWeight: '800', fontSize: 12 }}>{w.stamp} {w.from === 'me' ? 'あなた' : st.friend(w.from)?.name}</Text>
+              <Text style={{ color: C.ink, fontSize: 13 }} numberOfLines={3}>{w.text}</Text>
+            </Card>
+          ))}
+        </ScrollView>
+      )}
+      <BirthdayStory people={[f]} start={open ? 0 : null} onClose={() => setOpen(false)} />
     </View>
   );
 }

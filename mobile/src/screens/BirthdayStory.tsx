@@ -58,7 +58,7 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
     const t = text.trim() || 'おめでとう！';
     st.addWish(p.id, stamp, t);
     fx.pop();
-    st.show(n === 0 ? `${p.name}さんに寄せ書きを送りました` : `${p.name}さんの誕生日に寄せ書きが届くよう予約しました`);
+    st.show(n === 0 ? `${p.name}さんに寄せ書きを送りました（${p.name}さんのページで見られます）` : `${p.name}さんの誕生日に届くよう予約しました（${p.name}さんのページで見られます）`);
     setText('');
     setTyping(false);
   };

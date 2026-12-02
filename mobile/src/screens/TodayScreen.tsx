@@ -18,9 +18,11 @@ export default function TodayScreen() {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const stars = st.friends.filter((f) => daysUntil(f.month, f.day) === 0);
+  // 寄せ書きを送った人は上から消す（その人のページで見られる）
+  const wrote = (id: string) => (st.wishes[id] || []).some((w) => w.from === 'me');
+  const stars = st.friends.filter((f) => daysUntil(f.month, f.day) === 0 && !wrote(f.id));
   const soon = st.friends
-    .filter((f) => { const n = daysUntil(f.month, f.day); return n > 0 && n <= 2; })
+    .filter((f) => { const n = daysUntil(f.month, f.day); return n > 0 && n <= 2 && !wrote(f.id); })
     .sort((a, b) => daysUntil(a.month, a.day) - daysUntil(b.month, b.day));
 
   // 画面でいちばん大きく見えている投稿を、＋の上のマークで送る先にする
@@ -38,7 +40,9 @@ export default function TodayScreen() {
   }, [setTarget, target]);
   useEffect(() => () => setTarget(null), [setTarget]);
   const people = [...stars, ...soon];
-  const [story, setStory] = useState<number | null>(null);
+  // 開いた時点の並びを覚えておく（送って上から消えても、ストーリーの途中で順番がずれないように）
+  const [story, setStoryState] = useState<{ list: typeof people; i: number } | null>(null);
+  const setStory = (i: number) => setStoryState({ list: people, i });
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: 16, gap: 18 }}
@@ -103,7 +107,7 @@ export default function TodayScreen() {
           <PostCard post={p} isTarget={target === p.id} />
         </View>
       ))}
-      <BirthdayStory people={people} start={story} onClose={() => setStory(null)} />
+      <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
     </ScrollView>
   );
 }
