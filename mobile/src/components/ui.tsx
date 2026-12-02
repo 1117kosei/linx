@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { Friend, Photo, Shape } from '../data';
 import { C, PALETTE } from '../theme';
+import { SAMPLE_PHOTOS } from '../samplePhotos';
 import { Avatar as UIAvatar, AvatarFallback } from './nativecn/Avatar';
 
 /** 友達の丸いアイコン（NativeCN の Avatar。写真がなければ色＋頭文字） */
@@ -86,11 +87,9 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
     );
   }
   if (photo.kind === 'placeholder') {
-    const c1 = PALETTE[photo.seed % PALETTE.length], c2 = PALETTE[(photo.seed * 7 + 3) % PALETTE.length];
     return (
-      <View style={[{ width: '100%', height: '100%', backgroundColor: c1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
-        <View style={{ position: 'absolute', width: '160%', height: '160%', borderRadius: 999, backgroundColor: c2, opacity: 0.45, top: '30%', left: '10%' }} />
-        <Text style={{ fontSize: emojiSize }}>{EMOJI[photo.seed % EMOJI.length]}</Text>
+      <View style={[{ width: '100%', height: '100%', backgroundColor: C.surface }, style]}>
+        <Image source={SAMPLE_PHOTOS[photo.seed % SAMPLE_PHOTOS.length]} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
     );
   }

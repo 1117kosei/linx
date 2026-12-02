@@ -127,23 +127,23 @@ export default function SkyScreen() {
         {/* 星: その人と最後に撮った写真＋右下に小さいアイコン。よく会う人ほど大きく、最近会った人ほど明るい */}
         {[...D].reverse().map((x) => {
           const q = pos[x.f.id];
-          const d = (q.big ? 26 + Math.sqrt(x.n) * 7 : 18) * k;
+          const d = (q.big ? 26 + Math.sqrt(x.n) * 7 : 18) * k, bw = Math.max(d, 76);
           const photo = x.h[0]?.photo;
           const bd = daysUntil(x.f.month, x.f.day) === 0;
           return (
             <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }}
               accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出を見る`}
-              style={{ position: 'absolute', left: q.x * k - d / 2, top: q.y * k - d / 2, width: d, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
+              style={{ position: 'absolute', left: q.x * k - bw / 2, top: q.y * k - d / 2, width: bw, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
               <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: q.big ? 2 : 1.5 }]}>
                 {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
               </View>
               {q.big && (
-                <View style={{ position: 'absolute', left: d * 0.68, top: d * 0.64 }}>
+                <View style={{ position: 'absolute', left: bw / 2 + d * 0.18, top: d * 0.64 }}>
                   <Avatar f={x.f} size={Math.max(14, d * 0.4)} ring={C.bg} />
                 </View>
               )}
-              {bd && <Text style={{ position: 'absolute', top: -8, right: -10, fontSize: 12 }}>✨</Text>}
-              {q.big && <Text numberOfLines={1} style={[s.name, { width: 80 }]}>{x.f.name}</Text>}
+              {bd && <Text style={{ position: 'absolute', top: -8, left: bw / 2 + d * 0.3, fontSize: 12 }}>✨</Text>}
+              {q.big && <Text numberOfLines={1} style={[s.name, { width: bw }]}>{x.f.name}</Text>}
             </Pressable>
           );
         })}
