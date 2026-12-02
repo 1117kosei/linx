@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
-import { today } from '../data';
+import { daysUntil, today } from '../data';
+import { BirthdayStory } from './BirthdayStory';
+import { Badge } from '../components/nativecn/Badge';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
 import { Button } from '../components/nativecn/Button';
@@ -34,12 +36,39 @@ export default function CalendarScreen() {
     setY(d.getFullYear()); setM(d.getMonth()); setDay(null);
   };
   const ps = (d: number) => people.filter((p) => p.month === m + 1 && p.day === d);
+  const bdays = st.friends
+    .filter((f) => daysUntil(f.month, f.day) <= 14)
+    .sort((a, b) => daysUntil(a.month, a.day) - daysUntil(b.month, b.day));
+  const [story, setStory] = useState<number | null>(null);
   const as = (d: number) => st.annivs.filter((a) => a.month === m + 1 && a.day === d);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title="カレンダー" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }}>
+        {/* 誕生日が近い人（今日〜2週間）。押すと寄せ書きのストーリー */}
+        {bdays.length > 0 && (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: C.ink, fontWeight: '800' }}>もうすぐ誕生日</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 2 }}>
+              {bdays.map((f, k) => {
+                const n = daysUntil(f.month, f.day);
+                const wrote = (st.wishes[f.id] || []).some((w) => w.from === 'me');
+                return (
+                  <Pressable key={f.id} onPress={() => { fx.tap(); setStory(k); }} style={{ alignItems: 'center', width: 70, gap: 4, opacity: wrote ? 0.6 : 1 }}
+                    accessibilityLabel={`${f.name}さんの寄せ書きを開く${n === 0 ? '（今日が誕生日）' : `（あと${n}日）`}`}>
+                    {n === 0 && <Text style={{ position: 'absolute', top: -12, zIndex: 2, fontSize: 18 }}>👑</Text>}
+                    <Avatar f={f} size={62} ring={n === 0 ? C.gold : C.accent} />
+                    <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{f.name}</Text>
+                    <Badge variant={wrote ? 'secondary' : n === 0 ? 'gold' : 'outline'} className="px-2 py-0">
+                      <UIText className="text-[10px]">{wrote ? '✓ 送った' : n === 0 ? '今日🎂' : `あと${n}日`}</UIText>
+                    </Badge>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
         <Pressable className="flex-row items-center gap-3 rounded-[22px] border border-gold/40 bg-gold/10 p-4 active:opacity-80" onPress={() => setAdding({ m: m + 1, d: day ?? t.getDate() })}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.gold, fontWeight: '800', fontSize: 16 }}>記念日を追加</Text>
@@ -110,6 +139,7 @@ export default function CalendarScreen() {
       </Sheet>
 
       <AnnivForm pre={adding} onClose={() => setAdding(null)} />
+      <BirthdayStory people={bdays} start={story} onClose={() => setStory(null)} />
     </View>
   );
 }
