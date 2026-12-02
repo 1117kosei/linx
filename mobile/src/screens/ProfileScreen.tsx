@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useStore } from '../store';
 import { C, PALETTE } from '../theme';
 import { fx } from '../fx';
-import { Anniversary, daysUntil, ME, Post, shortDate } from '../data';
+import { Anniversary, daysUntil, Friend, Post, shortDate } from '../data';
 import { Avatar, Logo, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { PageHead } from './MemoriesScreen';
@@ -53,6 +53,50 @@ function PinTile({ pin, onPress, on, wide }: { pin: Pin; onPress: () => void; on
   );
 }
 
+/** BeReal風の大きなヒーロー。写真があれば写真、なければ色のグラデーション＋大きな頭文字 */
+export function Hero({ f, streak, bio }: { f: Friend; streak?: number; bio?: string }) {
+  const isBday = daysUntil(f.month, f.day) === 0;
+  const gid = `hg_${f.id.replace(/[^a-z0-9]/gi, '')}`;
+  return (
+    <View style={s.hero}>
+      {f.photo ? <Image source={{ uri: f.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : (
+        <>
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+            <Defs>
+              <RadialGradient id={gid} cx="20%" cy="10%" r="110%">
+                <Stop offset="0" stopColor="#ffffff" stopOpacity="0.55" />
+                <Stop offset="0.55" stopColor={f.color} />
+                <Stop offset="1" stopColor="#0b0b10" />
+              </RadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill={f.color} />
+            <Rect width="100%" height="100%" fill={`url(#${gid})`} />
+          </Svg>
+          <Text style={s.ini}>{f.name.slice(0, 1)}</Text>
+        </>
+      )}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={`ov_${gid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.55" stopColor="#000" stopOpacity="0" />
+            <Stop offset="1" stopColor="#000" stopOpacity="0.75" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#ov_${gid})`} />
+      </Svg>
+      {isBday && <Text style={s.crown}>👑 今日が誕生日</Text>}
+      <View style={s.over}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{f.name}</Text>
+          {streak !== undefined && <Text style={s.fire}>🔥{streak}</Text>}
+        </View>
+        <Text style={{ color: 'rgba(255,255,255,.75)', marginTop: 2 }}>@{f.handle} ・ 🎂 {f.month}月{f.day}日</Text>
+        {bio ? <Text style={{ color: '#fff', marginTop: 6, lineHeight: 20 }}>{bio}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 /** プロフィール（BeReal風の大きなヒーロー＋ピン留め）。試作版と同じ作り */
 export default function ProfileScreen() {
   const st = useStore();
@@ -63,7 +107,6 @@ export default function ProfileScreen() {
   const [detail, setDetail] = useState<Pin | null>(null);
   const streak = 5 + (st.postedToday ? 1 : 0);
   const annCount = st.annivs.filter((a) => a.who === 'me').length + st.posts.filter((p) => p.from === 'me').length + 48;
-  const isBday = daysUntil(ME.month, ME.day) === 0;
   const soon = () => st.show('この機能は準備中です');
 
   return (
@@ -87,34 +130,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ヒーロー: 写真がなければ色のグラデーション＋大きな頭文字 */}
-        <View style={s.hero}>
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="hg" cx="20%" cy="10%" r="110%">
-                <Stop offset="0" stopColor="#a9b6ff" />
-                <Stop offset="0.55" stopColor={ME.color} />
-                <Stop offset="1" stopColor="#0b0b10" />
-              </RadialGradient>
-              <LinearGradient id="ov" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0.55" stopColor="#000" stopOpacity="0" />
-                <Stop offset="1" stopColor="#000" stopOpacity="0.75" />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#hg)" />
-          </Svg>
-          <Text style={s.ini}>{ME.name.slice(0, 1)}</Text>
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%"><Rect width="100%" height="100%" fill="url(#ov)" /></Svg>
-          {isBday && <Text style={s.crown}>👑 今日が誕生日</Text>}
-          <View style={s.over}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{ME.name}</Text>
-              <Text style={s.fire}>🔥{streak}</Text>
-            </View>
-            <Text style={{ color: 'rgba(255,255,255,.75)', marginTop: 2 }}>@{ME.handle} ・ 🎂 {ME.month}月{ME.day}日</Text>
-          </View>
-        </View>
-
+        <Hero f={st.me} streak={streak} bio={st.me.bio} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
           <Pressable onPress={() => nav.open({ kind: 'friends' })} accessibilityLabel="友達一覧">
             <Text style={s.meta}><Text style={s.metaB}>{st.friends.length}</Text> 友達 ›</Text>
@@ -123,7 +139,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={soon}><UIText className="text-sm">プロフィールを編集</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={() => nav.open({ kind: 'editProfile' })}><UIText className="text-sm">プロフィールを編集</UIText></Button>
           <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={soon}><UIText className="text-sm">🎁 欲しいものリスト 2</UIText></Button>
         </View>
 
@@ -234,7 +250,7 @@ export function FriendListScreen() {
       <PageHead title={`友達 ${st.friends.length}人`} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 8 }}>
         {st.friends.map((f) => (
-          <Pressable key={f.id} onPress={() => nav.open({ kind: 'memories', id: f.id })}
+          <Pressable key={f.id} onPress={() => nav.open({ kind: 'profile', id: f.id })}
             className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
             <Avatar f={f} size={42} />
             <View style={{ flex: 1 }}>

@@ -1,0 +1,199 @@
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import { useStore } from '../store';
+import { useNav } from '../nav';
+import { C } from '../theme';
+import { fx } from '../fx';
+import { Friend, shortDate } from '../data';
+import { Avatar, PhotoView, Sub } from '../components/ui';
+import { PageHead } from './MemoriesScreen';
+import { Hero } from './ProfileScreen';
+import { BirthdayStory } from './BirthdayStory';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Badge } from '../components/nativecn/Badge';
+import { Text as UIText } from '../components/nativecn/Text';
+import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
+
+const DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** 自分のプロフィールを編集: 写真・名前・ID・紹介文・誕生日 */
+export function EditProfileScreen() {
+  const st = useStore();
+  const nav = useNav();
+  const insets = useSafeAreaInsets();
+  const [d, setD] = useState(st.me);
+  const idOk = /^[a-z0-9._]{3,20}$/.test(d.handle);
+  const ok = d.name.trim().length > 0 && idOk;
+
+  const pick = async () => {
+    fx.tap();
+    try {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) { st.show('写真へのアクセスを許可してください'); return; }
+      }
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+      if (!r.canceled && r.assets[0]) setD({ ...d, photo: r.assets[0].uri });
+    } catch {
+      st.show('写真をえらべませんでした');
+    }
+  };
+  const step = (k: 'month' | 'day', n: number) => {
+    fx.tap();
+    if (k === 'month') {
+      const m = ((d.month - 1 + n + 12) % 12) + 1;
+      setD({ ...d, month: m, day: Math.min(d.day, DAYS[m]) });
+    } else {
+      const max = DAYS[d.month];
+      setD({ ...d, day: ((d.day - 1 + n + max) % max) + 1 });
+    }
+  };
+  const save = () => {
+    if (!ok) return;
+    fx.pop();
+    st.updateMe({ ...d, name: d.name.trim(), bio: (d.bio || '').trim() });
+    st.show('プロフィールを保存しました');
+    nav.back();
+  };
+  const Stepper = ({ k, label }: { k: 'month' | 'day'; label: string }) => (
+    <View style={s.stepper}>
+      <Pressable hitSlop={8} onPress={() => step(k, -1)} accessibilityLabel={`${label}を減らす`}><Text style={s.arrow}>‹</Text></Pressable>
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16, minWidth: 48, textAlign: 'center' }}>{k === 'month' ? `${d.month}月` : `${d.day}日`}</Text>
+      <Pressable hitSlop={8} onPress={() => step(k, 1)} accessibilityLabel={`${label}を増やす`}><Text style={s.arrow}>›</Text></Pressable>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <PageHead title="プロフィールを編集" />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 160, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <View style={{ alignItems: 'center', gap: 10 }}>
+          <Pressable onPress={pick} accessibilityLabel="プロフィール写真を変える"><Avatar f={d} size={104} /></Pressable>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button variant="outline" size="sm" onPress={pick}><UIText>写真を変える</UIText></Button>
+            {d.photo && <Button variant="ghost" size="sm" onPress={() => setD({ ...d, photo: undefined })}><UIText className="text-muted-foreground">写真を外す</UIText></Button>}
+          </View>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <UIText className="font-bold">名前</UIText>
+          <Input value={d.name} onChangeText={(t) => setD({ ...d, name: t })} maxLength={20} placeholder="名前" />
+        </View>
+        <View style={{ gap: 6 }}>
+          <UIText className="font-bold">ID</UIText>
+          <Input value={d.handle} onChangeText={(t) => setD({ ...d, handle: t.toLowerCase().replace(/^@/, '') })} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder="your_id" />
+          <Sub style={{ color: idOk ? C.muted : '#ff6b7a', fontSize: 12 }}>{idOk ? '友達がIDでさがすときに使います' : '英小文字・数字・「.」「_」で3〜20文字'}</Sub>
+        </View>
+        <View style={{ gap: 6 }}>
+          <UIText className="font-bold">紹介文</UIText>
+          <Input value={d.bio || ''} onChangeText={(t) => setD({ ...d, bio: t })} maxLength={60} multiline placeholder="ひとこと（なくてもOK）" className="h-20 py-3" style={{ textAlignVertical: 'top' }} />
+          <Sub style={{ fontSize: 12, textAlign: 'right' }}>{(d.bio || '').length}/60</Sub>
+        </View>
+        <View style={{ gap: 6 }}>
+          <UIText className="font-bold">誕生日</UIText>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Stepper k="month" label="月" />
+            <Stepper k="day" label="日" />
+          </View>
+          <Sub style={{ fontSize: 12 }}>友達のカレンダーと「もうすぐ誕生日」に出ます</Sub>
+        </View>
+
+        <Button size="lg" disabled={!ok} onPress={save}><UIText>保存する</UIText></Button>
+      </ScrollView>
+    </View>
+  );
+}
+
+const STAGES: [number, string][] = [[30, '相棒'], [10, '仲良し'], [1, '友達'], [0, '知り合い']];
+const BIOS = ['カフェめぐりと写真', '週末はだいたい海', '映画と夜ふかし', '甘いものに目がない', 'バンドでベース弾いてます', 'のんびり生きてる'];
+
+/** 友達のプロフィール: ヒーロー・2人の関係・寄せ書き/欲しいもの/チャット・思い出 */
+export function FriendProfileScreen({ id }: { id: string }) {
+  const st = useStore();
+  const nav = useNav();
+  const insets = useSafeAreaInsets();
+  const [menu, setMenu] = useState(false);
+  const [story, setStory] = useState<number | null>(null);
+  const [gw, setGw] = useState(358);
+  const f = st.friend(id);
+  if (!f) return null;
+  const all = st.history(id);
+  const n = all.length;
+  const photos = all.filter((x) => x.photo).slice(0, 6);
+  const stage = STAGES.find(([k]) => n >= k)![1];
+  const next = STAGES.slice().reverse().find(([k]) => k > n);
+  const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
+  const tw = (gw - 4) / 3;
+  const soon = () => st.show('この機能は準備中です');
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <View style={s.head}>
+        <Pressable onPress={nav.back} hitSlop={12} style={s.round} accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{f.name}</Text>
+        <Pressable onPress={() => { fx.tap(); setMenu(true); }} hitSlop={12} style={s.round} accessibilityLabel="メニュー"><Text style={{ color: C.ink, fontSize: 18, fontWeight: '900' }}>⋯</Text></Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 150, gap: 12 }}>
+        <Hero f={f} bio={bio} />
+
+        {/* 2人の関係（あなたと相手にだけ見える） */}
+        <Card className="gap-1.5 p-4">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Badge variant={n >= 10 ? 'gold' : 'secondary'}><UIText>{stage}</UIText></Badge>
+            <Text style={{ color: C.ink, fontWeight: '800', flex: 1 }}>{f.name}とリンク {n}回</Text>
+          </View>
+          <Sub style={{ fontSize: 12 }}>{next ? `あと${next[0] - n}回で「${next[1]}」` : 'いちばん上の「相棒」です'} ・ あなたと{f.name}だけに見えています</Sub>
+        </Card>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">✍️ 寄せ書き</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={soon}><UIText className="text-sm">🎁 欲しいもの</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">💬 チャット</UIText></Button>
+        </View>
+
+        {/* 思い出（一緒に撮った写真） */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+          <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>思い出</Text>
+          {photos.length > 0 && (
+            <Pressable onPress={() => nav.open({ kind: 'memories', id })} hitSlop={8}><Sub>すべて見る ›</Sub></Pressable>
+          )}
+        </View>
+        {photos.length ? (
+          <View style={s.grid} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
+            {photos.map((x) => (
+              <Pressable key={x.id} style={[s.tile, { width: tw }]} onPress={() => nav.open({ kind: 'memories', id })} accessibilityLabel={`${shortDate(x.dayOffset)}の写真`}>
+                {x.photo && <PhotoView photo={x.photo} />}
+                <Text style={s.date}>{shortDate(x.dayOffset)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : <Sub style={{ textAlign: 'center', marginTop: 10 }}>まだ一緒に撮った写真がありません。会ったらリンクして撮ろう</Sub>}
+      </ScrollView>
+
+      <Sheet open={menu} onClose={() => setMenu(false)}>
+        <SheetTitle>{f.name}</SheetTitle>
+        <SheetDescription>相手には通知されません</SheetDescription>
+        {['制限する', '友達から削除', 'ブロック'].map((t) => (
+          <Button key={t} variant="outline" onPress={() => { setMenu(false); st.show(`「${t}」は準備中です`); }}>
+            <UIText className={t === 'ブロック' ? 'text-destructive' : ''}>{t}</UIText>
+          </Button>
+        ))}
+      </Sheet>
+      <BirthdayStory people={[f as Friend]} start={story} onClose={() => setStory(null)} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: C.surface },
+  arrow: { color: C.accent, fontSize: 24, fontWeight: '700', paddingHorizontal: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52 },
+  round: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 14, overflow: 'hidden' },
+  tile: { aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: C.surface },
+  date: { position: 'absolute', left: 6, bottom: 5, color: '#fff', fontWeight: '800', fontSize: 11, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 },
+});

@@ -4,6 +4,9 @@ import { Anniversary, ChatMessage, Friend, LinkRecord, ME, Photo, Post, Shape, W
 /** アプリ全体のデータ。今はダミーデータで、アプリを閉じると元に戻る（サーバーは次の段階） */
 type Store = {
   friends: Friend[];
+  /** 自分のプロフィール（編集できる） */
+  me: Friend;
+  updateMe: (p: Partial<Friend>) => void;
   posts: Post[];
   links: LinkRecord[];
   annivs: Anniversary[];
@@ -76,7 +79,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const photoRefs = useRef<Record<string, Measurable | null>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const friend = useCallback((id: string) => (id === 'me' ? ME : friends.find((f) => f.id === id)), [friends]);
+  const [me, setMe] = useState<Friend>({ ...ME, bio: '写真と記念日が好き。会ったらリンクしよ' });
+  const updateMe = useCallback((p: Partial<Friend>) => setMe((m) => ({ ...m, ...p })), []);
+  const friend = useCallback((id: string) => (id === 'me' ? me : friends.find((f) => f.id === id)), [friends, me]);
   const history = useCallback(
     (id: string) => links.filter((l) => l.with === id).sort((a, b) => a.dayOffset - b.dayOffset),
     [links],
@@ -143,7 +148,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0);
 
   const value: Store = {
-    friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
+    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };

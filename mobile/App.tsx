@@ -1,5 +1,6 @@
 import './global.css';
 import { AddFriendScreen, NotifsScreen } from './src/screens/SocialScreens';
+import { EditProfileScreen, FriendProfileScreen } from './src/screens/ProfilePages';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -62,6 +63,8 @@ function Root() {
               {page.kind === 'friends' && <FriendListScreen />}
               {page.kind === 'addFriend' && <AddFriendScreen />}
               {page.kind === 'notifs' && <NotifsScreen />}
+              {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
+              {page.kind === 'editProfile' && <EditProfileScreen />}
             </View>
           )}
         </View>

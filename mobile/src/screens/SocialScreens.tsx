@@ -38,7 +38,7 @@ export function AddFriendScreen() {
   const invite = async () => {
     fx.tap();
     try {
-      await Share.share({ message: `Linxで友達になろう！ @${ME.handle} https://linx.app/u/${ME.handle}` });
+      await Share.share({ message: `Linxで友達になろう！ @${st.me.handle} https://linx.app/u/${st.me.handle}` });
     } catch {
       st.show('ここでは送れません。スマホのアプリで試してね');
     }
@@ -78,7 +78,7 @@ export function AddFriendScreen() {
         <Card className="flex-row items-center gap-3 p-4">
           <View style={{ flex: 1, gap: 2 }}>
             <Sub>あなたのID</Sub>
-            <Text style={{ color: C.ink, fontWeight: '900', fontSize: 18 }}>@{ME.handle}</Text>
+            <Text style={{ color: C.ink, fontWeight: '900', fontSize: 18 }}>@{st.me.handle}</Text>
           </View>
           <Button variant="outline" onPress={invite}><UIText>招待リンクを送る</UIText></Button>
         </Card>
@@ -127,7 +127,7 @@ export function NotifsScreen() {
       <PageHead title="お知らせ" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 8 }}>
         {list.map((n) => (
-          <Pressable key={n.key} onPress={() => { fx.tap(); (n.go ?? (() => nav.open({ kind: 'memories', id: n.who.id })))(); }}
+          <Pressable key={n.key} onPress={() => { fx.tap(); (n.go ?? (() => nav.open({ kind: 'profile', id: n.who.id })))(); }}
             className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
             <Avatar f={n.who} size={42} />
             <View style={{ flex: 1, gap: 2 }}>

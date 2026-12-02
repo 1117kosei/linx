@@ -8,6 +8,9 @@ export type Friend = {
   month: number;
   day: number;
   close: boolean;
+  /** プロフィール写真（なければ色＋頭文字） */
+  photo?: string;
+  bio?: string;
 };
 
 export type Shape = 'heart' | 'star';

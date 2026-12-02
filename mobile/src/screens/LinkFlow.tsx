@@ -128,7 +128,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
         {step === 'found' && (
           <View style={{ flex: 1, gap: 18, justifyContent: 'center' }}>
             <Text style={s.big}>{group.length ? `${group.length + 1}人がつながりました` : '相手を探してください'}</Text>
-            <LinkChain people={[ME, ...group]} shown={shown} />
+            <LinkChain people={[st.me, ...group]} shown={shown} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
               {group.map((f) => (
                 <View key={f.id} style={s.chip}>

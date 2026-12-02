@@ -27,6 +27,7 @@ export function PageHead({ title }: { title: string }) {
 /** その人との思い出: リンクして撮った写真を3列で並べる（新しい順）。押すと拡大 */
 export default function MemoriesScreen({ id }: { id: string }) {
   const st = useStore();
+  const nav = useNav();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState<number | null>(null);
   const [gw, setGw] = useState(390);
@@ -40,7 +41,7 @@ export default function MemoriesScreen({ id }: { id: string }) {
       <PageHead title={`${f.name}との思い出`} />
       <ScrollView contentContainerStyle={{ paddingBottom: 140, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
-          <Avatar f={f} size={52} />
+          <Pressable onPress={() => nav.open({ kind: 'profile', id })} accessibilityLabel={`${f.name}のプロフィール`}><Avatar f={f} size={52} /></Pressable>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{f.name}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>

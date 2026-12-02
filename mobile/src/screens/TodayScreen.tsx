@@ -125,6 +125,7 @@ export default function TodayScreen() {
 
 function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
   const st = useStore();
+  const nav = useNav();
   const u = st.friend(post.from) as Friend;
   const W = post.with.map(st.friend).filter((f): f is Friend => !!f);
   const burst = useRef(new Animated.Value(0)).current;
@@ -142,11 +143,14 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
   return (
     <Card className={isTarget ? 'gap-2.5 p-4 border-primary' : 'gap-2.5 p-4'}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <Avatar f={u} size={36} />}
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
-          <Sub>{agoText(post.minutesAgo)}</Sub>
-        </View>
+        <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <Avatar f={u} size={36} />}
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
+            <Sub>{agoText(post.minutesAgo)}</Sub>
+          </View>
+        </Pressable>
         {(post.from === 'me' || post.with.includes('me')) && (
           <Button variant="outline" size="sm" className="h-8 px-3" onPress={() => { fx.tap(); st.setShareId(post.id); }} accessibilityLabel="シェア">
             <UIText className="text-xs">シェア</UIText>
@@ -212,7 +216,7 @@ function ReactionChain({ post }: { post: Post }) {
         <Sub>これはあなた（投稿した人）にだけ見えています</Sub>
         <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 12 }}>
           {post.reactions.map((r, i) => {
-            const f = r.who === 'me' ? ME : st.friend(r.who);
+            const f = st.friend(r.who);
             return (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 {f && <Avatar f={f} size={34} />}
@@ -257,7 +261,7 @@ function Comments({ post }: { post: Post }) {
         <SheetTitle>コメント</SheetTitle>
         <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
           {cs.length ? cs.map((c) => {
-            const f = c.who === 'me' ? ME : st.friend(c.who);
+            const f = st.friend(c.who);
             return (
               <View key={c.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 {f ? <Avatar f={f} size={30} /> : <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.accent }} />}
