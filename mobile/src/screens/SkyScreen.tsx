@@ -26,7 +26,7 @@ export default function SkyScreen() {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const [period, setPeriod] = useState<Period>('year');
+  const [period, setPeriod] = useState<Period>('month');
   const [width, setWidth] = useState(W);
   const k = width / W;
 
