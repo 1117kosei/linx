@@ -137,7 +137,7 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
           <Sub>{agoText(post.minutesAgo)}</Sub>
         </View>
         {(post.from === 'me' || post.with.includes('me')) && (
-          <Button variant="outline" size="sm" className="h-8 px-3" onPress={() => { fx.tap(); st.setShareId(post.id); }} accessibilityLabel="ストーリーにシェア">
+          <Button variant="outline" size="sm" className="h-8 px-3" onPress={() => { fx.tap(); st.setShareId(post.id); }} accessibilityLabel="シェア">
             <UIText className="text-xs">シェア</UIText>
           </Button>
         )}

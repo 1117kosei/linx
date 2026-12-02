@@ -63,7 +63,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
       const uri = await capture();
       if (Platform.OS !== 'web' && (await Sharing.isAvailableAsync())) {
         fx.tap();
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'ストーリーに追加' });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '共有' });
       } else {
         tell('ここではシェアできません。スマホのアプリで試してね');
       }
@@ -164,7 +164,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
         <View style={s.head}>
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>ストーリーに追加</Text>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>シェアする</Text>
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }}>
           {/* この中がそのまま 1080×1920 の画像になる */}
@@ -188,7 +188,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
           <View style={{ width: '100%', gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
-              <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>ストーリーに追加</UIText></Button>
+              <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>共有</UIText></Button>
             </View>
             <Button variant="ghost" onPress={onClose}><UIText className="text-muted-foreground">閉じる</UIText></Button>
             {note && <UIText className="text-center text-sm text-muted-foreground">{note}</UIText>}
