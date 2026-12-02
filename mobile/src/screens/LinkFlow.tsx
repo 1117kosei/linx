@@ -6,14 +6,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../store';
 import { C, card } from '../theme';
 import { chime, fx } from '../fx';
-import { Friend, Photo, shortDate } from '../data';
+import { Friend, ME, Photo, shortDate } from '../data';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 
-type Step = 'idle' | 'search' | 'found' | 'snap' | 'shoot' | 'compose';
+type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
 /**
  * リンクして撮る:
@@ -29,6 +29,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [title, setTitle] = useState('');
   const solo = group.length === 0;
+  const shown = useRef(new Set<string>([ME.id])).current; // 輪がもうつながった人
 
   const pickSomeone = (n: number) => {
     const pool = st.friends.filter((f) => !group.some((g) => g.id === f.id));
@@ -39,8 +40,8 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
     return add;
   };
 
+  // 見つかったら輪がつながる（振動とチャイムは輪がはまった瞬間に LinkChain が鳴らす）
   const found = (n = 1) => {
-    fx.tap();
     setGroup((g) => [...g, ...pickSomeone(n)]);
     setStep('found');
   };
@@ -125,9 +126,10 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
         )}
 
         {step === 'found' && (
-          <View style={{ gap: 18 }}>
-            <Text style={s.big}>見つかりました</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ flex: 1, gap: 18, justifyContent: 'center' }}>
+            <Text style={s.big}>{group.length ? `${group.length + 1}人がつながりました` : '相手を探してください'}</Text>
+            <LinkChain people={[ME, ...group]} shown={shown} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
               {group.map((f) => (
                 <View key={f.id} style={s.chip}>
                   <Avatar f={f} size={28} />
@@ -139,13 +141,11 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
               ))}
               <Pressable style={s.add} onPress={() => setStep('search')}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>＋ ほかの人も振って追加</Text></Pressable>
             </View>
-            <Button size="lg" disabled={!group.length} onPress={() => setStep('snap')}>
-              <UIText>{group.length ? `${group.length + 1}人でリンクする` : '相手を探してください'}</UIText>
+            <Button size="lg" disabled={!group.length} onPress={() => { fx.tap(); setStep('shoot'); }}>
+              <UIText>{group.length ? `${group.length + 1}人で撮る` : '相手を探してください'}</UIText>
             </Button>
           </View>
         )}
-
-        {step === 'snap' && <Snap people={group.length + 1} onDone={() => setStep('shoot')} />}
 
         {step === 'shoot' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>
@@ -199,29 +199,57 @@ function BigRings({ joined, anim }: { joined: boolean; anim?: Animated.Value }) 
   );
 }
 
-/** 左右から輪が寄ってカチッとはまる → 振動＋チャイム */
-function Snap({ people, onDone }: { people: number; onDone: () => void }) {
-  const v = useRef(new Animated.Value(0)).current;
+/** 見つかった人の輪が横から飛んできて、鎖みたいにカチッとつながる。はまった瞬間に振動＋チャイム */
+function LinkChain({ people, shown }: { people: Friend[]; shown: Set<string> }) {
+  const n = people.length;
+  const fresh = people.filter((f) => !shown.has(f.id)).map((f) => f.id);
+  useEffect(() => { people.forEach((f) => shown.add(f.id)); });
+  const D = n <= 2 ? 112 : n <= 3 ? 96 : n <= 5 ? 76 : 60;
   const flash = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: 520, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
-      fx.snap();
-      chime(people);
-      Animated.sequence([
-        Animated.timing(flash, { toValue: 1, duration: 120, useNativeDriver: true }),
-        Animated.timing(flash, { toValue: 0, duration: 600, useNativeDriver: true }),
-      ]).start();
-      setTimeout(onDone, 1300);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const onSnap = (k: number) => {
+    fx.snap();
+    chime(k);
+    flash.setValue(1);
+    Animated.timing(flash, { toValue: 0, duration: 700, useNativeDriver: true }).start();
+  };
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.accent, opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.25] }) }]} />
-      <Animated.View style={{ transform: [{ scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
-        <BigRings joined anim={v} />
+    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }}>
+      <Animated.View style={[s.glow, { width: D * n, height: D * 1.6, borderRadius: D, opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] }) }]} />
+      <Animated.View style={{ flexDirection: 'row', transform: [{ scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
+        {people.map((f, i) => (
+          <ChainLink key={f.id} f={f} D={D} first={i === 0} wait={fresh.indexOf(f.id)} onSnap={() => onSnap(i + 1)} />
+        ))}
       </Animated.View>
     </View>
+  );
+}
+
+function ChainLink({ f, D, first, wait, onSnap }: { f: Friend; D: number; first: boolean; wait: number; onSnap: () => void }) {
+  const v = useRef(new Animated.Value(wait < 0 ? 1 : 0)).current;
+  useEffect(() => {
+    if (wait < 0) return;
+    // 何人か同時に見つかったら少しずつずらして1人ずつはまる
+    const t = setTimeout(() => {
+      Animated.timing(v, { toValue: 1, duration: 460, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => finished && onSnap());
+    }, 120 + wait * 380);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const bw = Math.max(6, D * 0.1);
+  return (
+    <Animated.View
+      style={{
+        width: D, height: D, marginLeft: first ? 0 : -D * 0.3, alignItems: 'center', justifyContent: 'center',
+        opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+        transform: [
+          { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [D * 1.6, 0] }) },
+          { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['40deg', '0deg'] }) },
+        ],
+      }}
+    >
+      <View style={{ position: 'absolute', width: D, height: D, borderRadius: D / 2, borderWidth: bw, borderColor: f.color }} />
+      <Avatar f={f} size={D * 0.52} />
+    </Animated.View>
   );
 }
 
@@ -254,6 +282,7 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingLeft: 4, paddingRight: 10 },
   add: { borderWidth: 1.5, borderColor: C.accent, borderStyle: 'dashed', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
   bigRing: { position: 'absolute', width: 100, height: 100, borderRadius: 50, borderWidth: 12 },
+  glow: { position: 'absolute', backgroundColor: C.accent },
   pulse: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: C.accent },
   shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   shutterIn: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.accent },
