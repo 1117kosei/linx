@@ -5,11 +5,12 @@ import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop, Text as SvgText } 
 import { useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
-import { daysUntil, Friend, LinkRecord, rng } from '../data';
+import { daysUntil, Friend, LinkRecord, longDate, rng } from '../data';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
 import { Tabs, TabsList, TabsTrigger } from '../components/nativecn/Tabs';
 import { Text as UIText } from '../components/nativecn/Text';
 
@@ -27,6 +28,8 @@ export default function SkyScreen() {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const [period, setPeriod] = useState<Period>('month');
+  const [searching, setSearching] = useState(false);
+  const [q, setQ] = useState('');
   const [width, setWidth] = useState(W);
   const k = width / W;
 
@@ -92,13 +95,53 @@ export default function SkyScreen() {
         </Pressable>
       </View>
 
-      <Tabs value={period} onValueChange={(v) => { fx.tap(); setPeriod(v as Period); }}>
+      <Tabs value={period} onValueChange={(v) => { fx.tap(); setPeriod(v as Period); setSearching(false); setQ(''); }}>
         <TabsList>
           {PERIODS.map(([p, l]) => (
             <TabsTrigger key={p} value={p}><UIText>{l}</UIText></TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
+
+      {/* ぜんぶ: 人をさがして昔の写真を見返す */}
+      {period === 'all' && (searching ? (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Input value={q} onChangeText={setQ} placeholder="名前かIDでさがす" autoFocus autoCapitalize="none" autoCorrect={false} className="flex-1 rounded-full" />
+            <Pressable hitSlop={8} onPress={() => { setSearching(false); setQ(''); }}><Sub>やめる</Sub></Pressable>
+          </View>
+          {(() => {
+            const key = q.trim().replace(/^@/, '').toLowerCase();
+            const hits = D.filter((x) => !key || x.f.name.includes(key) || x.f.handle.toLowerCase().includes(key));
+            if (!hits.length) return <Sub style={{ textAlign: 'center', marginVertical: 8 }}>「{q}」と撮った写真はありません</Sub>;
+            return hits.map((x) => {
+              const first = Math.max(...x.h.map((y) => y.dayOffset));
+              return (
+                <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }}
+                  className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
+                  <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', borderWidth: 2, borderColor: x.f.color }}>
+                    {x.h[0]?.photo && <PhotoView photo={x.h[0].photo.kind === 'composite' ? x.h[0].photo.parts[0] : x.h[0].photo} />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: C.ink, fontWeight: '800' }}>{x.f.name}</Text>
+                    <Sub>{x.n}枚 ・ はじめて {longDate(first)}</Sub>
+                  </View>
+                  <Text style={{ color: C.muted, fontSize: 18 }}>›</Text>
+                </Pressable>
+              );
+            });
+          })()}
+        </View>
+      ) : (
+        <Pressable onPress={() => { fx.tap(); setSearching(true); }} accessibilityLabel="人をさがす"
+          className="flex-row items-center gap-2 rounded-full border border-border bg-card px-4 py-3 active:opacity-80">
+          <Svg width={18} height={18} viewBox="0 0 24 24">
+            <Circle cx={11} cy={11} r={6.5} stroke={C.muted} strokeWidth={2} fill="none" />
+            <Line x1={16} y1={16} x2={20.5} y2={20.5} stroke={C.muted} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+          <Sub>人をさがして昔の写真を見返す</Sub>
+        </Pressable>
+      ))}
 
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%', aspectRatio: W / H, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
