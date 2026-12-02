@@ -27,7 +27,6 @@ export default function SkyScreen() {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const [period, setPeriod] = useState<Period>('year');
-  const [sel, setSel] = useState<string | null>(null);
   const [width, setWidth] = useState(W);
   const k = width / W;
 
@@ -35,7 +34,7 @@ export default function SkyScreen() {
     const lim = PERIODS.find((p) => p[0] === period)![2];
     return st.friends
       .map((f) => {
-        const h = st.history(f.id).filter((x) => x.dayOffset < lim);
+        const h = st.history(f.id).filter((x) => x.dayOffset < lim && x.photo);
         return { f, h, n: h.length, last: h.length ? Math.min(...h.map((x) => x.dayOffset)) : 1e9 };
       })
       .filter((x) => x.n > 0)
@@ -73,7 +72,6 @@ export default function SkyScreen() {
     return Array.from({ length: 70 }, (_, i) => ({ x: r() * W, y: r() * H, r: [0.6, 0.8, 1.1][i % 3], o: 0.12 + r() * 0.43 }));
   }, []);
 
-  const S = sel ? D.find((x) => x.f.id === sel) : undefined;
   const label = PERIODS.find((p) => p[0] === period)![1];
   const bright = (last: number) => (last < 7 ? 1 : last < 30 ? 0.78 : 0.55);
 
@@ -82,7 +80,7 @@ export default function SkyScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800' }}>あなたの<Text style={{ color: C.accent, fontWeight: '900' }}> Sky</Text></Text>
-          <Sub>{D.length}人とつながっています{D.length > 12 ? ' ・ 名前つきはよく会う12人' : ''}</Sub>
+          <Sub>{D.length ? `${label} ${D.length}人とリンクして撮りました` : 'リンクして撮った人が星になります'}</Sub>
         </View>
         <Pressable style={s.round} onPress={() => { fx.tap(); nav.open({ kind: 'calendar' }); }} accessibilityLabel="カレンダーを開く">
           <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -125,68 +123,40 @@ export default function SkyScreen() {
           <Circle cx={CX} cy={CY} r={14} fill={C.accent} />
           <Circle cx={CX} cy={CY} r={6.5} fill="#fff" />
           <SvgText x={CX} y={CY + 30} fill="#fff" fontSize={11} fontWeight="800" textAnchor="middle">あなた</SvgText>
-          {[...D].sort((a, b) => Number(pos[a.f.id].big) - Number(pos[b.f.id].big)).map((x) => {
-            const q = pos[x.f.id], on = sel === x.f.id;
-            if (!q.big) return (
-              <React.Fragment key={x.f.id}>
-                {on && <Circle cx={q.x} cy={q.y} r={7} stroke="#fff" strokeWidth={1.2} fill="none" />}
-                <Circle cx={q.x} cy={q.y} r={2.4} fill={x.f.color} />
-              </React.Fragment>
-            );
-            const r = 3 + Math.sqrt(x.n) * 1.9, bd = daysUntil(x.f.month, x.f.day) === 0;
-            return (
-              <React.Fragment key={x.f.id}>
-                <Circle cx={q.x} cy={q.y} r={r * 3} fill={x.f.color} opacity={0.16 * bright(x.last)} />
-                {on && <Circle cx={q.x} cy={q.y} r={r + 7} stroke="#fff" strokeWidth={1.5} fill="none" />}
-                <Circle cx={q.x} cy={q.y} r={r} fill={x.f.color} opacity={bright(x.last)} />
-                <Circle cx={q.x} cy={q.y} r={r * 0.42} fill="#fff" opacity={bright(x.last)} />
-                {bd && <SvgText x={q.x + r + 2} y={q.y - r} fontSize={12}>✨</SvgText>}
-                <SvgText x={q.x} y={q.y + r + 14} fill="#fff" fontSize={11} fontWeight="700" textAnchor="middle" opacity={0.6 + bright(x.last) * 0.4}>{x.f.name}</SvgText>
-              </React.Fragment>
-            );
-          })}
         </Svg>
-        {/* タップ用の透明ボタン */}
-        {D.map((x) => {
-          const q = pos[x.f.id], hit = q.big ? 40 : 20;
+        {/* 星: その人と最後に撮った写真＋右下に小さいアイコン。よく会う人ほど大きく、最近会った人ほど明るい */}
+        {[...D].reverse().map((x) => {
+          const q = pos[x.f.id];
+          const d = (q.big ? 26 + Math.sqrt(x.n) * 7 : 18) * k;
+          const photo = x.h[0]?.photo;
+          const bd = daysUntil(x.f.month, x.f.day) === 0;
           return (
-            <Pressable key={x.f.id} onPress={() => { fx.tap(); setSel(sel === x.f.id ? null : x.f.id); }}
-              accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク`}
-              style={{ position: 'absolute', left: q.x * k - hit / 2, top: q.y * k - hit / 2, width: hit, height: hit, borderRadius: hit / 2 }} />
+            <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }}
+              accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出を見る`}
+              style={{ position: 'absolute', left: q.x * k - d / 2, top: q.y * k - d / 2, width: d, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
+              <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: q.big ? 2 : 1.5 }]}>
+                {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
+              </View>
+              {q.big && (
+                <View style={{ position: 'absolute', left: d * 0.68, top: d * 0.64 }}>
+                  <Avatar f={x.f} size={Math.max(14, d * 0.4)} ring={C.bg} />
+                </View>
+              )}
+              {bd && <Text style={{ position: 'absolute', top: -8, right: -10, fontSize: 12 }}>✨</Text>}
+              {q.big && <Text numberOfLines={1} style={[s.name, { width: 80 }]}>{x.f.name}</Text>}
+            </Pressable>
           );
         })}
       </View>
 
-      {S ? <SelCard f={S.f} n={S.n} last={S.last} h={S.h} label={label} onOpen={() => nav.open({ kind: 'memories', id: S.f.id })} />
-        : <Sub style={{ textAlign: 'center' }}>{D.length ? '星をタップすると、その人との思い出が見られます' : 'まだ星がありません。会った人とリンクして撮ると、星が増えていきます'}</Sub>}
+      <Sub style={{ textAlign: 'center' }}>{D.length ? '星を押すと、その人と撮った写真を振り返れます' : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
     </ScrollView>
   );
 }
 
-function SelCard({ f, n, last, h, label, onOpen }: { f: Friend; n: number; last: number; h: LinkRecord[]; label: string; onOpen: () => void }) {
-  const t = h.find((x) => x.title);
-  return (
-    <Card className="gap-2.5 p-4">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Avatar f={f} size={36} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
-          <Sub>{label} {n}回リンク ・ 最後は{last === 0 ? '今日' : `${last}日前`}{t ? ` ・「${t.title}」` : ''}</Sub>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {h.slice(0, 3).map((x) => (
-          <View key={x.id} style={{ flex: 1, aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden' }}>
-            {x.photo && <PhotoView photo={x.photo} />}
-          </View>
-        ))}
-      </View>
-      <Button variant="light" onPress={onOpen}><UIText>{f.name}との思い出を見る</UIText></Button>
-    </Card>
-  );
-}
-
 const s = StyleSheet.create({
+  star: { overflow: 'hidden', backgroundColor: C.surface, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  name: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 3, textShadowColor: '#000', textShadowRadius: 4 },
   round: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 999, padding: 4 },
   segBtn: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999 },

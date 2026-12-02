@@ -1,9 +1,12 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C } from '../theme';
-import { longDate, shortDate } from '../data';
+import { LinkRecord, longDate, shortDate } from '../data';
+import { fx } from '../fx';
+import { Badge } from '../components/nativecn/Badge';
+import { Text as UIText } from '../components/nativecn/Text';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 
@@ -18,42 +21,88 @@ export function PageHead({ title }: { title: string }) {
   );
 }
 
-/** その人との思い出（リンクした日の写真を日付順に） */
+/** その人との思い出: リンクして撮った写真を3列で並べる（新しい順）。押すと拡大 */
 export default function MemoriesScreen({ id }: { id: string }) {
   const st = useStore();
   const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState<number | null>(null);
+  const [gw, setGw] = useState(390);
+  const tw = (gw - 4) / 3;
   const f = st.friend(id);
   if (!f) return null;
-  const h = st.history(id);
+  const h = st.history(id).filter((x) => x.photo);
+  const first = h[h.length - 1];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title={`${f.name}との思い出`} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Avatar f={f} size={48} />
-          <View>
-            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{f.name}</Text>
-            <Sub>{h.length}回リンク{h.length ? ` ・ はじめて ${longDate(h[h.length - 1].dayOffset)}` : ''}</Sub>
+      <ScrollView contentContainerStyle={{ paddingBottom: 140, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
+          <Avatar f={f} size={52} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{f.name}</Text>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              <Badge variant="secondary"><UIText>{h.length}枚</UIText></Badge>
+              {first && <Badge variant="outline"><UIText>はじめて {longDate(first.dayOffset)}</UIText></Badge>}
+            </View>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {h.map((x) => (
-            <View key={x.id} style={{ width: '48%', gap: 4 }}>
-              <View style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 12, overflow: 'hidden' }}>
-                {x.photo && <PhotoView photo={x.photo} />}
-              </View>
-              <Text style={{ color: C.muted, fontSize: 12 }}>
-                <Text style={{ color: C.accent, fontWeight: '800' }}>{shortDate(x.dayOffset)}</Text>{x.title ? ` ${x.title}` : ''}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {h.length ? (
+          <View style={s.grid} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
+            {h.map((x, i) => (
+              <Pressable key={x.id} style={[s.tile, { width: tw }]} onPress={() => { fx.tap(); setOpen(i); }}
+                accessibilityLabel={`${shortDate(x.dayOffset)} ${x.title || 'きょうの投稿'}。押すと拡大`}>
+                {x.photo && <PhotoView photo={x.photo} emojiSize={40} />}
+                <Text style={s.date}>{shortDate(x.dayOffset)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : <Sub style={{ textAlign: 'center', marginTop: 30 }}>まだ写真がありません。会ったらリンクして撮ろう</Sub>}
       </ScrollView>
+      <Viewer items={h} index={open} names={f.name} onIndex={setOpen} />
     </View>
+  );
+}
+
+/** 写真を大きく見る。左右を押すか矢印で前後へ */
+function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: number | null; names: string; onIndex: (i: number | null) => void }) {
+  const insets = useSafeAreaInsets();
+  if (index === null) return null;
+  const x = items[index];
+  if (!x) return null;
+  const go = (d: number) => { const n = index + d; if (n >= 0 && n < items.length) { fx.tap(); onIndex(n); } };
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={() => onIndex(null)}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.94)', paddingTop: insets.top + 6, paddingBottom: insets.bottom + 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 46 }}>
+          <UIText className="text-sm text-muted-foreground">{index + 1} / {items.length}</UIText>
+          <Pressable onPress={() => onIndex(null)} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: '#fff', fontSize: 26 }}>×</Text></Pressable>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <View style={{ width: '100%', aspectRatio: x.photo?.kind === 'composite' ? 3 / 4 : 4 / 5, maxHeight: '100%', alignSelf: 'center' }}>
+            {x.photo && <PhotoView photo={x.photo} />}
+          </View>
+          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+            <Pressable style={{ flex: 1 }} onPress={() => go(-1)} accessibilityLabel="前の写真" />
+            <Pressable style={{ flex: 1 }} onPress={() => go(1)} accessibilityLabel="次の写真" />
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 4 }}>
+          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>
+            <Text style={{ color: C.accent }}>{shortDate(x.dayOffset)}</Text>
+            <Text style={{ color: C.muted }}>  |  </Text>
+            {x.title || 'きょうの投稿'}
+          </Text>
+          <Sub>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  tile: { aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: C.surface },
+  date: { position: 'absolute', left: 6, bottom: 5, color: '#fff', fontSize: 11, fontWeight: '800', textShadowColor: '#000', textShadowRadius: 4 },
   back: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
 });

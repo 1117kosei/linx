@@ -77,7 +77,7 @@ export function ShapeIcon({ shape, size = 20, color = '#fff', fill = false, stro
 /** ダミー写真の絵柄 */
 const EMOJI = ['🐈', '🎧', '🍰', '🌿', '🌊', '🎹', '☕', '📚', '🍜', '🎸', '🌙', '🌅', '⚽', '🎞️', '🍣', '🛼'];
 
-export function PhotoView({ photo, style, labels }: { photo: Photo; style?: ViewStyle; labels?: string[] }) {
+export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Photo; style?: ViewStyle; labels?: string[]; emojiSize?: number }) {
   if (photo.kind === 'uri') {
     return (
       <View style={[{ width: '100%', height: '100%' }, style]}>
@@ -90,7 +90,7 @@ export function PhotoView({ photo, style, labels }: { photo: Photo; style?: View
     return (
       <View style={[{ width: '100%', height: '100%', backgroundColor: c1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
         <View style={{ position: 'absolute', width: '160%', height: '160%', borderRadius: 999, backgroundColor: c2, opacity: 0.45, top: '30%', left: '10%' }} />
-        <Text style={{ fontSize: 64 }}>{EMOJI[photo.seed % EMOJI.length]}</Text>
+        <Text style={{ fontSize: emojiSize }}>{EMOJI[photo.seed % EMOJI.length]}</Text>
       </View>
     );
   }
