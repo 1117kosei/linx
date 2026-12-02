@@ -6,8 +6,8 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { Friend, shortDate } from '../data';
-import { Avatar, PhotoView, Sub } from '../components/ui';
+import { Friend } from '../data';
+import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
 import { Hero } from './ProfileScreen';
 import { BirthdayStory } from './BirthdayStory';
@@ -116,13 +116,10 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState(false);
   const [story, setStory] = useState<number | null>(null);
-  const [gw, setGw] = useState(358);
   const f = st.friend(id);
   if (!f) return null;
   const all = st.history(id);
-  const photos = all.filter((x) => x.photo).slice(0, 6);
   const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
-  const tw = (gw - 4) / 3;
   const soon = () => st.show('この機能は準備中です');
 
   return (
@@ -144,23 +141,6 @@ export function FriendProfileScreen({ id }: { id: string }) {
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">💬 チャット</UIText></Button>
         </View>
 
-        {/* 思い出（一緒に撮った写真） */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-          <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>思い出</Text>
-          {photos.length > 0 && (
-            <Pressable onPress={() => nav.open({ kind: 'memories', id })} hitSlop={8}><Sub>すべて見る ›</Sub></Pressable>
-          )}
-        </View>
-        {photos.length ? (
-          <View style={s.grid} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
-            {photos.map((x) => (
-              <Pressable key={x.id} style={[s.tile, { width: tw }]} onPress={() => nav.open({ kind: 'memories', id })} accessibilityLabel={`${shortDate(x.dayOffset)}の写真`}>
-                {x.photo && <PhotoView photo={x.photo} />}
-                <Text style={s.date}>{shortDate(x.dayOffset)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : <Sub style={{ textAlign: 'center', marginTop: 10 }}>まだ一緒に撮った写真がありません。会ったらリンクして撮ろう</Sub>}
       </ScrollView>
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
