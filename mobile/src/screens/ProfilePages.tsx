@@ -14,7 +14,6 @@ import { BirthdayStory } from './BirthdayStory';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
-import { Badge } from '../components/nativecn/Badge';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
 
@@ -108,7 +107,6 @@ export function EditProfileScreen() {
   );
 }
 
-const STAGES: [number, string][] = [[30, '相棒'], [10, '仲良し'], [1, '友達'], [0, '知り合い']];
 const BIOS = ['カフェめぐりと写真', '週末はだいたい海', '映画と夜ふかし', '甘いものに目がない', 'バンドでベース弾いてます', 'のんびり生きてる'];
 
 /** 友達のプロフィール: ヒーロー・2人の関係・寄せ書き/欲しいもの/チャット・思い出 */
@@ -122,10 +120,7 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const f = st.friend(id);
   if (!f) return null;
   const all = st.history(id);
-  const n = all.length;
   const photos = all.filter((x) => x.photo).slice(0, 6);
-  const stage = STAGES.find(([k]) => n >= k)![1];
-  const next = STAGES.slice().reverse().find(([k]) => k > n);
   const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
   const tw = (gw - 4) / 3;
   const soon = () => st.show('この機能は準備中です');
@@ -139,15 +134,6 @@ export function FriendProfileScreen({ id }: { id: string }) {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 150, gap: 12 }}>
         <Hero f={f} bio={bio} />
-
-        {/* 2人の関係（あなたと相手にだけ見える） */}
-        <Card className="gap-1.5 p-4">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Badge variant={n >= 10 ? 'gold' : 'secondary'}><UIText>{stage}</UIText></Badge>
-            <Text style={{ color: C.ink, fontWeight: '800', flex: 1 }}>{f.name}とリンク {n}回</Text>
-          </View>
-          <Sub style={{ fontSize: 12 }}>{next ? `あと${next[0] - n}回で「${next[1]}」` : 'いちばん上の「相棒」です'} ・ あなたと{f.name}だけに見えています</Sub>
-        </Card>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">✍️ 寄せ書き</UIText></Button>
