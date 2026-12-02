@@ -182,6 +182,9 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             <Button size="lg" onPress={submit}>
               <UIText>{solo ? '投稿する' : `${group.length + 1}人の今日の投稿にする`}</UIText>
             </Button>
+            <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('shoot'); }}>
+              <UIText>{solo ? '撮り直す' : 'みんなで撮り直す'}</UIText>
+            </Button>
           </View>
         )}
       </ScrollView>
