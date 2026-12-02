@@ -16,7 +16,6 @@ import { Text as UIText } from '../components/nativecn/Text';
 type Period = 'month' | 'year' | 'all';
 const PERIODS: [Period, string, number][] = [['month', '今月', 31], ['year', '今年', 365], ['all', 'ぜんぶ', 1e9]];
 const W = 360, H = 420, CX = W / 2, CY = H / 2;
-const BIG = 8;
 
 /**
  * Sky: リンクの記録を星座で見せる。
@@ -27,39 +26,34 @@ export default function SkyScreen() {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState<Period>('year');
   const [width, setWidth] = useState(W);
   const k = width / W;
 
-  const DD = useMemo(() => {
+  const D = useMemo(() => {
     const lim = PERIODS.find((p) => p[0] === period)![2];
-    const all = st.friends
+    return st.friends
       .map((f) => {
         const h = st.history(f.id).filter((x) => x.dayOffset < lim && x.photo);
         return { f, h, n: h.length, last: h.length ? Math.min(...h.map((x) => x.dayOffset)) : 1e9 };
       })
       .filter((x) => x.n > 0)
-      .sort((a, b) => b.n - a.n || a.last - b.last)
-    ;
-    return { list: all.slice(0, 36), all, total: all.length }; // 1年・ぜんぶで多すぎるときは、よく会う36人まで（写真の星は12人、残りは小さい点）
+      .sort((a, b) => b.n - a.n || a.last - b.last);
   }, [st, period]);
-  const D = DD.list;
 
   const pos = useMemo(() => {
     const mx = Math.max(1, ...D.map((x) => x.n));
-    // 写真の星は8人まで（内側4人・外側4人）。それ以外は小さい点にして、空の下に一覧で出す
-    const one = D.length <= 6, inner = one ? D.length : 4;
-    const n1 = Math.min(inner, D.length), n2 = Math.min(BIG - inner, Math.max(0, D.length - inner)), nOut = Math.max(0, D.length - BIG);
+    const n1 = Math.min(5, D.length), n2 = Math.min(7, Math.max(0, D.length - 5)), nOut = Math.max(0, D.length - 12);
     const P: Record<string, { x: number; y: number; big: boolean }> = {};
     D.forEach((x, i) => {
       const r = rng(i * 31 + x.f.id.length);
       let a: number, dist: number;
-      if (i < inner) { a = -Math.PI / 2 + (i * 2 * Math.PI) / n1; dist = (one ? 118 : 92) + (1 - x.n / mx) * 14; }
-      else if (i < BIG) { a = -Math.PI / 2 + Math.PI / n2 + ((i - inner) * 2 * Math.PI) / n2; dist = 158; }
-      else { a = ((i - BIG) * 2 * Math.PI) / nOut + r() * 0.2; dist = 188 + r() * 12; }
-      const px = Math.max(30, Math.min(W - 30, CX + Math.cos(a) * dist * 0.88));
-      const py = Math.max(30, Math.min(H - 40, CY + Math.sin(a) * dist));
-      P[x.f.id] = { x: px, y: py, big: i < BIG };
+      if (i < 5) { a = -Math.PI / 2 + (i * 2 * Math.PI) / n1; dist = 86 + (1 - x.n / mx) * 18; }
+      else if (i < 12) { a = -Math.PI / 2 + Math.PI / n2 + ((i - 5) * 2 * Math.PI) / n2; dist = 140 + (1 - x.n / mx) * 10; }
+      else { a = ((i - 12) * 2 * Math.PI) / nOut + r() * 0.2; dist = 178 + r() * 16; }
+      const px = Math.max(14, Math.min(W - 14, CX + Math.cos(a) * dist * 0.9));
+      const py = Math.max(14, Math.min(H - 14, CY + Math.sin(a) * dist));
+      P[x.f.id] = { x: px, y: py, big: i < 12 };
     });
     return P;
   }, [D]);
@@ -86,7 +80,7 @@ export default function SkyScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800' }}>あなたの<Text style={{ color: C.accent, fontWeight: '900' }}> Sky</Text></Text>
-          <Sub>{DD.total ? `${label} ${DD.total}人とリンクして撮りました${DD.total > BIG ? ' ・ 大きい星はよく会う8人' : ''}` : 'リンクして撮った人が星になります'}</Sub>
+          <Sub>{D.length ? `${label} ${D.length}人とリンクして撮りました` : 'リンクして撮った人が星になります'}</Sub>
         </View>
         <Pressable style={s.round} onPress={() => { fx.tap(); nav.open({ kind: 'calendar' }); }} accessibilityLabel="カレンダーを開く">
           <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -133,55 +127,28 @@ export default function SkyScreen() {
         {/* 星: その人と最後に撮った写真＋右下に小さいアイコン。よく会う人ほど大きく、最近会った人ほど明るい */}
         {[...D].reverse().map((x) => {
           const q = pos[x.f.id];
-          const nb = Math.min(BIG, D.length), base = nb <= 3 ? 58 : nb <= 5 ? 50 : 42;
-          const d = (q.big ? base + Math.min(14, Math.sqrt(x.n) * 4) : 20) * k, bw = Math.max(d, 84);
+          const d = (q.big ? 26 + Math.sqrt(x.n) * 7 : 18) * k;
           const photo = x.h[0]?.photo;
           const bd = daysUntil(x.f.month, x.f.day) === 0;
           return (
             <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }}
               accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出を見る`}
-              style={{ position: 'absolute', left: q.x * k - bw / 2, top: q.y * k - d / 2, width: bw, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
-              {q.big ? (
-                <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: 2 }]}>
-                  {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
-                </View>
-              ) : (
-                <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: x.f.color, shadowColor: x.f.color, shadowOpacity: 1, shadowRadius: 5 }} />
-                </View>
-              )}
+              style={{ position: 'absolute', left: q.x * k - d / 2, top: q.y * k - d / 2, width: d, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
+              <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: q.big ? 2 : 1.5 }]}>
+                {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
+              </View>
               {q.big && (
-                <View style={{ position: 'absolute', left: bw / 2 + d * 0.18, top: d * 0.64 }}>
+                <View style={{ position: 'absolute', left: d * 0.68, top: d * 0.64 }}>
                   <Avatar f={x.f} size={Math.max(14, d * 0.4)} ring={C.bg} />
                 </View>
               )}
-              {bd && q.big && <Text style={{ position: 'absolute', top: -8, left: bw / 2 + d * 0.3, fontSize: 12 }}>✨</Text>}
-              {q.big && <Text numberOfLines={1} style={[s.name, { width: bw }]}>{x.f.name}</Text>}
+              {bd && <Text style={{ position: 'absolute', top: -8, right: -10, fontSize: 12 }}>✨</Text>}
+              {q.big && <Text numberOfLines={1} style={[s.name, { width: 80 }]}>{x.f.name}</Text>}
             </Pressable>
           );
         })}
       </View>
 
-      {DD.all.length > BIG && (
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: C.ink, fontWeight: '800' }}>ほかに会った人 <Text style={{ color: C.muted, fontWeight: '600' }}>{DD.all.length - BIG}人</Text></Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-            {DD.all.slice(BIG).map((x) => {
-              const ph = x.h[0]?.photo;
-              return (
-                <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }} style={{ alignItems: 'center', width: 64, gap: 4 }}
-                  accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出を見る`}>
-                  <View style={[s.star, { width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: x.f.color, shadowColor: x.f.color }]}>
-                    {ph ? <PhotoView photo={ph.kind === 'composite' ? ph.parts[0] : ph} emojiSize={24} /> : null}
-                  </View>
-                  <Text numberOfLines={1} style={{ color: C.ink, fontSize: 11, fontWeight: '700' }}>{x.f.name}</Text>
-                  <Text style={{ color: C.muted, fontSize: 10 }}>{x.n}回</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
       <Sub style={{ textAlign: 'center' }}>{D.length ? '星を押すと、その人と撮った写真を振り返れます' : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
     </ScrollView>
   );

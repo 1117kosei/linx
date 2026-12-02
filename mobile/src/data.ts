@@ -126,7 +126,7 @@ export function makeSeed() {
     const q = rng(1000 + i);
     const n = f.close ? randInt(q, 6, 16) : randInt(q, 0, 4);
     const offs = new Set<number>();
-    while (offs.size < n) offs.add(offs.size === 0 ? (f.close ? randInt(q, 2, 20) : randInt(q, 32, 200)) : randInt(q, 2, 360));
+    while (offs.size < n) offs.add(offs.size === 0 ? randInt(q, 2, 20) : randInt(q, 2, 360));
     offs.forEach((o) => links.push({
       id: uid(), with: f.id, dayOffset: o,
       title: q() < 0.5 ? PAST_TITLES[randInt(q, 0, PAST_TITLES.length - 1)] : '',
