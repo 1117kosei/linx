@@ -89,17 +89,19 @@ export default function TodayScreen() {
         </View>
       )}
 
-      <Text style={s.h}>きょうの投稿</Text>
-      {st.postedToday ? (
-        <Card className="p-4"><UIText className="text-center text-sm text-muted-foreground">今日の投稿をしました。また会ったら何回でも撮れます</UIText></Card>
-      ) : null}
-      <Pressable onPress={nav.openLink} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-4">
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
-          <Sub>スマホを重ねて振ると、みんなで同時に撮れます</Sub>
-        </View>
-        <PostButton onPress={nav.openLink} small />
-      </Pressable>
+      {/* まだ今日1回も撮っていない日だけ出す。撮ったら消える（2回目以降は下の＋から） */}
+      {!st.postedToday && (
+        <>
+          <Text style={s.h}>きょうの投稿</Text>
+          <Pressable onPress={nav.openLink} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-4">
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
+              <Sub>スマホを重ねて振ると、みんなで同時に撮れます</Sub>
+            </View>
+            <PostButton onPress={nav.openLink} small />
+          </Pressable>
+        </>
+      )}
 
       <Text style={s.h}>仲いい人の今日の投稿</Text>
       {st.posts.filter((p) => p.dayOffset === 0).map((p) => (
