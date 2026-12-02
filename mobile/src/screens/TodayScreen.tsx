@@ -36,6 +36,8 @@ export default function TodayScreen() {
       const a = Math.min(bottom, r.y + r.h) - Math.max(top, r.y);
       if (a > area) { area = a; best = id; }
     }
+    // 画面の半分以上を占めている投稿だけが反応の的になる（なければ的なし＝投げるマークも出ない）
+    if (area < (bottom - top) * 0.5) best = null;
     if (best !== target) setTarget(best);
   }, [setTarget, target]);
   useEffect(() => () => setTarget(null), [setTarget]);
