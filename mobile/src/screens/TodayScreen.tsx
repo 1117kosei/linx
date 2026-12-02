@@ -14,6 +14,7 @@ import { Text as UIText } from '../components/nativecn/Text';
 import { BirthdayStory } from './BirthdayStory';
 import { Badge } from '../components/nativecn/Badge';
 import { Sheet, SheetTitle } from '../components/nativecn/Sheet';
+import { AddFriendGlyph, BellGlyph, IconBtn } from '../components/IconBtn';
 
 export default function TodayScreen() {
   const st = useStore();
@@ -52,7 +53,12 @@ export default function TodayScreen() {
       scrollEventThrottle={32}
       onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; pick(); }}
       onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; pick(); }}>
-      <View style={{ alignItems: 'center' }}><Logo /></View>
+      {/* ヘッダー: 左に友達追加、真ん中にロゴ、右にお知らせ */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <IconBtn label="友達を追加" onPress={() => nav.open({ kind: 'addFriend' })}><AddFriendGlyph /></IconBtn>
+        <Logo />
+        <IconBtn label="お知らせ" dot={!st.notifSeen} onPress={() => { st.setNotifSeen(true); nav.open({ kind: 'notifs' }); }}><BellGlyph /></IconBtn>
+      </View>
 
       {/* 誕生日の人がいる日だけ出すカード（今日・明日・明後日）。押すと寄せ書きのストーリー */}
       {stars.length > 0 && (() => {

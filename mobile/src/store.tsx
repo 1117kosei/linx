@@ -25,6 +25,10 @@ type Store = {
   setShareId: (id: string | null) => void;
   react: (postId: string, shape: Shape) => Shape | undefined;
   cancelReaction: (postId: string) => void;
+  addFriend: (f: Friend) => void;
+  /** お知らせを開いたか（ベルの点を消す） */
+  notifSeen: boolean;
+  setNotifSeen: (v: boolean) => void;
   addComment: (postId: string, text: string) => void;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
@@ -48,7 +52,9 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const seed = useMemo(makeSeed, []);
-  const [friends] = useState(seed.friends);
+  const [friends, setFriends] = useState(seed.friends);
+  const addFriend = useCallback((f: Friend) => setFriends((fs) => (fs.some((x) => x.id === f.id) ? fs : [...fs, f])), []);
+  const [notifSeen, setNotifSeen] = useState(false);
   const [posts, setPosts] = useState(seed.posts);
   const [links, setLinks] = useState(seed.links);
   const [annivs, setAnnivs] = useState(seed.annivs);
@@ -138,7 +144,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
-    show, addLinkPost, react, cancelReaction, addComment, addAnniversary, send,
+    show, addLinkPost, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

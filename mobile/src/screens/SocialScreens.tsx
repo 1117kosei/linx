@@ -1,0 +1,142 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../store';
+import { useNav } from '../nav';
+import { C } from '../theme';
+import { fx } from '../fx';
+import { daysUntil, Friend, ME, SHAPE_LABEL } from '../data';
+import { Avatar, Sub } from '../components/ui';
+import { PageHead } from './MemoriesScreen';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
+
+/** まだ友達じゃない人（ダミー）。mutual は共通の友達 */
+const OTHERS: (Friend & { mutual: string[] })[] = [
+  { id: 'nana_n', name: 'なな', handle: 'nana_n', color: '#ff8fab', month: 5, day: 3, close: false, mutual: ['yui_yui', 'mio.mio', 'ren_r'] },
+  { id: 'hiro.h', name: 'ひろ', handle: 'hiro.h', color: '#4cc9f0', month: 8, day: 21, close: false, mutual: ['haruto.k', 'sota88'] },
+  { id: 'akari_a', name: 'あかり', handle: 'akari_a', color: '#f9c74f', month: 11, day: 9, close: false, mutual: ['sakura_0412'] },
+  { id: 'kento_k', name: 'けんと', handle: 'kento_k', color: '#90be6d', month: 2, day: 17, close: false, mutual: ['kaito_k', 'riku_r'] },
+];
+
+/** 友達を追加: いちばん上は「会ってリンク」。IDで探す・招待リンク・知り合いかも */
+export function AddFriendScreen() {
+  const st = useStore();
+  const nav = useNav();
+  const insets = useSafeAreaInsets();
+  const [q, setQ] = useState('');
+  const isFriend = (id: string) => st.friends.some((f) => f.id === id);
+  const add = (f: Friend) => {
+    fx.pop();
+    st.addFriend(f);
+    st.show(`${f.name}さんと友達になりました。会ってリンクすると仲が深まります`);
+  };
+  const key = q.trim().replace(/^@/, '').toLowerCase();
+  const hit = key ? [...OTHERS, ...st.friends].find((f) => f.handle.toLowerCase() === key) : undefined;
+  const invite = async () => {
+    fx.tap();
+    try {
+      await Share.share({ message: `Linxで友達になろう！ @${ME.handle} https://linx.app/u/${ME.handle}` });
+    } catch {
+      st.show('ここでは送れません。スマホのアプリで試してね');
+    }
+  };
+  const mutualText = (ids: string[]) => {
+    const ns = ids.map((id) => st.friend(id)?.name).filter(Boolean) as string[];
+    return ns.length > 1 ? `${ns[0]}さんほか${ns.length - 1}人と共通の友達` : `${ns[0]}さんと共通の友達`;
+  };
+  const row = (f: Friend, sub: string) => (
+    <View key={f.id} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3">
+      <Avatar f={f} size={44} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
+        <Sub>@{f.handle} ・ {sub}</Sub>
+      </View>
+      {isFriend(f.id)
+        ? <Sub>友達</Sub>
+        : <Button size="sm" onPress={() => add(f)}><UIText>追加</UIText></Button>}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <PageHead title="友達を追加" />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <Pressable onPress={nav.openLink} className="gap-1 rounded-[22px] border border-primary bg-primary/10 p-4 active:opacity-80">
+          <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>会ったら、リンクして友達になる</Text>
+          <Sub>スマホを重ねて振るだけ。その場で友達になれて、一緒に写真も撮れます</Sub>
+        </Pressable>
+
+        <Card className="gap-3 p-4">
+          <Text style={{ color: C.ink, fontWeight: '800' }}>IDでさがす</Text>
+          <Input value={q} onChangeText={setQ} placeholder="@ID を入力（例: nana_n）" autoCapitalize="none" autoCorrect={false} />
+          {key ? (hit ? row(hit, isFriend(hit.id) ? 'もう友達です' : 'みつかりました') : <Sub>@{key} は見つかりませんでした</Sub>) : null}
+        </Card>
+
+        <Card className="flex-row items-center gap-3 p-4">
+          <View style={{ flex: 1, gap: 2 }}>
+            <Sub>あなたのID</Sub>
+            <Text style={{ color: C.ink, fontWeight: '900', fontSize: 18 }}>@{ME.handle}</Text>
+          </View>
+          <Button variant="outline" onPress={invite}><UIText>招待リンクを送る</UIText></Button>
+        </Card>
+
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16, marginTop: 4 }}>知り合いかも</Text>
+        {OTHERS.map((f) => row(f, mutualText(f.mutual)))}
+      </ScrollView>
+    </View>
+  );
+}
+
+type Notif = { key: string; who: Friend; text: string; when: string; go?: () => void };
+
+/** お知らせ: 自分の投稿への反応・コメント、誕生日、リンク記念日、つつかれた、友達追加 */
+export function NotifsScreen() {
+  const st = useStore();
+  const nav = useNav();
+  const insets = useSafeAreaInsets();
+  const list = useMemo(() => {
+    const out: Notif[] = [];
+    const mem = (id: string) => () => nav.open({ kind: 'memories', id });
+    st.posts.filter((p) => p.from === 'me' || p.with.includes('me')).forEach((p) => {
+      p.reactions.filter((r) => r.who !== 'me').forEach((r, i) => {
+        const f = st.friend(r.who);
+        if (f) out.push({ key: `r${p.id}${i}`, who: f, text: `があなたの「${p.title || 'きょうの投稿'}」に${SHAPE_LABEL[r.shape]}を投げました`, when: 'たった今' });
+      });
+      (p.comments || []).filter((c) => c.who !== 'me').forEach((c) => {
+        const f = st.friend(c.who);
+        if (f) out.push({ key: `c${c.id}`, who: f, text: `がコメントしました:「${c.text}」`, when: 'たった今' });
+      });
+    });
+    st.friends.filter((f) => daysUntil(f.month, f.day) === 0).forEach((f) =>
+      out.push({ key: `b${f.id}`, who: f, text: 'の誕生日！寄せ書きを送ろう', when: '今日', go: mem(f.id) }));
+    const F = (id: string) => st.friend(id);
+    const fixed: [string, string, string][] = [
+      ['ren_r', 'とリンクしてちょうど1年。思い出を見てみよう', '今日'],
+      ['mio.mio', 'があなたをつついています👉 今日はもう撮った？', '1時間前'],
+      ['hinata.h', 'があなたを友達に追加しました', '昨日'],
+    ];
+    fixed.forEach(([id, text, when]) => { const f = F(id); if (f) out.push({ key: `f${id}`, who: f, text, when, go: mem(id) }); });
+    return out;
+  }, [st, nav]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <PageHead title="お知らせ" />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 8 }}>
+        {list.map((n) => (
+          <Pressable key={n.key} onPress={() => { fx.tap(); (n.go ?? (() => nav.open({ kind: 'memories', id: n.who.id })))(); }}
+            className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
+            <Avatar f={n.who} size={42} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: C.ink, lineHeight: 20 }}><Text style={{ fontWeight: '800' }}>{n.who.name}</Text>{n.text}</Text>
+              <Sub style={{ fontSize: 11 }}>{n.when}</Sub>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}

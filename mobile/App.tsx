@@ -1,4 +1,5 @@
 import './global.css';
+import { AddFriendScreen, NotifsScreen } from './src/screens/SocialScreens';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -59,6 +60,8 @@ function Root() {
               {page.kind === 'chat' && <ChatRoomScreen id={page.id} />}
               {page.kind === 'annivs' && <MyAnnivsScreen />}
               {page.kind === 'friends' && <FriendListScreen />}
+              {page.kind === 'addFriend' && <AddFriendScreen />}
+              {page.kind === 'notifs' && <NotifsScreen />}
             </View>
           )}
         </View>
