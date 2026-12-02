@@ -113,6 +113,11 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
           <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
           <Sub>{agoText(post.minutesAgo)}</Sub>
         </View>
+        {(post.from === 'me' || post.with.includes('me')) && (
+          <Button variant="outline" size="sm" className="h-8 px-3" onPress={() => { fx.tap(); st.setShareId(post.id); }} accessibilityLabel="ストーリーにシェア">
+            <UIText className="text-xs">シェア</UIText>
+          </Button>
+        )}
       </View>
       <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>
         <Text style={{ color: C.accent }}>{shortDate(post.dayOffset)}</Text>

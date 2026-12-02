@@ -16,6 +16,7 @@ import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
 import ProfileScreen, { FriendListScreen, MyAnnivsScreen } from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
+import { ShareStory } from './src/screens/ShareStory';
 import AimToken from './src/components/AimToken';
 
 export default function App() {
@@ -33,7 +34,7 @@ function Root() {
   const [tab, setTab] = useState<Tab>('today');
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
-  const { toast } = useStore();
+  const { toast, posts, shareId, setShareId } = useStore();
   const insets = useSafeAreaInsets();
   const nav: Nav = {
     tab,
@@ -68,6 +69,7 @@ function Root() {
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
         <LinkFlow onClose={() => setLinkOpen(false)} />
       </Modal>
+      {shareId && <ShareStory post={posts.find((p) => p.id === shareId) ?? null} onClose={() => setShareId(null)} />}
     </NavCtx.Provider>
   );
 }

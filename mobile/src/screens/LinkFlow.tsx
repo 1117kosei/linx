@@ -88,9 +88,11 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
   const submit = () => {
     if (!photo) return;
-    st.addLinkPost(group.map((g) => g.id), title.trim(), photo);
+    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), photo);
     st.show(solo ? '今日の投稿をしました' : `${st.names(group.map((g) => g.id))}と投稿しました！`);
     onClose();
+    // 投稿したらすぐ、ストーリー用の1枚を作る画面へ（前の画面が閉じきってから開く）
+    setTimeout(() => st.setShareId(post.id), Platform.OS === 'web' ? 50 : 450);
   };
 
   return (

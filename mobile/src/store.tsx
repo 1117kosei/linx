@@ -19,7 +19,10 @@ type Store = {
   names: (ids: string[]) => string;
   postedToday: boolean;
   show: (text: string) => void;
-  addLinkPost: (ids: string[], title: string, photo: Photo) => void;
+  addLinkPost: (ids: string[], title: string, photo: Photo) => Post;
+  /** ストーリー用の1枚を作る画面で開いている投稿 */
+  shareId: string | null;
+  setShareId: (id: string | null) => void;
   react: (postId: string, shape: Shape) => Shape | undefined;
   cancelReaction: (postId: string) => void;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
@@ -85,8 +88,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const addLinkPost = useCallback((ids: string[], title: string, photo: Photo) => {
     const group = ids.length > 1 ? uid() : undefined;
     setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo }))]);
-    setPosts((ps) => [{ id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] }, ...ps]);
+    const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] };
+    setPosts((ps) => [post, ...ps]);
+    return post;
   }, []);
+  const [shareId, setShareId] = useState<string | null>(null);
 
   /** 1人1個まで。投げ直すと前のは消える */
   const react = useCallback(
@@ -119,7 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addAnniversary, send,
-    target, setTarget, aim, setAim, burst, fire, photoRefs,
+    target, setTarget, aim, setAim, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
