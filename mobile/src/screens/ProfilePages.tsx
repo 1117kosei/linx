@@ -134,6 +134,9 @@ export function FriendProfileScreen({ id }: { id: string }) {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 150, gap: 12 }}>
         <Hero f={f} bio={bio} />
+        <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>
+          あなたとリンク <Text style={{ color: C.ink, fontWeight: '900' }}>{all.length}</Text> 回
+        </Text>
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">✍️ 寄せ書き</UIText></Button>
