@@ -20,7 +20,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const stars = st.friends.filter((f) => daysUntil(f.month, f.day) === 0);
   const soon = st.friends
-    .filter((f) => { const n = daysUntil(f.month, f.day); return n > 0 && n <= 14; })
+    .filter((f) => { const n = daysUntil(f.month, f.day); return n > 0 && n <= 2; })
     .sort((a, b) => daysUntil(a.month, a.day) - daysUntil(b.month, b.day));
 
   // 画面でいちばん大きく見えている投稿を、＋の上のマークで送る先にする
@@ -47,24 +47,43 @@ export default function TodayScreen() {
       onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; pick(); }}>
       <View style={{ alignItems: 'center' }}><Logo /></View>
 
-      {/* 誕生日の人（ストーリー風の丸） */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }}>
-        {people.map((f, k) => {
-          const n = daysUntil(f.month, f.day);
-          const wrote = (st.wishes[f.id] || []).some((w) => w.from === 'me');
-          return (
-            <Pressable key={f.id} onPress={() => { fx.tap(); setStory(k); }} style={{ alignItems: 'center', width: 70, gap: 4, opacity: wrote ? 0.6 : 1 }}
-              accessibilityLabel={`${f.name}さんのストーリーを開く${n === 0 ? '（今日が誕生日）' : `（あと${n}日）`}`}>
-              {n === 0 && <Text style={{ position: 'absolute', top: -12, zIndex: 2, fontSize: 18 }}>👑</Text>}
-              <Avatar f={f} size={62} ring={n === 0 ? C.gold : C.accent} />
-              <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{f.name}</Text>
-              <Badge variant={wrote ? 'secondary' : n === 0 ? 'gold' : 'outline'} className="px-2 py-0">
-                <UIText className="text-[10px]">{wrote ? '✓ 送った' : n === 0 ? '今日🎂' : `あと${n}日`}</UIText>
-              </Badge>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {/* 誕生日の人がいる日だけ出すカード（今日・明日・明後日）。押すと寄せ書きのストーリー */}
+      {stars.length > 0 && (() => {
+        const wishes = stars.reduce((t, f) => t + (st.wishes[f.id]?.length ?? 0), 0);
+        const allDone = stars.every((f) => (st.wishes[f.id] || []).some((w) => w.from === 'me'));
+        return (
+          <Pressable onPress={() => { fx.tap(); setStory(0); }} className="gap-3 rounded-[22px] border border-gold/40 bg-gold/10 p-4 active:opacity-80"
+            accessibilityLabel={`今日は${st.names(stars.map((f) => f.id))}の誕生日。押すと寄せ書きを送れます`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View><Text style={{ position: 'absolute', top: -14, left: 8, zIndex: 2, fontSize: 16 }}>👑</Text><AvatarPile fs={stars} size={46} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.gold, fontSize: 12, fontWeight: '800' }}>今日が誕生日 🎂</Text>
+                <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{st.names(stars.map((f) => f.id))}</Text>
+                <Sub>{wishes ? `${wishes}人がお祝い中` : 'まだお祝いが少なめです'}</Sub>
+              </View>
+            </View>
+            <Button variant={allDone ? 'outline' : 'default'} className={allDone ? '' : 'bg-gold'} onPress={() => { fx.tap(); setStory(0); }}>
+              <UIText className={allDone ? '' : 'text-black'}>{allDone ? '✓ 寄せ書きを送りました' : '寄せ書きを送る'}</UIText>
+            </Button>
+          </Pressable>
+        );
+      })()}
+      {soon.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {soon.map((f) => {
+            const n = daysUntil(f.month, f.day), k = people.indexOf(f);
+            const wrote = (st.wishes[f.id] || []).some((w) => w.from === 'me');
+            return (
+              <Pressable key={f.id} onPress={() => { fx.tap(); setStory(k); }} className="flex-row items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3.5 active:opacity-80"
+                accessibilityLabel={`${n === 1 ? '明日' : '明後日'}は${f.name}さんの誕生日。押すと寄せ書きを予約できます`}>
+                <Avatar f={f} size={28} />
+                <UIText className="text-sm font-bold">{n === 1 ? '明日' : '明後日'}は{f.name}の誕生日</UIText>
+                <UIText className="text-xs text-muted-foreground">{wrote ? '✓ 予約済み' : '寄せ書きを予約'}</UIText>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       <Text style={s.h}>きょうの投稿</Text>
       {st.postedToday ? (
