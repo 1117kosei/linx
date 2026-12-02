@@ -175,26 +175,49 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
   );
 }
 
-/** 届いたハートと星の鎖。送るのは＋の上のマーク（AimToken） */
+/** 届いたハートと星の鎖。誰が送ったかは投稿した本人（一緒に撮った人）だけが押して見られる */
 function ReactionChain({ post }: { post: Post }) {
   const st = useStore();
-  const mine = post.reactions.find((r) => r.who === 'me');
+  const [open, setOpen] = useState(false);
+  const owner = post.from === 'me' || post.with.includes('me');
   const rs = post.reactions.slice(-8);
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {rs.length ? rs.map((r, i) => {
-          const c = st.friend(r.who)?.color ?? C.accent;
-          const icon = <ShapeIcon shape={r.shape} size={18} color={c} stroke={13} />;
-          return r.who === 'me' ? (
-            <Pressable key={i} style={{ marginRight: -3 }} onPress={() => { fx.tap(); st.cancelReaction(post.id); st.show(`${SHAPE_LABEL[r.shape]}を取り消しました`); }}
-              accessibilityLabel={`自分の${SHAPE_LABEL[r.shape]}を取り消す`}>{icon}</Pressable>
-          ) : <View key={i} style={{ marginRight: -3 }}>{icon}</View>;
-        }) : <ShapeIcon shape="heart" size={18} color={C.line} stroke={13} />}
-        <Text style={{ color: C.ink, fontWeight: '800', marginLeft: 10 }}>{post.reactions.length}</Text>
-      </View>
-      <Sub style={{ fontSize: 11 }}>{mine ? '自分のをタップで取り消し' : '＋の上のマークを下に引っ張って離すと送れる（タップでハート⇄星）'}</Sub>
+  const name = (id: string) => (id === 'me' ? 'あなた' : st.friend(id)?.name ?? '');
+  const chain = (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {rs.length ? rs.map((r, i) => {
+        // 本人以外には色で誰か分からないよう、同じ色で出す（自分のだけ白）
+        const c = owner ? st.friend(r.who)?.color ?? C.accent : r.who === 'me' ? '#fff' : C.accent;
+        const icon = <ShapeIcon shape={r.shape} size={18} color={c} stroke={13} />;
+        return r.who === 'me' && !owner ? (
+          <Pressable key={i} style={{ marginRight: -3 }} onPress={() => { fx.tap(); st.cancelReaction(post.id); st.show(`${SHAPE_LABEL[r.shape]}を取り消しました`); }}
+            accessibilityLabel={`自分の${SHAPE_LABEL[r.shape]}を取り消す`}>{icon}</Pressable>
+        ) : <View key={i} style={{ marginRight: -3 }}>{icon}</View>;
+      }) : <ShapeIcon shape="heart" size={18} color={C.line} stroke={13} />}
+      <Text style={{ color: C.ink, fontWeight: '800', marginLeft: 10 }}>{post.reactions.length}</Text>
+      {owner && post.reactions.length > 0 && <Sub style={{ marginLeft: 8 }}>だれから？ ›</Sub>}
     </View>
+  );
+  if (!owner) return chain;
+  return (
+    <>
+      <Pressable onPress={() => { if (post.reactions.length) { fx.tap(); setOpen(true); } }} accessibilityLabel="反応した人を見る">{chain}</Pressable>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <SheetTitle>届いた反応</SheetTitle>
+        <Sub>これはあなた（投稿した人）にだけ見えています</Sub>
+        <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 12 }}>
+          {post.reactions.map((r, i) => {
+            const f = r.who === 'me' ? ME : st.friend(r.who);
+            return (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {f && <Avatar f={f} size={34} />}
+                <Text style={{ color: C.ink, fontWeight: '800', flex: 1 }}>{name(r.who)}</Text>
+                <ShapeIcon shape={r.shape} size={22} color={f?.color ?? C.accent} stroke={12} fill />
+              </View>
+            );
+          })}
+        </ScrollView>
+      </Sheet>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { Measurable, useStore } from '../store';
 import { C } from '../theme';
@@ -33,6 +33,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
     const s = ref.current, p = s.posts.find((x) => x.id === postId);
     if (!p) return;
     const prev = s.react(p.id, shape);
+    s.setAimTaught(true);
     s.fire(p.id, shape);
     fx.pop();
     chime(1);
@@ -129,6 +130,7 @@ export default function AimToken({ bottom }: { bottom: number }) {
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: Animated.subtract(bottom + 29, pull), height: pull, width: 2, alignItems: 'center' }}>
         <Svg width={2} height="100%"><Line x1={1} y1={0} x2={1} y2="100%" stroke={C.accent} strokeWidth={2} strokeDasharray="3 3" /></Svg>
       </Animated.View>
+      {post && !mine && !st.aimTaught && <Coach bottom={bottom} />}
       {post && <Animated.View
         {...pan.panHandlers}
         accessibilityRole="button"
@@ -143,7 +145,33 @@ export default function AimToken({ bottom }: { bottom: number }) {
   );
 }
 
+/** 最初の1回だけ: 指がマークを下に引っ張る動きと短い説明。1回送れたら二度と出ない */
+function Coach({ bottom }: { bottom: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 250, useNativeDriver: true }),
+      Animated.delay(450),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', bottom: bottom + 66, alignItems: 'center', gap: 6 }}>
+      <View style={s.bubble}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>下に引っ張って離すと、この投稿に飛ぶ</Text>
+        <Text style={{ color: '#cfd3ff', fontSize: 11 }}>タップでハート⇄星</Text>
+      </View>
+      <Animated.Text style={{ fontSize: 26, position: 'absolute', bottom: -50, left: '50%', marginLeft: 2,
+        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 34] }) }],
+        opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0.4, 1, 1, 0.4] }) }}>👆</Animated.Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  bubble: { backgroundColor: C.accent, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', gap: 2 },
   token: {
     position: 'absolute', width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,20,26,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',

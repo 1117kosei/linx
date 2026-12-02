@@ -32,6 +32,9 @@ type Store = {
   target: string | null;
   setTarget: (id: string | null) => void;
   aim: Shape;
+  /** 投げ方の説明を見せ終わったか（最初の1回だけ出す） */
+  aimTaught: boolean;
+  setAimTaught: (v: boolean) => void;
   setAim: (s: Shape) => void;
   burst: { postId: string; shape: Shape; k: number } | null;
   /** 投稿の写真の場所（投げたマークの行き先を測る） */
@@ -61,6 +64,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [aim, setAim] = useState<Shape>('heart');
+  const [aimTaught, setAimTaught] = useState(false);
   const [burst, setBurst] = useState<Store['burst']>(null);
   const fire = useCallback((postId: string, shape: Shape) => setBurst({ postId, shape, k: Date.now() }), []);
   const photoRefs = useRef<Record<string, Measurable | null>>({});
@@ -91,8 +95,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo }))]);
     const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] };
     setPosts((ps) => [post, ...ps]);
+    // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
+    const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);
+    others.forEach((f, i) => setTimeout(() => {
+      setPosts((ps) => ps.map((p) => (p.id === post.id ? { ...p, reactions: [...p.reactions, { who: f.id, shape: Math.random() < 0.6 ? 'heart' : 'star' }] } : p)));
+    }, 5000 + i * 4000));
     return post;
-  }, []);
+  }, [friends]);
   const [shareId, setShareId] = useState<string | null>(null);
 
   /** 1人1個まで。投げ直すと前のは消える */
@@ -130,7 +139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
     show, addLinkPost, react, cancelReaction, addComment, addAnniversary, send,
-    target, setTarget, aim, setAim, burst, fire, photoRefs, shareId, setShareId,
+    target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
