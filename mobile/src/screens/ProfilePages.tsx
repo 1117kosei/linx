@@ -121,13 +121,9 @@ export function FriendProfileScreen({ id }: { id: string }) {
   if (!f) return null;
   const all = st.history(id);
   const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
-  // 友達が自分でえらんだピン留め（いまはダミー: その人の今日の投稿と、昔の写真から数枚）
-  const pins: Pin[] = [
-    ...st.posts.filter((p) => p.from === id || p.with.includes(id)).slice(0, 2)
-      .map((p) => ({ key: `p:${p.id}`, title: p.title || 'きょうの投稿', date: shortDate(p.dayOffset), post: p })),
-    ...all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 4)
-      .map((x) => ({ key: `l:${x.id}`, title: x.title || 'リンクした日', date: shortDate(x.dayOffset), photo: x.photo })),
-  ].slice(0, 6);
+  // 友達が自分でえらんだピン留め（いまはダミー: 一緒に撮った写真から数枚）
+  const pins: Pin[] = all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 6)
+    .map((x) => ({ key: `l:${x.id}`, title: x.title || 'リンクして撮った写真', date: shortDate(x.dayOffset), photo: x.photo }));
   const soon = () => st.show('この機能は準備中です');
 
   return (

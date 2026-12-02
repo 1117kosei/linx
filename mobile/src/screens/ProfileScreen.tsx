@@ -31,8 +31,7 @@ export type Pin = { key: string; title: string; date: string; anniv?: Anniversar
 function usePins(): { all: Pin[]; mine: Pin[] } {
   const st = useStore();
   const all: Pin[] = [
-    // ピン留めできるのは写真だけ（記念日はピン留めしない）: 自分の投稿と、これまでリンクして撮った写真
-    ...st.posts.filter((p) => p.from === 'me').map((p) => ({ key: `p:${p.id}`, title: p.title || 'きょうの投稿', date: shortDate(p.dayOffset), post: p })),
+    // ピン留めできるのは、リンクして撮った写真だけ（投稿＝リンクして撮った写真なので同じもの。記念日はピン留めしない）
     ...st.links.filter((l) => l.photo).sort((a, b) => a.dayOffset - b.dayOffset)
       .filter((l, i, ls) => !l.group || ls.findIndex((x) => x.group === l.group) === i)
       .map((l) => ({ key: `l:${l.id}`, title: l.title || `${st.friend(l.with)?.name ?? ''}とリンク`, date: shortDate(l.dayOffset), photo: l.photo })),
@@ -172,9 +171,8 @@ export default function ProfileScreen() {
           <SheetDescription>プロフィールに飾る写真を最大6枚えらべます。友達のプロフィールにも表示されます</SheetDescription>
           <Separator />
           <ScrollView contentContainerStyle={{ gap: 10 }} onLayout={(e) => setPw(e.nativeEvent.layout.width)}>
-            {(['今日の投稿', 'リンクした写真'] as const).map((h) => {
-              const ls = all.filter((x) => (h === '今日の投稿' ? x.post : x.photo));
-              if (h === '今日の投稿' && !ls.length) return null;
+            {(['リンクして撮った写真'] as const).map((h) => {
+              const ls = all;
               return (
                 <View key={h} style={{ gap: 8 }}>
                   <UIText className="font-bold">{h}</UIText>
@@ -201,7 +199,7 @@ export default function ProfileScreen() {
             <SheetTitle className="text-center">{detail.title}</SheetTitle>
             <View className="flex-row justify-center gap-2">
               <Badge variant="outline"><UIText>{detail.date}</UIText></Badge>
-              <Badge variant="secondary"><UIText>{detail.post ? 'きょうの投稿' : 'リンクした写真'}</UIText></Badge>
+              <Badge variant="secondary"><UIText>リンクして撮った写真</UIText></Badge>
             </View>
             <Button variant="outline" onPress={() => { st.togglePin(detail.key); setDetail(null); st.show('ピンを外しました'); }}>
               <UIText>ピンを外す</UIText>
