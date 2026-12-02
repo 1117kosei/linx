@@ -31,17 +31,20 @@ export type Pin = { key: string; title: string; date: string; anniv?: Anniversar
 function usePins(): { all: Pin[]; mine: Pin[] } {
   const st = useStore();
   const all: Pin[] = [
-    ...st.annivs.filter((a) => a.who === 'me').map((a) => ({ key: `a:${a.id}`, title: a.title, date: `${a.month}月${a.day}日`, anniv: a })),
+    // ピン留めできるのは写真だけ（記念日はピン留めしない）: 自分の投稿と、これまでリンクして撮った写真
     ...st.posts.filter((p) => p.from === 'me').map((p) => ({ key: `p:${p.id}`, title: p.title || 'きょうの投稿', date: shortDate(p.dayOffset), post: p })),
+    ...st.links.filter((l) => l.photo).sort((a, b) => a.dayOffset - b.dayOffset)
+      .filter((l, i, ls) => !l.group || ls.findIndex((x) => x.group === l.group) === i)
+      .map((l) => ({ key: `l:${l.id}`, title: l.title || `${st.friend(l.with)?.name ?? ''}とリンク`, date: shortDate(l.dayOffset), photo: l.photo })),
   ];
   const mine = st.pins.map((k) => all.find((x) => x.key === k)).filter((x): x is Pin => !!x);
   return { all, mine };
 }
 
-export function PinTile({ pin, onPress, on, wide }: { pin: Pin; onPress: () => void; on?: boolean; wide?: boolean }) {
+export function PinTile({ pin, onPress, on, wide, w }: { pin: Pin; onPress: () => void; on?: boolean; wide?: boolean; w?: number }) {
   const i = pin.anniv ? pin.anniv.emoji.codePointAt(0)! % PALETTE.length : 0;
   return (
-    <Pressable onPress={onPress} style={[s.pin, wide && { width: '100%' }, on === false && { opacity: 0.5 }]} accessibilityLabel={pin.title}>
+    <Pressable onPress={onPress} style={[s.pin, wide && { width: '100%' }, w ? { width: w } : null, on === false && { opacity: 0.5 }]} accessibilityLabel={pin.title}>
       {pin.post || pin.photo ? <PhotoView photo={(pin.post?.photo ?? pin.photo)!} /> : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE[i], alignItems: 'center', justifyContent: 'center' }]}>
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.18 }]} />
@@ -105,6 +108,7 @@ export default function ProfileScreen() {
   const { all, mine } = usePins();
   const [picking, setPicking] = useState(false);
   const [detail, setDetail] = useState<Pin | null>(null);
+  const [pw, setPw] = useState(330);
   const streak = 5 + (st.postedToday ? 1 : 0);
   const annCount = st.annivs.filter((a) => a.who === 'me').length + st.posts.filter((p) => p.from === 'me').length + 48;
   const soon = () => st.show('この機能は準備中です');
@@ -165,22 +169,23 @@ export default function ProfileScreen() {
             <SheetTitle>ピン留めをえらぶ</SheetTitle>
             <Badge variant="secondary"><UIText>{st.pins.length}/6</UIText></Badge>
           </View>
-          <SheetDescription>プロフィールに飾るものを最大6個えらべます。公開範囲は元の投稿・記念日と同じです</SheetDescription>
+          <SheetDescription>プロフィールに飾る写真を最大6枚えらべます。友達のプロフィールにも表示されます</SheetDescription>
           <Separator />
-          <ScrollView contentContainerStyle={{ gap: 10 }}>
-            {(['記念日', '投稿'] as const).map((h) => {
-              const ls = all.filter((x) => (h === '記念日' ? x.anniv : x.post));
+          <ScrollView contentContainerStyle={{ gap: 10 }} onLayout={(e) => setPw(e.nativeEvent.layout.width)}>
+            {(['今日の投稿', 'リンクした写真'] as const).map((h) => {
+              const ls = all.filter((x) => (h === '今日の投稿' ? x.post : x.photo));
+              if (h === '今日の投稿' && !ls.length) return null;
               return (
                 <View key={h} style={{ gap: 8 }}>
                   <UIText className="font-bold">{h}</UIText>
                   {ls.length ? (
                     <View style={s.grid}>
                       {ls.map((x) => (
-                        <PinTile key={x.key} pin={x} on={st.pins.includes(x.key)}
+                        <PinTile key={x.key} pin={x} w={(pw - 12) / 3} on={st.pins.includes(x.key)}
                           onPress={() => { fx.tap(); if (!st.togglePin(x.key)) st.show('ピン留めは6個までです'); }} />
                       ))}
                     </View>
-                  ) : <Sub>{h === '投稿' ? 'リンクして撮ると、ここにえらべるようになります' : '記念日はまだありません'}</Sub>}
+                  ) : <Sub>リンクして撮ると、ここにえらべるようになります</Sub>}
                 </View>
               );
             })}
@@ -196,7 +201,7 @@ export default function ProfileScreen() {
             <SheetTitle className="text-center">{detail.title}</SheetTitle>
             <View className="flex-row justify-center gap-2">
               <Badge variant="outline"><UIText>{detail.date}</UIText></Badge>
-              <Badge variant={detail.anniv ? 'gold' : 'secondary'}><UIText>{detail.anniv ? '記念日' : 'きょうの投稿'}</UIText></Badge>
+              <Badge variant="secondary"><UIText>{detail.post ? 'きょうの投稿' : 'リンクした写真'}</UIText></Badge>
             </View>
             <Button variant="outline" onPress={() => { st.togglePin(detail.key); setDetail(null); st.show('ピンを外しました'); }}>
               <UIText>ピンを外す</UIText>

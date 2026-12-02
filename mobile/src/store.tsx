@@ -63,7 +63,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [annivs, setAnnivs] = useState(seed.annivs);
   const [chats, setChats] = useState(seed.chats);
   const [wishes, setWishes] = useState(seed.wishes);
-  const [pins, setPins] = useState<string[]>(() => seed.annivs.filter((a) => a.who === 'me').map((a) => `a:${a.id}`));
+  // 最初は最近リンクして撮った写真を3枚ピン留めしておく（記念日はピン留めしない）
+  const [pins, setPins] = useState<string[]>(() => seed.links.filter((l) => l.photo).sort((a, b) => a.dayOffset - b.dayOffset).filter((l, i, ls) => !l.group || ls.findIndex((x) => x.group === l.group) === i).slice(0, 3).map((l) => `l:${l.id}`));
   const togglePin = useCallback((key: string) => {
     if (pins.includes(key)) { setPins(pins.filter((k) => k !== key)); return true; }
     if (pins.length >= 6) return false;
