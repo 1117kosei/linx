@@ -69,7 +69,9 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
       await new Promise((r) => setTimeout(r, 650));
     }
     setCount(0);
-    let mine: Photo = { kind: 'placeholder', seed: Math.floor(Math.random() * 99) };
+    // カメラがないときのダミー: 全員同じ場面（同じ時間・同じ空）の別の角度
+    const scene = Math.floor(Math.random() * 11);
+    let mine: Photo = { kind: 'placeholder', seed: scene * 10 };
     try {
       if (Platform.OS !== 'web') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -81,7 +83,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
     } catch {
       // シミュレーターなどカメラがないときはダミー写真
     }
-    const parts: Photo[] = [mine, ...group.map((_, i) => ({ kind: 'placeholder' as const, seed: (i + 1) * 17 + Math.floor(Math.random() * 40) }))];
+    const parts: Photo[] = [mine, ...group.map((_, i) => ({ kind: 'placeholder' as const, seed: scene * 10 + i + 1 }))];
     setPhoto(parts.length === 1 ? mine : { kind: 'composite', parts });
     setStep('compose');
   };

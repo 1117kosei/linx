@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { Friend, Photo, Shape } from '../data';
 import { C, PALETTE } from '../theme';
-import { SAMPLE_PHOTOS } from '../samplePhotos';
+import { samplePhoto } from '../samplePhotos';
 import { Avatar as UIAvatar, AvatarFallback } from './nativecn/Avatar';
 
 /** 友達の丸いアイコン（NativeCN の Avatar。写真がなければ色＋頭文字） */
@@ -89,7 +89,7 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
   if (photo.kind === 'placeholder') {
     return (
       <View style={[{ width: '100%', height: '100%', backgroundColor: C.surface }, style]}>
-        <Image source={SAMPLE_PHOTOS[photo.seed % SAMPLE_PHOTOS.length]} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={samplePhoto(photo.seed)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
     );
   }

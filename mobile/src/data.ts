@@ -138,17 +138,18 @@ export function makeSeed() {
 
   const P = (seed: number): Photo => ({ kind: 'placeholder', seed });
   // きょうの投稿はリンクして一緒に撮ったものだけ（1人では撮れない）
-  const CP = (...seeds: number[]): Photo => ({ kind: 'composite', parts: seeds.map(P) });
+  // 一緒に撮った写真: 同じ場面（scene）の別の角度を人数分
+  const CP = (scene: number, n: number): Photo => ({ kind: 'composite', parts: Array.from({ length: n }, (_, i) => P(scene * 10 + i)) });
   const posts: Post[] = [
-    { id: uid(), from: 'yui_yui', with: ['hinata.h'], title: '膝の上の猫', text: 'ひなたの家の猫が初めて膝に乗ってくれた。今日は動けない', dayOffset: 0, minutesAgo: 8, photo: CP(3, 4),
+    { id: uid(), from: 'yui_yui', with: ['hinata.h'], title: '膝の上の猫', text: 'ひなたの家の猫が初めて膝に乗ってくれた。今日は動けない', dayOffset: 0, minutesAgo: 8, photo: CP(0, 2),
       reactions: [{ who: 'ren_r', shape: 'heart' }, { who: 'mio.mio', shape: 'star' }] },
     { id: uid(), from: 'mio.mio', with: ['haruto.k'], title: 'フットサル観戦', text: '', dayOffset: 0, minutesAgo: 120,
-      photo: CP(11, 12),
+      photo: CP(9, 2),
       reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'sota88', shape: 'heart' }, { who: 'ren_r', shape: 'star' }] },
-    { id: uid(), from: 'ren_r', with: ['kaito_k', 'sota88'], title: '1曲、弾けた', text: 'スタジオでずっと練習してた曲、3人で最後まで弾けた', dayOffset: 0, minutesAgo: 60, photo: CP(21, 22, 23),
+    { id: uid(), from: 'ren_r', with: ['kaito_k', 'sota88'], title: '1曲、弾けた', text: 'スタジオでずっと練習してた曲、3人で最後まで弾けた', dayOffset: 0, minutesAgo: 60, photo: CP(7, 3),
       reactions: [{ who: 'yui_yui', shape: 'star' }] },
-    { id: uid(), from: 'aoi.a', with: ['itsuki_i'], title: 'レポート完走', text: '図書館で2人でレポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: CP(30, 31), reactions: [] },
-    { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(41, 42, 43, 44),
+    { id: uid(), from: 'aoi.a', with: ['itsuki_i'], title: 'レポート完走', text: '図書館で2人でレポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: CP(4, 2), reactions: [] },
+    { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(8, 4),
       reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'mio.mio', shape: 'heart' }, { who: 'aoi.a', shape: 'heart' }] },
   ];
 
