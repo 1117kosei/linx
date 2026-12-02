@@ -17,7 +17,7 @@ type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
 /**
  * リンクして撮る:
- * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 3・2・1で全員同時に撮る → タイトル（任意）→ 全員の今日の投稿に
+ * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（先に押した人が優先） → タイトル（任意）→ 全員の今日の投稿に
  * いまはサーバーがないので、見つかる相手と相手側の写真はダミー
  */
 export default function LinkFlow({ onClose }: { onClose: () => void }) {
@@ -150,11 +150,14 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
         {step === 'shoot' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>
             {count ? (
-              <Text style={{ color: C.ink, fontSize: 120, fontWeight: '900' }}>{count}</Text>
+              <>
+                <Text style={{ color: C.ink, fontSize: 120, fontWeight: '900' }}>{count}</Text>
+                {!solo && <Sub style={{ textAlign: 'center' }}>あなたが押しました。みんなの画面も同じカウント中</Sub>}
+              </>
             ) : (
               <>
                 <Text style={s.big}>{solo ? '今日の1枚を撮ろう' : `${st.names(group.map((g) => g.id))}と\n同時に撮ります`}</Text>
-                <Sub style={{ textAlign: 'center' }}>{solo ? '空でも、机でも、足元でもOK' : '3・2・1 で全員のスマホが同時にシャッター'}</Sub>
+                <Sub style={{ textAlign: 'center' }}>{solo ? '空でも、机でも、足元でもOK' : '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター'}</Sub>
                 <Pressable style={s.shutter} onPress={shoot} accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
             )}
