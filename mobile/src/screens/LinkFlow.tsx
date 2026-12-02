@@ -17,7 +17,7 @@ type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
 /**
  * リンクして撮る:
- * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（先に押した人が優先） → タイトル（任意）→ 全員の今日の投稿に
+ * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（1人では撮れない。撮り直しは3人までOK、4人以上は一発勝負） → タイトル（任意）→ 全員の今日の投稿に
  * いまはサーバーがないので、見つかる相手と相手側の写真はダミー
  */
 export default function LinkFlow({ onClose }: { onClose: () => void }) {
@@ -28,7 +28,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [count, setCount] = useState(0);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [title, setTitle] = useState('');
-  const solo = group.length === 0;
+  const canRetake = group.length + 1 <= 3; // 4人以上は決まらなくなるので一発勝負
   const shown = useRef(new Set<string>([ME.id])).current; // 輪がもうつながった人
 
   const pickSomeone = (n: number) => {
@@ -85,14 +85,14 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
       // シミュレーターなどカメラがないときはダミー写真
     }
     const parts: Photo[] = [mine, ...group.map((_, i) => ({ kind: 'placeholder' as const, seed: scene * 10 + i + 1 }))];
-    setPhoto(parts.length === 1 ? mine : { kind: 'composite', parts });
+    setPhoto({ kind: 'composite', parts });
     setStep('compose');
   };
 
   const submit = () => {
     if (!photo) return;
     const post = st.addLinkPost(group.map((g) => g.id), title.trim(), photo);
-    st.show(solo ? '今日の投稿をしました' : `${st.names(group.map((g) => g.id))}と投稿しました！`);
+    st.show(`${st.names(group.map((g) => g.id))}と投稿しました！`);
     onClose();
     // 投稿したらすぐ、ストーリー用の1枚を作る画面へ（前の画面が閉じきってから開く）
     setTimeout(() => st.setShareId(post.id), Platform.OS === 'web' ? 50 : 450);
@@ -152,12 +152,12 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
             {count ? (
               <>
                 <Text style={{ color: C.ink, fontSize: 120, fontWeight: '900' }}>{count}</Text>
-                {!solo && <Sub style={{ textAlign: 'center' }}>あなたが押しました。みんなの画面も同じカウント中</Sub>}
+                <Sub style={{ textAlign: 'center' }}>あなたが押しました。みんなの画面も同じカウント中</Sub>
               </>
             ) : (
               <>
-                <Text style={s.big}>{solo ? '今日の1枚を撮ろう' : `${st.names(group.map((g) => g.id))}と\n同時に撮ります`}</Text>
-                <Sub style={{ textAlign: 'center' }}>{solo ? '空でも、机でも、足元でもOK' : '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター'}</Sub>
+                <Text style={s.big}>{`${st.names(group.map((g) => g.id))}と\n同時に撮ります`}</Text>
+                <Sub style={{ textAlign: 'center' }}>{canRetake ? '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター' : '誰か1人が押せばOK。全員のスマホが同時にシャッター\n4人以上は撮り直しなしの一発勝負！'}</Sub>
                 <Pressable style={s.shutter} onPress={shoot} accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
             )}
@@ -180,11 +180,15 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
               />
             </Card>
             <Button size="lg" onPress={submit}>
-              <UIText>{solo ? '投稿する' : `${group.length + 1}人の今日の投稿にする`}</UIText>
+              <UIText>{`${group.length + 1}人の今日の投稿にする`}</UIText>
             </Button>
-            <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('shoot'); }}>
-              <UIText>{solo ? '撮り直す' : 'みんなで撮り直す'}</UIText>
-            </Button>
+            {canRetake ? (
+              <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('shoot'); }}>
+                <UIText>みんなで撮り直す</UIText>
+              </Button>
+            ) : (
+              <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>
+            )}
           </View>
         )}
       </ScrollView>
