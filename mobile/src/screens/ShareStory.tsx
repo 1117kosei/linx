@@ -63,7 +63,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
       const uri = await capture();
       if (Platform.OS !== 'web' && (await Sharing.isAvailableAsync())) {
         fx.tap();
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'ストーリーにシェア' });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'ストーリーに追加' });
       } else {
         tell('ここではシェアできません。スマホのアプリで試してね');
       }
@@ -164,9 +164,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
         <View style={s.head}>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: C.ink, fontSize: 26 }}>×</Text></Pressable>
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>ストーリーにシェア</Text>
-          <View style={{ width: 26 }} />
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>ストーリーに追加</Text>
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }}>
           {/* この中がそのまま 1080×1920 の画像になる */}
@@ -188,8 +186,11 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
             </Pressable>
           )}
           <View style={{ width: '100%', gap: 8 }}>
-            <Button size="lg" onPress={onShare} disabled={busy}><UIText>ストーリーにシェア</UIText></Button>
-            <Button variant="outline" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
+              <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>ストーリーに追加</UIText></Button>
+            </View>
+            <Button variant="ghost" onPress={onClose}><UIText className="text-muted-foreground">閉じる</UIText></Button>
             {note && <UIText className="text-center text-sm text-muted-foreground">{note}</UIText>}
           </View>
         </ScrollView>
@@ -199,7 +200,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 50 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, height: 50 },
   canvas: { width: '78%', aspectRatio: 9 / 16, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' },
   card: { flex: 1, padding: 18 },
   holes: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8 },
