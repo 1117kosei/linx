@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } f
 import { useStore } from '../store';
 import { C, PALETTE } from '../theme';
 import { fx } from '../fx';
-import { Anniversary, daysUntil, Friend, Post, shortDate } from '../data';
+import { Anniversary, daysUntil, Friend, Photo, Post, shortDate } from '../data';
 import { Avatar, Logo, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { PageHead } from './MemoriesScreen';
@@ -26,7 +26,7 @@ function IconBtn({ label, onPress, children }: { label: string; onPress: () => v
   );
 }
 
-type Pin = { key: string; title: string; date: string; anniv?: Anniversary; post?: Post };
+export type Pin = { key: string; title: string; date: string; anniv?: Anniversary; post?: Post; photo?: Photo };
 
 function usePins(): { all: Pin[]; mine: Pin[] } {
   const st = useStore();
@@ -38,11 +38,11 @@ function usePins(): { all: Pin[]; mine: Pin[] } {
   return { all, mine };
 }
 
-function PinTile({ pin, onPress, on, wide }: { pin: Pin; onPress: () => void; on?: boolean; wide?: boolean }) {
+export function PinTile({ pin, onPress, on, wide }: { pin: Pin; onPress: () => void; on?: boolean; wide?: boolean }) {
   const i = pin.anniv ? pin.anniv.emoji.codePointAt(0)! % PALETTE.length : 0;
   return (
     <Pressable onPress={onPress} style={[s.pin, wide && { width: '100%' }, on === false && { opacity: 0.5 }]} accessibilityLabel={pin.title}>
-      {pin.post ? <PhotoView photo={pin.post.photo} /> : (
+      {pin.post || pin.photo ? <PhotoView photo={(pin.post?.photo ?? pin.photo)!} /> : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE[i], alignItems: 'center', justifyContent: 'center' }]}>
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.18 }]} />
           <Text style={{ fontSize: 42 }}>{pin.anniv?.emoji}</Text>

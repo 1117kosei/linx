@@ -6,10 +6,10 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { Friend } from '../data';
+import { Friend, shortDate } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
-import { Hero } from './ProfileScreen';
+import { Hero, Pin, PinTile } from './ProfileScreen';
 import { BirthdayStory } from './BirthdayStory';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
@@ -116,10 +116,18 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState(false);
   const [story, setStory] = useState<number | null>(null);
+  const [detail, setDetail] = useState<Pin | null>(null);
   const f = st.friend(id);
   if (!f) return null;
   const all = st.history(id);
   const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
+  // 友達が自分でえらんだピン留め（いまはダミー: その人の今日の投稿と、昔の写真から数枚）
+  const pins: Pin[] = [
+    ...st.posts.filter((p) => p.from === id || p.with.includes(id)).slice(0, 2)
+      .map((p) => ({ key: `p:${p.id}`, title: p.title || 'きょうの投稿', date: shortDate(p.dayOffset), post: p })),
+    ...all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 4)
+      .map((x) => ({ key: `l:${x.id}`, title: x.title || 'リンクした日', date: shortDate(x.dayOffset), photo: x.photo })),
+  ].slice(0, 6);
   const soon = () => st.show('この機能は準備中です');
 
   return (
@@ -141,7 +149,24 @@ export function FriendProfileScreen({ id }: { id: string }) {
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">💬 チャット</UIText></Button>
         </View>
 
+        {/* ピン留め（本人がえらんだもの） */}
+        <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800', marginTop: 8 }}>ピン留め</Text>
+        {pins.length ? (
+          <View style={s.pins}>
+            {pins.map((p) => <PinTile key={p.key} pin={p} onPress={() => { fx.tap(); setDetail(p); }} />)}
+          </View>
+        ) : <Sub>{f.name}はまだピン留めしていません</Sub>}
       </ScrollView>
+
+      <Sheet open={!!detail} onClose={() => setDetail(null)}>
+        {detail && (
+          <>
+            <View style={{ alignSelf: 'center', width: '50%' }}><PinTile pin={detail} onPress={() => {}} wide /></View>
+            <SheetTitle className="text-center">{detail.title}</SheetTitle>
+            <SheetDescription className="text-center">{detail.date}</SheetDescription>
+          </>
+        )}
+      </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
         <SheetTitle>{f.name}</SheetTitle>
@@ -162,6 +187,7 @@ const s = StyleSheet.create({
   arrow: { color: C.accent, fontSize: 24, fontWeight: '700', paddingHorizontal: 4 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52 },
   round: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  pins: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 14, overflow: 'hidden' },
   tile: { aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: C.surface },
   date: { position: 'absolute', left: 6, bottom: 5, color: '#fff', fontWeight: '800', fontSize: 11, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 },
