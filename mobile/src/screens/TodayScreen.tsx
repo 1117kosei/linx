@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Measurable, useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
-import { agoText, daysUntil, Friend, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
+import { agoText, daysUntil, Friend, ME, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
 import { Avatar, AvatarPile, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
 import { PostButton, useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
@@ -13,6 +13,7 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { BirthdayStory } from './BirthdayStory';
 import { Badge } from '../components/nativecn/Badge';
+import { Sheet, SheetTitle } from '../components/nativecn/Sheet';
 
 export default function TodayScreen() {
   const st = useStore();
@@ -169,6 +170,7 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
         )}
       </Animated.View>
       <ReactionChain post={post} />
+      <Comments post={post} />
     </Card>
   );
 }
@@ -193,6 +195,55 @@ function ReactionChain({ post }: { post: Post }) {
       </View>
       <Sub style={{ fontSize: 11 }}>{mine ? '自分のをタップで取り消し' : '＋の上のマークを下に引っ張って離すと送れる（タップでハート⇄星）'}</Sub>
     </View>
+  );
+}
+
+/** コメント: 新しい2件だけ見せて、押すと下から全部＋書く欄 */
+function Comments({ post }: { post: Post }) {
+  const st = useStore();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const cs = post.comments || [];
+  const who = (id: string) => (id === 'me' ? 'あなた' : st.friend(id)?.name ?? '');
+  const send = () => {
+    const t = text.trim();
+    if (!t) return;
+    fx.tap();
+    st.addComment(post.id, t);
+    setText('');
+  };
+  const line = (c: { id: string; who: string; text: string }) => (
+    <Text key={c.id} style={{ color: C.ink, lineHeight: 20 }} numberOfLines={2}>
+      <Text style={{ fontWeight: '800' }}>{who(c.who)}</Text>  {c.text}
+    </Text>
+  );
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} style={{ gap: 4 }} accessibilityLabel={`コメント${cs.length}件を見る・書く`}>
+        {cs.length > 2 && <Sub>コメント{cs.length}件をすべて見る</Sub>}
+        {cs.slice(-2).map(line)}
+        <Sub>{cs.length ? 'コメントする…' : 'コメントを追加…'}</Sub>
+      </Pressable>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <SheetTitle>コメント</SheetTitle>
+        <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
+          {cs.length ? cs.map((c) => {
+            const f = c.who === 'me' ? ME : st.friend(c.who);
+            return (
+              <View key={c.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                {f ? <Avatar f={f} size={30} /> : <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.accent }} />}
+                <Text style={{ color: C.ink, flex: 1, lineHeight: 20 }}><Text style={{ fontWeight: '800' }}>{who(c.who)}</Text>  {c.text}</Text>
+              </View>
+            );
+          }) : <Sub>まだコメントはありません</Sub>}
+        </ScrollView>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Input value={text} onChangeText={setText} placeholder="コメントを書く…" className="flex-1 rounded-full" maxLength={120}
+            onSubmitEditing={send} returnKeyType="send" />
+          <Button onPress={send} disabled={!text.trim()}><UIText>送る</UIText></Button>
+        </View>
+      </Sheet>
+    </>
   );
 }
 

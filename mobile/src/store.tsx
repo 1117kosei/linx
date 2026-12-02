@@ -25,6 +25,7 @@ type Store = {
   setShareId: (id: string | null) => void;
   react: (postId: string, shape: Shape) => Shape | undefined;
   cancelReaction: (postId: string) => void;
+  addComment: (postId: string, text: string) => void;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
   /** ＋の上のマークで送る先（画面でいちばん大きく見えている投稿）と、送る形 */
@@ -109,6 +110,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== 'me') } : p)));
   }, []);
 
+  const addComment = useCallback((postId: string, text: string) => {
+    setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, comments: [...(p.comments || []), { id: uid(), who: 'me', text }] } : p)));
+  }, []);
+
   const addAnniversary = useCallback((a: Omit<Anniversary, 'id' | 'who'>) => {
     setAnnivs((as) => [...as, { ...a, id: uid(), who: 'me' }]);
   }, []);
@@ -124,7 +129,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
-    show, addLinkPost, react, cancelReaction, addAnniversary, send,
+    show, addLinkPost, react, cancelReaction, addComment, addAnniversary, send,
     target, setTarget, aim, setAim, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
