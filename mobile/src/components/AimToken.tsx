@@ -130,7 +130,6 @@ export default function AimToken({ bottom }: { bottom: number }) {
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: Animated.subtract(bottom + 29, pull), height: pull, width: 2, alignItems: 'center' }}>
         <Svg width={2} height="100%"><Line x1={1} y1={0} x2={1} y2="100%" stroke={C.accent} strokeWidth={2} strokeDasharray="3 3" /></Svg>
       </Animated.View>
-      {post && !mine && !st.aimTaught && <Coach bottom={bottom} />}
       {post && <Animated.View
         {...pan.panHandlers}
         accessibilityRole="button"
@@ -141,37 +140,56 @@ export default function AimToken({ bottom }: { bottom: number }) {
       >
         <ShapeIcon shape={st.aim} size={32} color={mine ? C.accent : '#fff'} stroke={11} fill={!!mine} />
       </Animated.View>}
+      {post && !mine && !st.aimTaught && <Coach bottom={bottom} shape={st.aim} />}
     </View>
   );
 }
 
-/** 最初の1回だけ: 指がマークを下に引っ張る動きと短い説明。1回送れたら二度と出ない */
-function Coach({ bottom }: { bottom: number }) {
-  const v = useRef(new Animated.Value(0)).current;
+/**
+ * 最初の1回だけ出す見本。文字は少しにして、動きで見せる:
+ * 指の丸がマークを下に引っぱる → はなすと、うすいハートが写真へ飛んでいく（くり返し）。1回送れたら二度と出ない
+ */
+function Coach({ bottom, shape }: { bottom: number; shape: Shape }) {
+  const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: 250, useNativeDriver: true }),
-      Animated.delay(450),
+      Animated.timing(t, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: true }),
+      Animated.delay(500),
     ]));
     a.start();
     return () => a.stop();
-  }, [v]);
+  }, [t]);
+  const at = (i: number[], o: (number | string)[]) => t.interpolate({ inputRange: i, outputRange: o as number[], extrapolate: 'clamp' });
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', bottom: bottom + 66, alignItems: 'center', gap: 6 }}>
-      <View style={s.bubble}>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>下に引っ張って離すと、この投稿に飛ぶ</Text>
-        <Text style={{ color: '#cfd3ff', fontSize: 11 }}>タップでハート⇄星</Text>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom, height: 58, alignItems: 'center', justifyContent: 'center' }}>
+      {/* 写真へ飛んでいく見本のハート */}
+      <Animated.View style={{ position: 'absolute', opacity: at([0, 0.52, 0.56, 0.84, 0.95], [0, 0, 1, 1, 0]),
+        transform: [{ translateY: at([0.55, 0.95], [0, -240]) }, { scale: at([0.55, 0.95], [0.9, 2.3]) }, { rotate: t.interpolate({ inputRange: [0.55, 0.95], outputRange: ['0deg', '200deg'], extrapolate: 'clamp' }) }] }}>
+        <ShapeIcon shape={shape} size={30} color={C.accent} stroke={11} fill />
+      </Animated.View>
+      {/* 引っぱる線 */}
+      <Animated.View style={{ position: 'absolute', top: 29, width: 2, height: 46, opacity: at([0.12, 0.2, 0.5, 0.56], [0, 0.7, 0.7, 0]),
+        transform: [{ translateY: -23 }, { scaleY: at([0.15, 0.5], [0.01, 1]) }, { translateY: 23 }] }}>
+        <Svg width={2} height={46}><Line x1={1} y1={0} x2={1} y2={46} stroke="#fff" strokeWidth={2} strokeDasharray="3 3" /></Svg>
+      </Animated.View>
+      {/* 指の丸: ふれる → 下へ引っぱる → はなす */}
+      <Animated.View style={[s.finger, {
+        opacity: at([0, 0.1, 0.5, 0.58], [0, 1, 1, 0]),
+        transform: [{ translateY: at([0.15, 0.5], [0, 46]) }, { scale: at([0, 0.1, 0.5, 0.58], [1.5, 1, 1, 1.6]) }],
+      }]} />
+      {/* ひとことラベル（ガラス風） */}
+      <View style={s.label}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13, letterSpacing: 0.5 }}>ひっぱって、はなす</Text>
+        <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>タップでハート ⇄ 星</Text>
       </View>
-      <Animated.Text style={{ fontSize: 26, position: 'absolute', bottom: -50, left: '50%', marginLeft: 2,
-        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 34] }) }],
-        opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0.4, 1, 1, 0.4] }) }}>👆</Animated.Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  bubble: { backgroundColor: C.accent, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', gap: 2 },
+  finger: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.28)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)' },
+  label: { position: 'absolute', bottom: 70, alignItems: 'center', gap: 1, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999,
+    backgroundColor: 'rgba(16,16,22,0.78)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   token: {
     position: 'absolute', width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,20,26,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
