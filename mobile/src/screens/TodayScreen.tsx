@@ -115,7 +115,7 @@ export default function TodayScreen() {
       <Text style={s.h}>仲いい人の今日の投稿</Text>
       {st.posts.filter((p) => p.dayOffset === 0).map((p) => (
         <View key={p.id} onLayout={(e) => { lay.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; pick(); }}>
-          <PostCard post={p} isTarget={target === p.id} />
+          <PostCard post={p} />
         </View>
       ))}
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
@@ -123,7 +123,7 @@ export default function TodayScreen() {
   );
 }
 
-function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
+function PostCard({ post }: { post: Post }) {
   const st = useStore();
   const nav = useNav();
   const u = st.friend(post.from) as Friend;
@@ -141,7 +141,9 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
   }, [st.burst]);
 
   return (
-    <Card className={isTarget ? 'gap-2.5 p-4 border-primary' : 'gap-2.5 p-4'}>
+    // インスタ/BeReal風: 写真は画面の横幅いっぱい（きょう画面の左右16pxの余白を打ち消す）。文字まわりだけ余白
+    <View style={{ marginHorizontal: -16, gap: 10 }}>
+      <View style={{ paddingHorizontal: 16, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -163,8 +165,9 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
         {post.title || 'きょうの投稿'}
       </Text>
       {post.text ? <Text style={{ color: C.ink, lineHeight: 22 }}>{post.text}</Text> : null}
+      </View>
       <Animated.View ref={(r) => { st.photoRefs.current[post.id] = r as unknown as Measurable | null; }}
-        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' ? 3 / 4 : 4 / 3, borderRadius: 14, overflow: 'hidden',
+        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' ? 3 / 4 : 4 / 3, overflow: 'hidden',
           transform: [{ scale: burst.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [1, 0.95, 1.01, 1] }) }] }}>
         <PhotoView photo={post.photo} labels={post.photo.kind === 'composite' ? [u.name, ...W.map((w) => w.name)] : undefined} />
         {burstShape && (
@@ -179,9 +182,11 @@ function PostCard({ post, isTarget }: { post: Post; isTarget: boolean }) {
           </Animated.View>
         )}
       </Animated.View>
-      <ReactionChain post={post} />
-      <Comments post={post} />
-    </Card>
+      <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8 }}>
+        <ReactionChain post={post} />
+        <Comments post={post} />
+      </View>
+    </View>
   );
 }
 
