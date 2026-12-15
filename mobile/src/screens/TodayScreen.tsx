@@ -1,3 +1,4 @@
+import { RemoteMark } from './RemoteLink';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -150,7 +151,11 @@ function PostCard({ post }: { post: Post }) {
           {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <Avatar f={u} size={36} />}
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
-            <Sub>{agoText(post.minutesAgo)}</Sub>
+            {post.remote ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <RemoteMark size={12} /><Sub>とおくから ・ {agoText(post.minutesAgo)}</Sub>
+              </View>
+            ) : <Sub>{agoText(post.minutesAgo)}</Sub>}
           </View>
         </Pressable>
         {(post.from === 'me' || post.with.includes('me')) && (
@@ -167,7 +172,7 @@ function PostCard({ post }: { post: Post }) {
       {post.text ? <Text style={{ color: C.ink, lineHeight: 22 }}>{post.text}</Text> : null}
       </View>
       <Animated.View ref={(r) => { st.photoRefs.current[post.id] = r as unknown as Measurable | null; }}
-        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' ? 3 / 4 : 4 / 3, overflow: 'hidden',
+        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' && !post.photo.side ? 3 / 4 : 4 / 3, overflow: 'hidden',
           transform: [{ scale: burst.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [1, 0.95, 1.01, 1] }) }] }}>
         <PhotoView photo={post.photo} labels={post.photo.kind === 'composite' ? [u.name, ...W.map((w) => w.name)] : undefined} />
         {burstShape && (

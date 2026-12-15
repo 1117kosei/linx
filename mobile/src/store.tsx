@@ -23,6 +23,10 @@ type Store = {
   postedToday: boolean;
   show: (text: string) => void;
   addLinkPost: (ids: string[], title: string, photo: Photo) => Post;
+  /** 遠隔リンク: 投稿だけ作る（links には入れない＝リンク回数・Skyに数えない） */
+  addRemotePost: (id: string, title: string, photo: Photo) => Post;
+  /** 今日この人ともう遠隔リンクしたか（同じ人とは1日1回まで） */
+  remoteToday: (id: string) => boolean;
   /** ストーリー用の1枚を作る画面で開いている投稿 */
   shareId: string | null;
   setShareId: (id: string | null) => void;
@@ -114,6 +118,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, 5000 + i * 4000));
     return post;
   }, [friends]);
+  const addRemotePost = useCallback((id: string, title: string, photo: Photo) => {
+    const post: Post = { id: uid(), from: 'me', with: [id], title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [], remote: true };
+    setPosts((ps) => [post, ...ps]);
+    return post;
+  }, []);
+  const remoteToday = useCallback((id: string) => posts.some((p) => p.remote && p.dayOffset === 0 && (p.with.includes(id) || p.from === id)), [posts]);
   const [shareId, setShareId] = useState<string | null>(null);
 
   /** 1人1個まで。投げ直すと前のは消える */
@@ -146,11 +156,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
   }, []);
 
-  const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0);
+  const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote);
 
   const value: Store = {
     friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
-    show, addLinkPost, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
+    show, addLinkPost, addRemotePost, remoteToday, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

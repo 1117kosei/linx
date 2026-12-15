@@ -13,13 +13,13 @@ import { Text as UIText } from '../components/nativecn/Text';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 
-export function PageHead({ title }: { title: string }) {
+export function PageHead({ title, right }: { title: string; right?: React.ReactNode }) {
   const nav = useNav();
   return (
     <View style={s.head}>
       <Pressable onPress={nav.back} hitSlop={12} style={s.back} accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
-      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
-      <View style={{ width: 38 }} />
+      <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', left: right ? 112 : 64, right: right ? 112 : 64, textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
+      {right ?? <View style={{ width: 38 }} />}
     </View>
   );
 }

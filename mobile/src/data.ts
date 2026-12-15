@@ -26,7 +26,7 @@ export type Comment = { id: string; who: string; text: string };
 export type Photo =
   | { kind: 'placeholder'; seed: number }
   | { kind: 'uri'; uri: string }
-  | { kind: 'composite'; parts: Photo[]; labels?: string[] };
+  | { kind: 'composite'; parts: Photo[]; labels?: string[]; side?: boolean };
 
 export type Post = {
   id: string;
@@ -39,6 +39,8 @@ export type Post = {
   photo: Photo;
   reactions: Reaction[];
   comments?: Comment[];
+  /** 遠隔リンク（会わずに電話みたいに呼んで同時に撮った）。リンク回数・Skyの星には数えない */
+  remote?: boolean;
 };
 
 export type LinkRecord = {

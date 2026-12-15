@@ -98,8 +98,9 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
   const parts = photo.parts;
   const lab = labels ?? photo.labels;
   if (parts.length <= 2) {
+    // 遠隔リンクは左右に並べる（離れた2つの場所）
     return (
-      <View style={[{ width: '100%', height: '100%', gap: 2, backgroundColor: C.bg }, style]}>
+      <View style={[{ width: '100%', height: '100%', gap: 2, backgroundColor: C.bg, flexDirection: photo.side ? 'row' : 'column' }, style]}>
         {parts.map((p, i) => (
           <View key={i} style={{ flex: 1, overflow: 'hidden' }}>
             <PhotoView photo={p} />
