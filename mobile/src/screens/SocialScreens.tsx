@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { LinkAvatar } from '../components/LinkAvatar';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -129,7 +130,7 @@ export function NotifsScreen() {
         {list.map((n) => (
           <Pressable key={n.key} onPress={() => { fx.tap(); (n.go ?? (() => nav.open({ kind: 'profile', id: n.who.id })))(); }}
             className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
-            <Avatar f={n.who} size={42} />
+            <LinkAvatar f={n.who} size={42} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: C.ink, lineHeight: 20 }}><Text style={{ fontWeight: '800' }}>{n.who.name}</Text>{n.text}</Text>
               <Sub style={{ fontSize: 11 }}>{n.when}</Sub>

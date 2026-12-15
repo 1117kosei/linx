@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LinkAvatar } from '../components/LinkAvatar';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -41,7 +42,7 @@ export default function MemoriesScreen({ id }: { id: string }) {
       <PageHead title={`${f.name}との思い出`} />
       <ScrollView contentContainerStyle={{ paddingBottom: 140, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
-          <Pressable onPress={() => nav.open({ kind: 'profile', id })} accessibilityLabel={`${f.name}のプロフィール`}><Avatar f={f} size={52} /></Pressable>
+          <Pressable onPress={() => nav.open({ kind: 'profile', id })} accessibilityLabel={`${f.name}のプロフィール`}><LinkAvatar f={f} size={52} /></Pressable>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{f.name}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>

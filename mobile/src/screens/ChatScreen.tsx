@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LinkAvatar } from '../components/LinkAvatar';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -28,7 +29,7 @@ export function ChatListScreen() {
         const last = st.chats[id]?.slice(-1)[0];
         return (
           <Pressable key={id} onPress={() => nav.open({ kind: 'chat', id })} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
-            <Avatar f={f} size={44} />
+            <LinkAvatar f={f} size={44} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
               <Sub>{last ? last.text : 'メッセージを送ってみよう'}</Sub>

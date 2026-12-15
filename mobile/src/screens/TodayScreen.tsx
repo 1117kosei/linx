@@ -1,10 +1,11 @@
 import { RemoteMark } from './RemoteLink';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinkAvatar } from '../components/LinkAvatar';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Measurable, useStore } from '../store';
 import { C, card } from '../theme';
-import { fx } from '../fx';
+import { chime, fx } from '../fx';
 import { agoText, daysUntil, Friend, ME, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
 import { Avatar, AvatarPile, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
 import { PostButton, useNav } from '../nav';
@@ -49,7 +50,49 @@ export default function TodayScreen() {
   const [story, setStoryState] = useState<{ list: typeof people; i: number } | null>(null);
   const setStory = (i: number) => setStoryState({ list: people, i });
 
+  // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（リンクの瞬間と同じ振動と音を小さく）
+  const pull = useRef(new Animated.Value(0)).current;
+  const open = useRef(new Animated.Value(0)).current;
+  const busy = useRef(false);
+  const PULL = 70;
+  const pr = useMemo(() => {
+    const back = () => Animated.spring(pull, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(() => { busy.current = false; });
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => !busy.current && scrollY.current <= 0 && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderMove: (_, g) => {
+        const v = Math.max(0, Math.min(120, g.dy * 0.5));
+        pull.setValue(v);
+        open.setValue(Math.min(1, v / PULL));
+      },
+      onPanResponderRelease: (_, g) => {
+        const v = Math.max(0, Math.min(120, g.dy * 0.5));
+        if (v < PULL) { open.setValue(0); back(); return; }
+        busy.current = true;
+        Animated.timing(pull, { toValue: PULL, duration: 120, useNativeDriver: true }).start();
+        Animated.timing(open, { toValue: 0, duration: 260, delay: 120, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+          fx.snap();
+          chime(1);
+          st.show('きょうを更新しました');
+          setTimeout(back, 450);
+        });
+      },
+      onPanResponderTerminate: () => { open.setValue(0); back(); },
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
+    <View style={{ flex: 1 }} {...pr.panHandlers}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center',
+      opacity: pull.interpolate({ inputRange: [0, 24, PULL], outputRange: [0, 0.6, 1], extrapolate: 'clamp' }) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: 40 }}>
+        <Animated.View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 5, borderColor: C.ink,
+          transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [5, -14] }) }, { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-30deg'] }) }] }} />
+        <Animated.View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 5, borderColor: C.accent,
+          transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [-5, 14] }) }, { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '30deg'] }) }] }} />
+      </View>
+    </Animated.View>
+    <Animated.View style={{ flex: 1, transform: [{ translateY: pull }] }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: 16, gap: 18 }}
       scrollEventThrottle={32}
       onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; pick(); }}
@@ -121,6 +164,8 @@ export default function TodayScreen() {
       ))}
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
     </ScrollView>
+    </Animated.View>
+    </View>
   );
 }
 
@@ -148,7 +193,7 @@ function PostCard({ post }: { post: Post }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <Avatar f={u} size={36} />}
+          {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <LinkAvatar f={u} size={36} />}
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
             {post.remote ? (

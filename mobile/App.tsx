@@ -1,8 +1,8 @@
 import './global.css';
 import { AddFriendScreen, NotifsScreen } from './src/screens/SocialScreens';
 import { EditProfileScreen, FriendProfileScreen } from './src/screens/ProfilePages';
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -108,11 +108,24 @@ const LABEL: Record<Tab, string> = { today: 'きょう', sky: 'Sky', chat: 'チ�
 function TabBar() {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
+  // 選んでいるタブの印は輪。別のタブを押すと、輪がコロコロ転がってそこへ移動する
+  const xs = useRef<Partial<Record<Tab, number>>>({});
+  const x = useRef(new Animated.Value(-100)).current;
+  const placed = useRef(false);
+  const go = (t: Tab, now = false) => {
+    const to = xs.current[t];
+    if (to == null) return;
+    if (now || !placed.current) { x.setValue(to); placed.current = true; return; }
+    Animated.spring(x, { toValue: to, useNativeDriver: true, speed: 9, bounciness: 7 }).start();
+  };
+  useEffect(() => { go(tab); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const R = 30;
   const item = (t: Tab) => {
     const on = tab === t;
     const col = on ? C.ink : C.muted;
     return (
-      <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
+      <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab}
+        onLayout={(e) => { xs.current[t] = e.nativeEvent.layout.x + 32 - R / 2; if (t === tab) go(t, true); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
         <Svg width={22} height={22} viewBox="0 0 24 24">{ICON[t](col)}</Svg>
         <Text style={[s.tabText, { color: col, fontWeight: on ? '800' : '500' }]}>{LABEL[t]}</Text>
       </Pressable>
@@ -121,6 +134,9 @@ function TabBar() {
   return (
     <View style={[s.barWrap, { paddingBottom: Math.max(insets.bottom, 10) }]} pointerEvents="box-none">
       <View style={s.bar}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 10.5, width: R, height: R, borderRadius: R / 2,
+          borderWidth: 2.5, borderColor: C.accent, borderStyle: 'dashed',
+          transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [0, 1000], outputRange: ['0deg', `${(1000 / (Math.PI * R)) * 360}deg`] }) }] }} />
         {item('today')}
         {item('sky')}
         <PostButton onPress={openLink} />
