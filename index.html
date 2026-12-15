@@ -734,6 +734,12 @@ select{width:100%;border:1.5px solid var(--line);background:var(--surface);color
 .pick{gap:10px;padding:4px;cursor:pointer}
 .pick input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* 2026-12-15 きょうの投稿: インスタ/BeReal風に写真を画面の横幅いっぱい（カードの枠をやめる） */
+.app article.post{background:transparent;box-shadow:none;border:0;border-radius:0;padding:6px 0 14px}
+.app article.post .rwrap{width:100vw;margin-left:calc(50% - 50vw);border-radius:0}
+.app article.post .rimg{border-radius:0}
+@media (min-width:460px){.app article.post .rwrap{width:auto;margin-left:-16px;margin-right:-16px}}
 </style>
 <style>
 /* アプリ版: iOSで入力時に拡大されないよう16px、長押しの選択・引っぱり更新を抑える */
