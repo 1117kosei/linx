@@ -740,6 +740,11 @@ select{width:100%;border:1.5px solid var(--line);background:var(--surface);color
 .app article.post .rwrap{width:100vw;margin-left:calc(50% - 50vw);border-radius:0}
 .app article.post .rimg{border-radius:0}
 @media (min-width:460px){.app article.post .rwrap{width:auto;margin-left:-16px;margin-right:-16px}}
+
+/* 小さい画面で横にはみ出さない（グリッド・横並びの中身が縮めるように） */
+.sec>*,.card>*,.ph>*,.chatrow>*{min-width:0}
+.ph-actions{grid-auto-columns:minmax(0,1fr)}.ph-actions .pbtn{white-space:normal;line-height:1.3}
+html,body{overflow-x:clip}
 </style>
 <style>
 /* アプリ版: iOSで入力時に拡大されないよう16px、長押しの選択・引っぱり更新を抑える */
