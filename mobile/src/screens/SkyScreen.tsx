@@ -11,8 +11,6 @@ import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
-import { Tabs, TabsList, TabsTrigger } from '../components/nativecn/Tabs';
-import { Text as UIText } from '../components/nativecn/Text';
 
 /** 長押し中の星から広がる点線の輪（2本ずらし） */
 function HoldRings({ d, color }: { d: number; color: string }) {
@@ -35,8 +33,6 @@ function HoldRings({ d, color }: { d: number; color: string }) {
   );
 }
 
-type Period = 'month' | 'year' | 'all';
-const PERIODS: [Period, string, number][] = [['month', '今月', 31], ['year', '今年', 365], ['all', 'ぜんぶ', 1e9]];
 const W = 360, H = 420, CX = W / 2, CY = H / 2;
 
 /**
@@ -48,7 +44,6 @@ export default function SkyScreen() {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const [period, setPeriod] = useState<Period>('month');
   // 星の長押し: holding=押している人、armed=長押しが決まった（離すと電話）
   const [holding, setHolding] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
@@ -61,18 +56,17 @@ export default function SkyScreen() {
     hRef.current?.scrollTo({ x: (CW - win.width) / 2, animated: false });
     vRef.current?.scrollTo({ y: (CH - win.height) / 2, animated: false });
   };
-  useEffect(() => { const t = setTimeout(center, 30); return () => clearTimeout(t); }, [period]);
+  useEffect(() => { const t = setTimeout(center, 30); return () => clearTimeout(t); }, []);
 
   const D = useMemo(() => {
-    const lim = PERIODS.find((p) => p[0] === period)![2];
     return st.friends
       .map((f) => {
-        const h = st.history(f.id).filter((x) => x.dayOffset < lim && x.photo);
+        const h = st.history(f.id).filter((x) => x.photo);
         return { f, h, n: h.length, last: h.length ? Math.min(...h.map((x) => x.dayOffset)) : 1e9 };
       })
       .filter((x) => x.n > 0)
       .sort((a, b) => b.n - a.n || a.last - b.last);
-  }, [st, period]);
+  }, [st]);
 
   const pos = useMemo(() => {
     const mx = Math.max(1, ...D.map((x) => x.n));
@@ -105,7 +99,6 @@ export default function SkyScreen() {
     return Array.from({ length: 70 }, (_, i) => ({ x: r() * W, y: r() * H, r: [0.6, 0.8, 1.1][i % 3], o: 0.12 + r() * 0.43 }));
   }, []);
 
-  const label = PERIODS.find((p) => p[0] === period)![1];
   const bright = (last: number) => (last < 7 ? 1 : last < 30 ? 0.78 : 0.55);
 
   const release = (f: Friend) => {
@@ -158,7 +151,7 @@ export default function SkyScreen() {
                   onPressIn={() => setHolding(x.f.id)}
                   onLongPress={() => { fx.tap(); setArmed(true); }} delayLongPress={600}
                   onPressOut={() => release(x.f)}
-                  accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。長押しで遠隔リンクの電話`}
+                  accessibilityLabel={`${x.f.name}、${x.n}回リンク。長押しで遠隔リンクの電話`}
                   accessibilityActions={[{ name: 'longpress', label: '遠隔リンクの電話をかける' }]}
                   onAccessibilityAction={() => { const why = st.remoteBlock(x.f.id); if (why) st.show(why); else nav.open({ kind: 'remote', id: x.f.id }); }}
                   style={{ position: 'absolute', left: q.x * k - bw / 2, top: q.y * k - d / 2, width: bw, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
@@ -181,11 +174,11 @@ export default function SkyScreen() {
       </ScrollView>
 
       {/* 上: タイトル・カレンダー・期間（星空の上に重ねる） */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 10 }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 12, paddingBottom: 10, paddingHorizontal: 16, gap: 10, backgroundColor: '#05070fb3' }}>
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View pointerEvents="none" style={{ flex: 1 }}>
             <Text style={[{ color: C.ink, fontSize: 22, fontWeight: '800' }, s.shadow]}>あなたの<Text style={{ color: C.accent, fontWeight: '900' }}> Sky</Text></Text>
-            <Sub style={s.shadow}>{D.length ? `${label} ${D.length}人とリンクして撮りました` : 'リンクして撮った人が星になります'}</Sub>
+            <Sub style={s.shadow}>{D.length ? `${D.length}人とリンクしています` : 'リンクして撮った人が星になります'}</Sub>
           </View>
           <Pressable style={s.round} onPress={() => { fx.tap(); nav.open({ kind: 'calendar' }); }} accessibilityLabel="カレンダーを開く">
             <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -196,13 +189,6 @@ export default function SkyScreen() {
             </Svg>
           </Pressable>
         </View>
-        <Tabs value={period} onValueChange={(v) => { fx.tap(); setPeriod(v as Period); }}>
-          <TabsList>
-            {PERIODS.map(([p, l]) => (
-              <TabsTrigger key={p} value={p}><UIText>{l}</UIText></TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
       </View>
 
       {/* 下: 長押し中の案内（いないときは使い方） */}
