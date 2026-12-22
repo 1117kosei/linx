@@ -20,7 +20,7 @@ const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const EMOJIS = ['💞', '🎉', '🌱', '🎸', '✈️', '🎓', '🏠', '⭐'];
 
 /** カレンダーはサブ機能: 誕生日と記念日だけ */
-export default function CalendarScreen({ asTab }: { asTab?: boolean } = {}) {
+export default function CalendarScreen() {
   const st = useStore();
   const insets = useSafeAreaInsets();
   const t = today();
@@ -44,7 +44,7 @@ export default function CalendarScreen({ asTab }: { asTab?: boolean } = {}) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
-      <PageHead title="カレンダー" noBack={asTab} />
+      <PageHead title="カレンダー" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }}>
         {/* 誕生日が近い人（今日〜2週間）。押すと寄せ書きのストーリー */}
         {bdays.length > 0 && (
