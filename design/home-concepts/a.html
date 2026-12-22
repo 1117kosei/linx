@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案A</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案A、ミニマル。白地に大きな文字と写真だけで構成した、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* A: Minimal。線も箱も使わず、文字の大きさと余白だけで順番を作る */
+:root{--l1:#1d1d1f;--l2:#4a62f0;--blue:#4a62f0;--g:#7a7a80;--fly:#4a62f0;--tb:#1d1d1f;--tf:#fff;--sb:#fff;--sf:#1d1d1f;--si:#f3f3f5;--sr:28px;--mb:#1d1d1f;--mf:#fff;--r1:#fff;--r2:#b9c4ff}
+html{background:#fff}body{background:#fff;color:#1d1d1f;font:400 15px/1.6 Inter,"Noto Sans JP",sans-serif;padding-bottom:130px}
+.top{background:#fffffff0;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+header{display:flex;align-items:center;height:46px;padding:0 14px 0 28px}header .logo{margin-right:auto;scale:.92;transform-origin:left}
+header button{width:44px;height:44px;display:grid;place-items:center}
+main{padding:0 28px}
+.hero{display:block;position:relative;width:100%;padding:22px 0 30px}
+h1{font-size:33px;line-height:1.26;font-weight:700;letter-spacing:-.035em}
+.hero small{display:block;font-size:13px;color:var(--g);margin-top:9px}
+.hero .go{position:absolute;right:0;top:32px;width:64px;height:64px;border-radius:50%;background:var(--blue);display:grid;place-items:center}
+.bd{display:flex;align-items:center;gap:14px;width:100%;padding:8px 0;--s:38px}
+.bd .pile,.bd>.av{width:66px;flex:none}.bd>.av{width:38px;margin-right:28px}
+.av{background:#efeff2;color:#55555b;font-weight:600}.pile .av{box-shadow:0 0 0 2.5px #fff}
+.bd span b{display:block;font-weight:600;font-size:16px;line-height:1.4}.bd span small{font-size:13px;color:var(--g);line-height:1.4;display:block}
+.bd .wl{margin-left:auto;white-space:nowrap;color:var(--blue);font-weight:600;font-size:15px}
+h2.sec{font-size:13px;font-weight:500;color:var(--g);margin:30px 0 12px}
+article{padding-bottom:60px}
+.by{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--g)}
+.by b{color:#1d1d1f;font-weight:500}
+article h3{font-size:23px;line-height:1.3;font-weight:700;letter-spacing:-.025em}
+article p{color:#48484c;margin-top:5px;font-size:15px;line-height:1.6}
+.aim{width:44px;height:44px;margin:-10px -11px -10px 0;color:#1d1d1f}.aim.sent{color:var(--blue)}.aim .ic{width:26px;height:26px}
+.ph{margin:16px -12px 0;border-radius:24px;overflow:hidden;aspect-ratio:3/4;display:grid;gap:2px;grid-template-columns:1fr 1fr}
+.ph div{position:relative;overflow:hidden}.ph.n2 div,.ph.n3 div:first-child{grid-column:1/-1}
+.ph img{position:absolute;inset:0}.ph span{position:absolute;left:16px;bottom:12px;color:#fff;font-size:12px;font-weight:500;text-shadow:0 0 10px #0006}
+.chain{color:var(--blue);margin-top:16px;gap:2px}.chain .ic{width:19px}.chain b{color:#1d1d1f;font-weight:600;font-size:14px;margin-left:7px}
+.cm{margin-top:6px;font-size:14px}.cm .c b{font-weight:600;margin-right:9px}.cm .add{color:var(--g)}
+.dock{background:#ffffffe8;backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6)}
+nav{padding:7px 10px 0}nav button[data-tab]{color:#8e8e93;font-weight:500}nav [aria-current]{color:#1d1d1f!important}
+nav .c{width:60px;height:44px;display:grid;place-items:center;--r1:#1d1d1f;--r2:var(--blue)}
+</style></head><body><div id="app"></div>
+<script src="core.js"></script><script>
+$('#app').innerHTML = `<div class="top">${STATUS}<header>${LOGO}<button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<main><button class="hero" data-link><span><h1>今日会った人と<br>リンクして撮る</h1><small>スマホを重ねて振ると、みんなで同時に撮れます</small></span><span class="go">${RINGS}</span></button>
+<button class="bd" data-wish="today">${pile(['sakura', 'riku'])}<span><b>さくら・りく</b><small>今日が誕生日・6人がお祝い中</small></span><span class="wl">寄せ書き</span></button>
+<button class="bd" data-wish="haruto">${av('haruto')}<span><b>はると</b><small>明後日が誕生日</small></span><span class="wl">予約</span></button>
+<h2 class="sec">仲いい人の今日の投稿</h2>
+${POSTS.map((p) => `<article><div class="by"><span><b>${names(p)}</b>　${ago(p.ago)}</span>${aim(p)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}
+<div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"><span>${F[w].n}</span></div>`).join('')}</div>${chain(p)}${comments(p)}</article>`).join('')}</main>
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`)}</div>`;
+wire();
+</script></body></html>

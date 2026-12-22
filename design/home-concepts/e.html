@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案1 鎖</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。今日の投稿が大きな鎖の輪になり、上から下まで1本につながる、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 線を座標で描くので、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px}
+header{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 12px}header button{width:44px;height:44px;display:grid;place-items:center}
+.line{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+/* 鎖: 今日の投稿は1つずつ鎖の輪。自分の輪だけ、まだ開いている */
+:root{--bg:#7d92ff;--ink:#10153f;--w:#fff;--l1:#fff;--l2:#10153f;--fly:#fff;--tb:#10153f;--tf:#fff;--sb:#fff;--sf:#10153f;--si:#e9ecff;--sr:34px;--mb:#10153f;--mf:#fff;--r1:#fff;--r2:#7d92ff;--dot:#ffd23f}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 13px/1.55 "M PLUS Rounded 1c",sans-serif;padding-bottom:120px}.ic{stroke-width:2.3}
+.lk{position:absolute;left:16px;top:112px;width:361px;height:78px;padding:0 0 0 32px;text-align:left}.lk b{display:block;font-weight:900;font-size:18px;line-height:1.4}.lk small{font-size:11.5px}
+.bd{position:absolute;top:229px;height:66px;white-space:nowrap;display:block;line-height:1.3}.bd b{display:block;font-weight:900;font-size:20px}.bd small{font-size:10.5px;line-height:1.3;display:block;font-weight:700}.bd .wl{display:block;font-weight:800;font-size:13px;margin-top:1px;line-height:1.35;text-decoration:underline;text-underline-offset:3px}
+.bd.t{left:36px;width:150px}.bd.l{left:286px;width:82px}.bd b{line-height:1.25}
+h2.sec{position:absolute;left:20px;top:344px;font-size:14px;font-weight:800;line-height:1.35;width:130px}
+.ph{position:absolute;width:196px;overflow:hidden;border-radius:98px;display:grid;gap:4px;background:#fff}.ph div{position:relative;overflow:hidden}.ph img{position:absolute;inset:0}
+.ph.n4{grid-template-columns:1fr 1fr}
+.ph span{position:absolute;left:50%;bottom:9px;translate:-50%;white-space:nowrap;background:#fff;border-radius:99px;font-weight:800;font-size:11px;padding:1px 10px}
+.n2 div:last-child span,.n3 div:last-child span,.n4 div:nth-child(n+3) span{bottom:auto;top:9px}
+.tx{position:absolute;width:132px}.tx .nm,.tx h3{word-break:keep-all}.tx .nm{font-weight:800;font-size:13px;line-height:1.4}.tx h3{font-weight:900;font-size:22px;line-height:1.25;margin:3px 0 5px;letter-spacing:-.02em}.tx p{line-height:1.6}
+.aim{width:58px;height:58px;border-radius:50%;background:var(--ink);color:#fff;margin:13px 0 11px}.aim .ic{width:29px;height:29px}.aim.sent{color:#ffd23f}
+.chain{gap:1px}.chain .ic{width:18px}.chain b{margin-left:6px;font-weight:800}.cm{font-size:12px;margin-top:5px}.cm .c{line-height:1.5;margin-bottom:3px}.cm .c b{display:block;font-weight:800}
+.dock{background:var(--bg)}nav{padding:4px 6px 0}nav button[data-tab]{font-weight:800;color:#10153fc4}nav [aria-current]{color:#fff!important}
+nav .c{width:74px;height:54px;border-radius:30px;background:var(--ink);display:grid;place-items:center}
+.gap{transition:stroke-dashoffset .3s}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { document.documentElement.style.zoom = innerWidth <= 430 ? innerWidth / 393 : 1; }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+{ const W = 'var(--w)', INK = 'var(--ink)', Y0 = 336, H = 400, STEP = 462, SW = 18;
+  const link = (x, y, w, h, c, sw = SW, more = '') => `<rect x="${x + sw / 2}" y="${y + sw / 2}" width="${w - sw}" height="${h - sw}" rx="${Math.min(w, h) / 2 - sw / 2}" fill="none" stroke="${c}" stroke-width="${sw}" ${more}/>`;
+  // つなぎの輪: 片側は上、片側は下を通して、本当にかみ合って見えるようにする
+  let under = '', mid = '', over = '', n = 0;
+  const join = (x1, y1, x2, y2, c = INK, w = 46) => { const L = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI - 90, id = `j${n++}`;
+    const t = `translate(${(x1 + x2) / 2} ${(y1 + y2) / 2}) rotate(${a})`, r = link(-w / 2, -L / 2, w, L, c, 13);
+    under += `<g transform="${t}">${r}</g>`;
+    over += `<g transform="${t}"><clipPath id="${id}"><rect x="0" y="${-L / 2 - 2}" width="60" height="${L / 2 + 2}"/><rect x="-60" y="0" width="60" height="${L / 2 + 2}"/></clipPath><g clip-path="url(#${id})">${r}</g></g>`; };
+  const X = (i) => (i % 2 ? 12 : 167), T = (i) => Y0 + i * STEP;
+  mid += link(12, 206, 212, 110, '#ffd23f') + link(240, 206, 145, 110, W);
+  join(188, 261, 280, 261, INK, 42);
+  join(344, 280, 300, 378);
+  POSTS.forEach((p, i) => { mid += link(X(i), T(i), 214, H, i === 4 ? '#ffd23f' : W); if (i < 4) join(X(i) + 107 + (i % 2 ? 26 : -26), T(i) + H - 34, X(i + 1) + 107 + (i % 2 ? -26 : 26), T(i + 1) + 34); });
+  const total = T(4) + H + 40;
+  $('#app').innerHTML = `${STATUS}<header><button data-top aria-label="友達を追加">${ic('add')}</button>${LOGO}<button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header>
+<div style="height:${total - 100}px"></div>
+${POSTS.map((p, i) => `<div class="ph n${p.who.length}" data-photo="${p.id}" style="left:${X(i) + 9}px;top:${T(i) + 9}px;height:${H - 18}px">${p.who.map((w, k) => `<div><img src="${img(p, k)}" alt="${F[w].n}が撮った写真"><span>${F[w].n}</span></div>`).join('')}</div>`).join('')}
+<svg class="line" width="393" height="${total}" viewBox="0 0 393 ${total}"><rect class="gap" x="25" y="121" width="343" height="60" rx="30" fill="none" stroke="#fff" stroke-width="18" pathLength="100" stroke-dasharray="90 10" stroke-dashoffset="-48.8"/>${under}${mid}${over}</svg>
+<button class="lk" data-link><b>今日会った人とリンクして撮る</b><small>スマホを重ねて振ると、みんなで同時に撮れます</small></button>
+<button class="bd t" data-wish="today"><small>今日が誕生日・6人がお祝い中</small><b>さくら・りく</b><span class="wl">寄せ書きを送る</span></button>
+<button class="bd l" data-wish="haruto"><small>明後日が誕生日</small><b>はると</b><span class="wl">予約</span></button>
+<h2 class="sec">仲いい人の<br>今日の投稿</h2>
+${POSTS.map((p, i) => `<div class="tx" style="left:${i % 2 ? 243 : 20}px;top:${T(i) + (i ? 62 : 62)}px"><div class="nm">${names(p).replace(/([×・])/g, "$1<wbr>")}<br>${ago(p.ago)}</div><h3>${p.title.replace(/([ァ-ー])(?=[一-龠])/, p.title.length > 6 ? "$1<wbr>" : "$1")}</h3>${p.text ? `<p>${p.text}</p>` : ''}${aim(p)}${chain(p)}${comments(p)}</div>`).join('')}
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`)}</div>`;
+  wire(); }
+</script></body></html>

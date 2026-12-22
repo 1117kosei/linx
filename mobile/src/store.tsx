@@ -44,21 +44,13 @@ type Store = {
   addComment: (postId: string, text: string) => void;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
-  /** ＋の上のマークで送る先（画面でいちばん大きく見えている投稿）と、送る形 */
-  target: string | null;
-  setTarget: (id: string | null) => void;
+  /** 投稿の右下のマークで送る形（ハートか星） */
   aim: Shape;
   /** 投げ方の説明を見せ終わったか（最初の1回だけ出す） */
   aimTaught: boolean;
   setAimTaught: (v: boolean) => void;
   setAim: (s: Shape) => void;
-  burst: { postId: string; shape: Shape; k: number } | null;
-  /** 投稿の写真の場所（投げたマークの行き先を測る） */
-  photoRefs: React.MutableRefObject<Record<string, Measurable | null>>;
-  fire: (postId: string, shape: Shape) => void;
 };
-
-export type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
 
 /** 会ってリンクした回数がこの数になると、その人と遠隔リンク（電話しながら撮る）ができるようになる */
 export const REMOTE_UNLOCK = 3;
@@ -85,12 +77,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [pins]);
   const [toast, setToast] = useState<string | null>(null);
-  const [target, setTarget] = useState<string | null>(null);
   const [aim, setAim] = useState<Shape>('heart');
   const [aimTaught, setAimTaught] = useState(false);
-  const [burst, setBurst] = useState<Store['burst']>(null);
-  const fire = useCallback((postId: string, shape: Shape) => setBurst({ postId, shape, k: Date.now() }), []);
-  const photoRefs = useRef<Record<string, Measurable | null>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [me, setMe] = useState<Friend>({ ...ME, bio: '写真と記念日が好き。会ったらリンクしよ' });
@@ -177,7 +165,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
     show, addLinkPost, addRemotePost, remoteToday, remoteBlock, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
-    target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
+    aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

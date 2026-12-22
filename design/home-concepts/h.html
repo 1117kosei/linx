@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案4 輪</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。今日の投稿が1つの大きな輪になり、自分の分だけ開いている、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 文字は1書体・3サイズ（30 / 15 / 13）だけ。幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px;background:var(--bg)}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 15px/1.6 "Zen Kaku Gothic New",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px}header button{width:44px;height:44px;display:grid;place-items:center}
+h3{font-size:30px;font-weight:700;line-height:1.3;letter-spacing:-.02em}small,.sub{font-size:13px;color:var(--g)}
+nav{padding:2px 8px 0}nav button[data-tab]{font-size:13px;color:var(--g);min-width:66px}nav [aria-current]{color:var(--ink)!important;font-weight:700}
+/* 輪: 画面にあるのは「今日の輪」1つだけ。弧の1本が1つの投稿で、下のすき間が自分の分。撮ると閉じる */
+:root{--bg:#fff;--ink:#111;--g:#74747a;--blue:#4a62f0;--l1:#111;--l2:#4a62f0;--fly:#4a62f0;--tb:#111;--tf:#fff;--sb:#fff;--sf:#111;--si:#f2f2f4;--sr:28px;--mb:#111;--mf:#fff;--r1:#fff;--r2:#b9c4ff}
+body{padding-bottom:70px}
+.bd{display:flex;align-items:baseline;width:100%;padding:4px 24px;gap:10px}.bd .wl{margin-left:auto;color:var(--blue);font-weight:700}
+.today{position:relative;height:392px;margin-top:14px}.today svg.o{position:absolute;inset:0;width:393px;height:392px}
+.o path{fill:none;stroke-width:9;stroke-linecap:round;stroke:#d9d9de;transition:stroke .25s}.o .on{stroke:var(--ink)}.o .hit{stroke:transparent;stroke-width:40;cursor:pointer}
+.o .mine{stroke:var(--blue);stroke-dasharray:100;stroke-dashoffset:101;opacity:0;transition:stroke-dashoffset .6s cubic-bezier(.3,0,.1,1)}.closed .o .mine{stroke-dashoffset:0;opacity:1}
+.ph{position:absolute;left:41px;top:33px;width:311px;height:311px;border-radius:50%;overflow:hidden;display:grid;gap:3px;grid-template-columns:1fr 1fr;touch-action:pan-y;cursor:grab}
+.ph div{position:relative;overflow:hidden}.ph img{position:absolute;inset:0;pointer-events:none}.ph.n3 div:first-child{grid-column:1/-1}
+.shoot{position:absolute;left:50%;top:326px;width:66px;height:66px;margin-left:-33px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 6px var(--bg);display:grid;place-items:center;transition:scale .3s .1s}.closed .shoot{scale:0}
+.cta{display:block;text-align:center;width:100%;font-weight:700;padding:10px 0 0;line-height:1.5}
+.tx{padding:22px 24px 0;display:grid;grid-template-columns:minmax(0,1fr) 60px}.tx p{margin-top:2px}.tx>*{grid-column:1}
+.aim{grid-column:2!important;grid-row:1/4;width:60px;height:60px;margin:8px -13px 0 0;justify-self:end}.aim .ic{width:34px;height:34px}.aim.sent{color:var(--blue)}
+.more{margin-top:7px;display:flex;gap:16px;align-items:center}.chain b{font-weight:500;margin-left:5px;color:var(--ink)}.chain .ic{width:17px}.chain{gap:1px}.more .cm{width:auto}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { document.documentElement.style.zoom = innerWidth <= 430 ? innerWidth / 393 : 1; }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+{ let cur = 0;
+  const C = [196.5, 188.5], R = 173, at = (a) => [C[0] + R * Math.cos(a * Math.PI / 180), C[1] + R * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(1));
+  const arc = (a, b) => `M${at(a)}A${R} ${R} 0 0 1 ${at(b)}`;
+  const G = 27, W = (360 - G * 2) / POSTS.length, seg = (i) => arc(90 + G + W * i + 3, 90 + G + W * (i + 1) - 3);
+  const view = () => { const p = POSTS[cur];
+    $('.ph').className = `ph n${p.who.length}`; $('.ph').dataset.photo = p.id;
+    $('.ph').innerHTML = p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"></div>`).join('');
+    $('.tx').innerHTML = `<div class="sub">${names(p)}　${ago(p.ago)}</div><h3>${p.title}</h3><p>${p.text}</p>${aim(p)}<div class="more">${chain(p)}<button class="cm sub" data-cm="${p.id}">コメント${p.cm.length || ''}</button></div>`;
+    if (p.mine != null) $('.aim').classList.add('sent');
+    bindAim($('.aim')); $$('.seg').forEach((e, i) => e.classList.toggle('on', i === cur)); };
+  $('#app').innerHTML = `${STATUS}<header><button data-top aria-label="友達を追加">${ic('add')}</button>${LOGO}<button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header>
+<div style="height:10px"></div><button class="bd" data-wish="today"><b>さくら・りく</b><small>今日が誕生日</small><span class="wl">寄せ書き</span></button><button class="bd" data-wish="haruto"><b>はると</b><small>明後日が誕生日</small><span class="wl">予約</span></button>
+<div class="today" aria-label="仲いい人の今日の投稿"><svg class="o" viewBox="0 0 393 392">${POSTS.map((p, i) => `<path class="seg" d="${seg(i)}"/><path class="hit" data-i="${i}" d="${seg(i)}"/>`).join('')}<path class="mine" pathLength="100" d="${arc(90 - G + 3, 90 + G - 3)}"/></svg><div class="ph"></div><button class="shoot" data-shoot aria-label="今日会った人とリンクして撮る">${RINGS}</button></div>
+<button class="cta" data-shoot>今日会った人とリンクして撮る</button><div class="tx"></div>
+<div class="dock">${tabs('', false)}</div>`;
+  wire(); $('.aim'); view();
+  const go = (d) => { cur = (cur + d + POSTS.length) % POSTS.length; view(); };
+  let x0 = null; const ph = $('.ph');
+  ph.onpointerdown = (e) => { x0 = e.clientX; }; ph.onpointercancel = () => { x0 = null; };
+  ph.onpointerup = (e) => { if (x0 == null) return; const d = e.clientX - x0; x0 = null; go(d > 30 ? -1 : 1); };
+  $('.o').onclick = (e) => { const h = e.target.closest('.hit'); if (h) { cur = +h.dataset.i; view(); } };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-shoot]')) { if ($('.today').classList.contains('closed')) return; sheet(`<h2>今日会った人とリンクして撮る</h2><p>スマホを重ねて振ると、みんなで同時に撮れます</p><div class="snap">${RINGS}</div><button class="main" data-done>撮ったことにする（見本）</button>`); }
+    if (e.target.closest('[data-done]')) { shut(); setTimeout(() => { $('.today').classList.add('closed'); $('.cta').textContent = '今日の輪がつながりました'; }, 250); } }); }
+</script></body></html>

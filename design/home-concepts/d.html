@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案D</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案D、モダン。投稿の写真をロゴと同じ重なる輪で見せ、輪をスライドして撮影を始める、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* D: Modern。Linxの「2つの輪」を画面の構造にする。1人に1つの輪、重なりが反応ボタン。撮るのは輪をすべらせて重ねる */
+:root{--bg:#d9dddf;--ink:#0c0d0f;--ac:#ff4a1c;--g:#565c61;--l1:#0c0d0f;--l2:#ff4a1c;--fly:#ff4a1c;--tb:#0c0d0f;--tf:#fff;--rad:4px;--sb:#0c0d0f;--sf:#fff;--si:#24272a;--sr:4px;--mb:#ff4a1c;--mf:#0c0d0f;--r1:#fff;--r2:#ff4a1c;--dot:#ff4a1c}
+html{background:var(--bg)}body{background:var(--bg);color:var(--ink);font:500 14px/1.55 "Space Grotesk","Zen Kaku Gothic New",sans-serif;padding-bottom:176px}
+.ic{stroke-linecap:butt;stroke-linejoin:miter;stroke-width:1.9}
+.top{background:var(--bg)}header{display:flex;align-items:center;height:46px;padding:0 6px 0 16px}header .logo{margin-right:auto}
+header button{width:44px;height:44px;display:grid;place-items:center}
+.bds{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);gap:2px;margin:4px 8px 0}
+.bd{background:var(--ink);color:#fff;padding:10px 12px 11px;display:grid;align-content:space-between;height:98px;border-radius:4px 0 0 22px;position:relative}
+.bd+.bd{background:#c3c9cc;color:var(--ink);border-radius:0 22px 4px 0}
+.bd small{display:block;font-size:12px;line-height:1.4;opacity:.8}.bd b{display:block;font-weight:900;font-size:22px;line-height:1.3}.bd+.bd b{font-size:18px}
+.bd .wl{font-weight:700;font-size:14px;line-height:1.4}.bd .f{display:flex;justify-content:space-between;align-items:center}.bd .f .ic{width:18px;height:18px}
+.bd:first-child .wl,.bd:first-child .f .ic{color:var(--ac)}
+.ax{padding:13px 16px 0}.ax h2{font-size:14px;font-weight:700;line-height:1.3}
+.ln{position:relative;height:32px;margin-top:9px;background:repeating-linear-gradient(90deg,#0c0d0f55 0 1px,#0000 1px calc((100% - 1px)/24)) 0 0/100% 6px no-repeat}
+.ln span{position:absolute;top:13px;font-size:12px;line-height:1;color:var(--g);translate:-50%;white-space:nowrap}.ln span:first-of-type{translate:0}.ln span:last-of-type{translate:-100%}
+.ln button{position:absolute;top:-9px;width:26px;height:30px;translate:-50%}.ln button::after{content:"";position:absolute;left:8px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2.5px solid var(--ink)}
+.ln .on::after{background:var(--ac);border-color:var(--ac);scale:1.3}
+article{padding-bottom:44px;scroll-margin-top:104px}
+.ph{position:relative;width:100%}.ph svg{display:block;width:100%;overflow:visible}
+.aim{position:absolute;translate:0;width:64px;height:88px;margin:-44px 0 0 -32px;color:#0c0d0f}.aim .ic{width:32px;height:32px;stroke-width:2.2}
+.nms{display:flex;justify-content:space-between;padding:8px 16px 0;font-weight:700;font-size:14px}.nms span:last-child{color:var(--g);font-weight:500}
+article h3{font-size:31px;font-weight:900;line-height:1.2;letter-spacing:-.03em;padding:2px 16px 0}
+article p{padding:4px 16px 0;font-size:14px;line-height:1.6}
+.un{display:grid;grid-template-columns:78px minmax(0,1fr);padding:14px 16px 0}.chain{align-self:start;color:var(--ink)}.chain .ic{width:17px;margin-right:-2px}.chain .mine{color:var(--ac)}.chain b{margin-left:7px}
+.cm{font-size:14px}.cm .c b{margin-right:9px;font-weight:700}.cm .add{color:var(--g)}
+.dock{background:var(--bg);padding-top:8px}
+.trk{position:relative;margin:0 8px;height:62px;border-radius:31px;background:var(--ink);color:#fff;text-align:center;font-weight:700;font-size:14px;line-height:1.35;display:grid;place-content:center;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.trk small{display:block;font-weight:500;font-size:11px;color:#aeb4b8}
+.trk i{position:absolute;top:7px;width:48px;height:48px;border-radius:50%;border:7px solid #fff;right:7px}
+.trk .k{right:auto;left:7px;border-color:var(--ac);cursor:grab;touch-action:none;z-index:1}
+nav{padding:3px 6px 0}nav button[data-tab]{color:var(--g);font-weight:700;min-width:80px}nav [aria-current]{color:var(--ink)!important}
+nav [aria-current] .ic{color:var(--ac)}
+</style></head><body><div id="app"></div>
+<script src="core.js"></script><script>
+// 輪の並び: 2人は横、3人は三角、4人は四角。重なりの中心が反応ボタン
+const G = { 2: { r: 122, h: 246, c: [[112, 123], [281, 123]], a: [196.5, 123] }, 3: { r: 101, h: 352, c: [[112, 102], [281, 102], [196.5, 249]], a: [196.5, 151] }, 4: { r: 101, h: 372, c: [[112, 102], [281, 102], [112, 270], [281, 270]], a: [196.5, 186] } };
+const lens = (r, d, x, y) => { const h = Math.sqrt(r * r - d * d / 4); return `M${x} ${y - h}A${r} ${r} 0 0 1 ${x} ${y + h}A${r} ${r} 0 0 1 ${x} ${y - h}Z`; };
+const circ = (p) => { const g = G[p.who.length], two = p.who.length === 2;
+  return `<svg viewBox="0 0 393 ${g.h}" role="img" aria-label="${names(p)}が同時に撮った写真"><defs>${g.c.map(([x, y], i) => `<clipPath id="${p.id}${i}"><circle cx="${x}" cy="${y}" r="${g.r}"/></clipPath>`).join('')}</defs>
+${g.c.map(([x, y], i) => `<image href="${img(p, i)}" x="${x - g.r}" y="${y - g.r}" width="${g.r * 2}" height="${g.r * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${p.id}${i})"/>${two ? '' : `<circle cx="${x}" cy="${y}" r="${g.r}" fill="none" stroke="var(--bg)" stroke-width="4"/>`}`).join('')}
+${two ? `<path d="${lens(g.r, 169, ...g.a)}" fill="var(--ac)"/>` : `<circle cx="${g.a[0]}" cy="${g.a[1]}" r="36" fill="var(--ac)"/>`}</svg>`; };
+const pos = (m) => (1 - m / 240) * 100; // 横軸は直近4時間（17:41〜21:41）
+$('#app').innerHTML = `<div class="top">${STATUS}<header>${LOGO}<button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<div class="bds"><button class="bd" data-wish="today"><span><small>今日が誕生日・6人がお祝い中</small><b>さくら・りく</b></span><span class="f"><span class="wl">寄せ書きを送る</span>${ic('go')}</span></button>
+<button class="bd" data-wish="haruto"><span><small>明後日が誕生日</small><b>はると</b></span><span class="f"><span class="wl">予約</span>${ic('go')}</span></button></div>
+<div class="ax"><h2>仲いい人の今日の投稿</h2><div class="ln">${POSTS.map((p, i) => `<button data-go="${p.id}" class="${i ? '' : 'on'}" style="left:${pos(p.ago)}%" aria-label="${names(p)}の投稿へ"></button>`).join('')}<span style="left:0">4時間前</span><span style="left:50%">2時間前</span><span style="left:100%">いま</span></div></div>
+${POSTS.map((p) => { const g = G[p.who.length]; return `<article id="${p.id}"><div class="ph" data-photo="${p.id}">${circ(p)}<button class="aim" data-aim="${p.id}" style="left:50%;top:${g.a[1] / g.h * 100}%" aria-label="ハートを送る。下に引っぱって離す。タップで星に切り替え">${ic('heart')}</button></div>
+<div class="nms"><span>${names(p)}</span><span>${ago(p.ago)}</span></div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}<div class="un">${chain(p)}${comments(p)}</div></article>`; }).join('')}
+<div class="dock"><div class="trk" role="button" tabindex="0" aria-label="今日会った人とリンクして撮る"><i class="k"></i><i></i><span>今日会った人とリンクして撮る<small>スマホを重ねて振ると、みんなで同時に撮れます</small></span></div>${tabs()}</div>`;
+wire();
+{ // 輪をすべらせて、もう1つの輪に重ねると撮影へ
+  const t = $('.trk'), k = $('.k'); let x0 = null, d = 0;
+  const end = () => t.clientWidth - 62 - 22;
+  const fire = () => { k.style.transition = 'translate .3s cubic-bezier(.3,1.5,.5,1)'; k.style.translate = `${end()}px`; setTimeout(() => { LINK(); k.style.translate = '0'; }, 420); };
+  k.onpointerdown = (e) => { x0 = e.clientX; d = 0; k.setPointerCapture(e.pointerId); k.style.transition = 'none'; };
+  k.onpointermove = (e) => { if (x0 != null) { d = Math.max(0, Math.min(end(), e.clientX - x0)); k.style.translate = `${d}px`; } };
+  k.onpointerup = k.onpointercancel = () => { if (x0 == null) return; x0 = null; if (d > end() * .7) fire(); else { k.style.transition = 'translate .3s'; k.style.translate = '0'; } };
+  t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } };
+  t.onclick = (e) => { if (e.target !== k) fire(); };
+  $('.ln').onclick = (e) => { const b = e.target.closest('[data-go]'); if (b) $('#' + b.dataset.go).scrollIntoView({ behavior: 'smooth' }); };
+  addEventListener('scroll', () => { let on = POSTS[0].id; for (const p of POSTS) if ($('#' + p.id).getBoundingClientRect().top < 300) on = p.id; $$('.ln button').forEach((b) => b.classList.toggle('on', b.dataset.go === on)); }, { passive: true });
+}
+</script></body></html>

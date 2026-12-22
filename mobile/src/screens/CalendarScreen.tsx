@@ -71,7 +71,7 @@ export default function CalendarScreen() {
         )}
         <Pressable className="flex-row items-center gap-3 rounded-[22px] border border-gold/40 bg-gold/10 p-4 active:opacity-80" onPress={() => setAdding({ m: m + 1, d: day ?? t.getDate() })}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: C.gold, fontWeight: '800', fontSize: 16 }}>記念日を追加</Text>
+            <Text style={{ color: C.goldInk, fontWeight: '800', fontSize: 16 }}>記念日を追加</Text>
             <Sub>付き合った日など。毎年みんなのカレンダーに</Sub>
           </View>
           <Text style={{ fontSize: 24 }}>📅</Text>

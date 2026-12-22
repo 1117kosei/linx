@@ -22,7 +22,7 @@ export function ChatListScreen() {
   const ids = [...Object.keys(st.chats), ...st.friends.filter((f) => f.close).map((f) => f.id)]
     .filter((id, i, a) => a.indexOf(id) === i);
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 140, gap: 10 }}>
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 190, gap: 10 }}>
       <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800', marginBottom: 6 }}>チャット</Text>
       {ids.map((id) => {
         const f = st.friend(id);

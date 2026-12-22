@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案B</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案B、ソーシャル。黒地に友達の写真を大きく見せ、もう1人の写真を小窓で重ねた、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@400;500;600;700&family=LINE+Seed+JP:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* B: Social。友達の写真と声が主役。写真の上に小窓（押すと入れ替わる）、コメントは吹き出し */
+:root{--l1:#fff;--l2:#7d92ff;--fly:#fff;--tb:#fff;--tf:#000;--sb:#1c1c1e;--sf:#fff;--si:#2c2c2e;--sr:30px;--mb:#fff;--mf:#000;--r1:#000;--r2:#5b72ff;--dot:#ff4d5e}
+html{background:#000}body{background:#000;color:#fff;font:400 15px/1.5 "LINE Seed JP",sans-serif;padding-bottom:150px}
+.top{background:linear-gradient(#000 70%,#0000)}
+header{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 12px}
+header button{width:44px;height:44px;display:grid;place-items:center}.ic{stroke-width:2.2}
+.bds{display:flex;gap:8px;padding:6px 12px 0}
+.bd{display:flex;flex-wrap:wrap;align-items:center;gap:7px;border-radius:26px;padding:11px 12px 12px;--s:44px}.bd .t2{width:100%;padding-left:4px}
+.bd.t{background:#ffcf4a;color:#1b1400;flex:1.62}.bd.l{background:#1c1c1e;flex:1}
+.bd.t .av{box-shadow:0 0 0 3px #ffcf4a}.bd small{display:block;font-size:12px;line-height:1.35}.bd b{display:block;font-weight:800;font-size:18px;line-height:1.3}
+.bd .wl{margin-left:auto;background:#1b1400;color:#fff;border-radius:99px;padding:10px 14px;font-weight:700;font-size:13px;white-space:nowrap}
+.bd.l .wl{background:#3a3a3c;padding:9px 13px}.bd.l small{color:#a8a8ad}
+.lk{display:flex;align-items:center;margin:8px 12px 0;width:calc(100% - 24px);background:#1c1c1e;border-radius:26px;padding:10px 10px 10px 18px}
+.lk b{display:block;font-weight:700;font-size:16px;line-height:1.4}.lk small{font-size:12px;color:#a8a8ad;display:block}
+.lk .go{margin-left:auto;background:#fff;border-radius:99px;width:70px;height:46px;display:grid;place-items:center;flex:none}
+h2.sec{font-size:17px;font-weight:800;padding:18px 18px 10px;line-height:1.3}
+article{margin-bottom:34px}
+.ph{position:relative;aspect-ratio:393/424;border-radius:30px;overflow:hidden;isolation:isolate}
+.ph::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(#0000,#000b);z-index:1;pointer-events:none}
+.ph .big{position:absolute;inset:0}
+.pips{position:absolute;z-index:3;left:14px;top:14px;display:grid;gap:8px}
+.pip{width:104px;height:138px;border-radius:20px;overflow:hidden;border:2.5px solid #000;position:relative;display:block}
+.n3 .pip,.n4 .pip{width:80px;height:104px;border-radius:17px}
+.tag{position:absolute;left:7px;bottom:7px;font-size:11px;font-weight:700;background:#000a;border-radius:99px;padding:2px 9px}
+.by{position:absolute;z-index:3;right:14px;top:14px;display:flex;align-items:center;gap:8px;background:#000a;border-radius:99px;padding:5px 13px 5px 5px;--s:28px;font-size:13px;font-weight:700}
+.by .pile .av{box-shadow:0 0 0 2px #222}
+.tx{position:absolute;z-index:3;left:18px;right:94px;bottom:18px}
+.tx h3{font-size:27px;font-weight:800;line-height:1.25;letter-spacing:-.02em}.tx p{font-size:14px;line-height:1.5;margin-top:3px}.tx small{font-size:13px;font-weight:700;display:block;margin-bottom:3px}
+.aim{position:absolute;z-index:4;right:16px;bottom:18px;width:62px;height:62px;border-radius:50%;background:#fff;color:#000}.aim .ic{width:32px;height:32px}.aim.sent{color:#ff3d68}
+.un{padding:12px 16px 0}.chain{font-size:15px;gap:3px;float:right;padding-top:7px}.chain .ic{width:21px}.chain b{margin-left:5px}
+.cm{display:grid;gap:7px;justify-items:start}.cm .c{display:flex;align-items:baseline;gap:8px;background:#1c1c1e;border-radius:6px 20px 20px 20px;padding:8px 14px;font-size:14px}.cm .c b{font-size:12px;color:#a8a8ad;font-weight:700}
+.cm .add{color:#a8a8ad;font-size:14px;padding:5px 2px}
+.dock{background:#000}nav{padding:6px 6px 0}nav button[data-tab]{color:#8d8d93;font-weight:700}nav [aria-current]{color:#fff!important}
+nav [aria-current] .ic{fill:currentColor}
+nav .c{width:72px;height:72px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #000;display:grid;place-items:center;margin-top:-22px}
+nav .c .rings{scale:1.15}
+</style></head><body><div id="app"></div>
+<script src="core.js"></script><script>
+const pic = (p, big) => { const rest = p.who.map((_, i) => i).filter((i) => i !== big);
+  return `<div class="big"><img src="${img(p, big)}" alt="${F[p.who[big]].n}が撮った写真"></div><div class="pips">${rest.map((i) => `<button class="pip" data-swap="${p.id}:${i}" aria-label="${F[p.who[i]].n}の写真を大きくする"><img src="${img(p, i)}" alt=""><span class="tag">${F[p.who[i]].n}</span></button>`).join('')}</div>`; };
+$('#app').innerHTML = `<div class="top">${STATUS}<header><button data-top aria-label="友達を追加">${ic('add')}</button>${LOGO}<button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<div class="bds"><button class="bd t" data-wish="today">${pile(['sakura', 'riku'])}<span class="wl">寄せ書き</span><span class="t2"><small>今日が誕生日・6人がお祝い中</small><b>さくら・りく</b></span></button>
+<button class="bd l" data-wish="haruto">${av('haruto')}<span class="wl">予約</span><span class="t2"><small>明後日が誕生日</small><b>はると</b></span></button></div>
+<button class="lk" data-link><span><b>今日会った人とリンクして撮る</b><small>スマホを重ねて振ると、みんなで同時に撮れます</small></span><span class="go">${RINGS}</span></button>
+<h2 class="sec">仲いい人の今日の投稿</h2>
+${POSTS.map((p) => `<article><div class="ph n${p.who.length}" data-photo="${p.id}"><div class="pics">${pic(p, 0)}</div><div class="by">${pile(p.who)}${ago(p.ago)}</div><div class="tx"><small>${names(p)}</small><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}</div>${aim(p)}</div><div class="un">${chain(p)}${comments(p)}</div></article>`).join('')}
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`)}</div>`;
+wire();
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-swap]'); if (!b) return; const [id, i] = b.dataset.swap.split(':'); $(`[data-photo="${id}"] .pics`).innerHTML = pic(post(id), +i); });
+</script></body></html>

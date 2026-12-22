@@ -27,7 +27,7 @@ function Mark({ color = '#fff', size = 14 }: { color?: string; size?: number }) 
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <Svg width={size * 1.6} height={size} viewBox="0 0 32 20">
         <Circle cx={11} cy={10} r={7.5} stroke={color} strokeWidth={2.6} fill="none" />
-        <Circle cx={21} cy={10} r={7.5} stroke={C.accent} strokeWidth={2.6} fill="none" />
+        <Circle cx={21} cy={10} r={7.5} stroke={C.blue} strokeWidth={2.6} fill="none" />
       </Svg>
       <Text style={{ color, fontWeight: '900', fontSize: size, letterSpacing: -0.3 }}>linx</Text>
     </View>
@@ -112,7 +112,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
         <View style={{ paddingHorizontal: 20, marginTop: 14, gap: 4 }}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>{title}</Text>
           <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12 }}>{names.join(' × ')}</Text>
-          {count && !solo && <Text style={{ color: C.accent, fontSize: 11, fontWeight: '800' }}>{countText}</Text>}
+          {count && !solo && <Text style={{ color: C.blue, fontSize: 11, fontWeight: '800' }}>{countText}</Text>}
         </View>
       </View>
     );
@@ -143,7 +143,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
       </View>
     );
   } else {
-    const c = others[0]?.color ?? C.accent;
+    const c = others[0]?.color ?? C.blue;
     body = (
       <View style={[s.card, { backgroundColor: c, justifyContent: 'center' }]}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.25 }]} />

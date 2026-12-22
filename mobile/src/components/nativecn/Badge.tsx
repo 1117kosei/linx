@@ -33,7 +33,7 @@ const badgeTextVariants = cva("text-xs font-bold", {
       secondary: "text-secondary-foreground",
       destructive: "text-destructive-foreground",
       outline: "text-foreground",
-      gold: "text-gold",
+      gold: "text-[#8A5A00]",
     },
   },
   defaultVariants: {

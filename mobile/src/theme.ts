@@ -1,14 +1,18 @@
-/** Linx の色。黒の背景に、つながりの青を1色だけ */
+/** Linx の色。白い紙に黒い文字。色は写真と友達が持ってくる */
 export const C = {
-  bg: '#000000',
-  surface: '#15151B',
-  surface2: '#1D1D25',
-  line: '#2A2A33',
-  ink: '#F2F2F4',
-  muted: '#9A9AA3',
-  accent: '#7D92FF',
+  bg: '#FFFFFF',
+  surface: '#F6F6F4',
+  surface2: '#EDEDEA',
+  line: '#E3E3DF',
+  ink: '#111111',
+  muted: '#6D6D6B',
+  accent: '#111111',
   navy: '#1B2140',
   gold: '#F0A21A',
+  /** 白い背景の上に金色で文字を書くとき */
+  goldInk: '#8A5A00',
+  /** 暗いカードや夜空の上で使う、つながりの青 */
+  blue: '#7D92FF',
   skyTop: '#151B3D',
   skyBottom: '#07080F',
 };
