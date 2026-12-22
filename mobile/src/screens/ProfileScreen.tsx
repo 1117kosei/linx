@@ -115,7 +115,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 150, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingHorizontal: 16, paddingBottom: 190, gap: 12 }}>
         {/* ヘッダー: 左に友達追加、真ん中にロゴ、右に記念日と設定 */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
           <IconBtn label="友達を追加" onPress={() => nav.open({ kind: 'addFriend' })}>

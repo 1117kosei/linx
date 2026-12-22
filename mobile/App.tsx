@@ -1,16 +1,15 @@
 import './global.css';
 import { AddFriendScreen, NotifsScreen } from './src/screens/SocialScreens';
 import { EditProfileScreen, FriendProfileScreen } from './src/screens/ProfilePages';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { StoreProvider, useStore } from './src/store';
 import { C } from './src/theme';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
-import { NavCtx, useNav, type Nav, type Page, type Tab, PostButton } from './src/nav';
+import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
 import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
@@ -19,13 +18,12 @@ import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
 import ProfileScreen, { FriendListScreen, MyAnnivsScreen } from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
 import { ShareStory } from './src/screens/ShareStory';
-import AimToken from './src/components/AimToken';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Root />
       </StoreProvider>
     </SafeAreaProvider>
@@ -37,7 +35,6 @@ function Root() {
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const { toast, posts, shareId, setShareId } = useStore();
-  const insets = useSafeAreaInsets();
   const nav: Nav = {
     tab,
     setTab: (t) => { setPages([]); setTab(t); },
@@ -50,7 +47,7 @@ function Root() {
     <NavCtx.Provider value={nav}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flex: 1 }}>
-          {tab === 'today' && <TodayScreen />}
+          {tab === 'today' && <TodayScreen covered={linkOpen || !!shareId} />}
           {tab === 'chat' && <ChatListScreen />}
           {tab === 'me' && <ProfileScreen />}
           {page && (
@@ -68,8 +65,7 @@ function Root() {
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'remote')) && <TabBar />}
-        {tab === 'today' && !page && <AimToken bottom={Math.max(insets.bottom, 10) + 66 + 12} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'remote')) && <TabBar shoot={!page} />}
         {toast && <Toast text={toast} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
@@ -80,29 +76,7 @@ function Root() {
   );
 }
 
-const ICON: Record<Tab, (c: string) => React.ReactNode> = {
-  today: (c) => (
-    <>
-      <Circle cx={12} cy={12} r={4.2} stroke={c} strokeWidth={1.8} fill="none" />
-      <Path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
-    </>
-  ),
-  chat: (c) => (
-    <>
-      <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
-      <Path d="M8.5 9h7M8.5 12.5h4.5" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
-    </>
-  ),
-  me: (c) => (
-    <>
-      <Circle cx={12} cy={8.5} r={4} stroke={c} strokeWidth={1.8} fill="none" />
-      <Path d="M4 20c.8-4 4-6 8-6s7.2 2 8 6" stroke={c} strokeWidth={1.8} strokeLinecap="round" fill="none" />
-    </>
-  ),
-};
-const LABEL: Record<Tab, string> = { today: 'きょう', chat: 'チャット', me: 'プロフィール' };
-
-
+const LABEL: Record<Tab, string> = { today: '今日', chat: 'チャット', me: 'プロフィール' };
 
 /** Skyの星を長押しして始めた遠隔リンク（下タブの上に全画面で出す） */
 function RemoteFromSky({ id }: { id: string }) {
@@ -112,40 +86,27 @@ function RemoteFromSky({ id }: { id: string }) {
   return f ? <RemoteLink f={f} onClose={nav.back} /> : null;
 }
 
-function TabBar() {
+/** 下のタブは文字だけの3つ。その上に、いつでも撮れる黒いボタン（shoot=タブの画面にいるとき） */
+function TabBar({ shoot }: { shoot: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
-  // 選んでいるタブの印は輪。別のタブを押すと、輪がコロコロ転がってそこへ移動する
-  const xs = useRef<Partial<Record<Tab, number>>>({});
-  const x = useRef(new Animated.Value(-100)).current;
-  const placed = useRef(false);
-  const go = (t: Tab, now = false) => {
-    const to = xs.current[t];
-    if (to == null) return;
-    if (now || !placed.current) { x.setValue(to); placed.current = true; return; }
-    Animated.spring(x, { toValue: to, useNativeDriver: true, speed: 9, bounciness: 7 }).start();
-  };
-  useEffect(() => { go(tab); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const R = 30;
   const item = (t: Tab) => {
     const on = tab === t;
-    const col = on ? C.ink : C.muted;
     return (
-      <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab}
-        onLayout={(e) => { xs.current[t] = e.nativeEvent.layout.x + 32 - R / 2; if (t === tab) go(t, true); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
-        <Svg width={22} height={22} viewBox="0 0 24 24">{ICON[t](col)}</Svg>
-        <Text style={[s.tabText, { color: col, fontWeight: on ? '800' : '500' }]}>{LABEL[t]}</Text>
+      <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
+        <Text style={[s.tabText, on && { color: C.ink, fontWeight: '800' }]}>{LABEL[t]}</Text>
       </Pressable>
     );
   };
   return (
-    <View style={[s.barWrap, { paddingBottom: Math.max(insets.bottom, 10) }]} pointerEvents="box-none">
-      <View style={s.bar}>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 10.5, width: R, height: R, borderRadius: R / 2,
-          borderWidth: 2.5, borderColor: C.accent, borderStyle: 'dashed',
-          transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [0, 1000], outputRange: ['0deg', `${(1000 / (Math.PI * R)) * 360}deg`] }) }] }} />
+    <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      {shoot && (
+        <Pressable onPress={() => { fx.tap(); openLink(); }} style={({ pressed }) => [s.shoot, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+          <Text style={{ color: C.bg, fontSize: 16, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
+        </Pressable>
+      )}
+      <View style={s.tabs}>
         {item('today')}
-        <PostButton onPress={openLink} />
         {item('chat')}
         {item('me')}
       </View>
@@ -154,11 +115,9 @@ function TabBar() {
 }
 
 const s = StyleSheet.create({
-  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
-  bar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
-    backgroundColor: 'rgba(22,22,28,0.94)', borderColor: C.line, borderWidth: 1, borderRadius: 28, height: 66,
-  },
-  tab: { alignItems: 'center', justifyContent: 'center', gap: 3, width: 64, height: 60 },
-  tabText: { fontSize: 10 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg },
+  shoot: { height: 52, marginTop: 10, marginHorizontal: 20, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: 8 },
+  tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
+  tabText: { color: C.muted, fontSize: 13, fontWeight: '500' },
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LinkAvatar } from '../components/LinkAvatar';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { daysUntil, LinkRecord, longDate, shortDate } from '../data';
@@ -111,9 +112,10 @@ function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: 
   const go = (d: number) => { const n = index + d; if (n >= 0 && n < items.length) { fx.tap(); onIndex(n); } };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => onIndex(null)}>
+      <StatusBar style="light" />
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.94)', paddingTop: insets.top + 6, paddingBottom: insets.bottom + 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 46 }}>
-          <UIText className="text-sm text-muted-foreground">{index + 1} / {items.length}</UIText>
+          <UIText className="text-sm text-white/70">{index + 1} / {items.length}</UIText>
           <Pressable onPress={() => onIndex(null)} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: '#fff', fontSize: 26 }}>×</Text></Pressable>
         </View>
         <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -127,11 +129,11 @@ function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: 
         </View>
         <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 4 }}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>
-            <Text style={{ color: C.accent }}>{shortDate(x.dayOffset)}</Text>
-            <Text style={{ color: C.muted }}>  |  </Text>
+            <Text style={{ color: '#fff' }}>{shortDate(x.dayOffset)}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.5)' }}>  |  </Text>
             {x.title || 'きょうの投稿'}
           </Text>
-          <Sub>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
+          <Sub style={{ color: 'rgba(255,255,255,.65)' }}>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
         </View>
       </View>
     </Modal>

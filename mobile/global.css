@@ -2,27 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Linx の色（ダークのみ）。黒の背景に、つながりの青を1色だけ */
+/* Linx の色（ライトのみ）。白い紙に黒い文字 */
 @layer base {
   :root {
-    --background: 0 0% 0%;
-    --foreground: 240 9% 95%;
-    --card: 240 13% 9%;
-    --card-foreground: 240 9% 95%;
-    --popover: 240 13% 9%;
-    --popover-foreground: 240 9% 95%;
-    --primary: 230 100% 75%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 7%;
+    --card: 60 10% 96%;
+    --card-foreground: 0 0% 7%;
+    --popover: 60 10% 96%;
+    --popover-foreground: 0 0% 7%;
+    --primary: 0 0% 7%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 12% 13%;
-    --secondary-foreground: 240 9% 95%;
-    --muted: 240 12% 13%;
-    --muted-foreground: 240 4% 62%;
-    --accent: 240 12% 13%;
-    --accent-foreground: 240 9% 95%;
+    --secondary: 60 8% 92%;
+    --secondary-foreground: 0 0% 7%;
+    --muted: 60 8% 92%;
+    --muted-foreground: 60 1% 43%;
+    --accent: 60 8% 92%;
+    --accent-foreground: 0 0% 7%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 10% 18%;
-    --input: 240 10% 18%;
-    --ring: 230 100% 75%;
+    --border: 60 7% 88%;
+    --input: 60 7% 88%;
+    --ring: 0 0% 7%;
   }
 }

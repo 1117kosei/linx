@@ -294,6 +294,6 @@ const s = StyleSheet.create({
   bigRing: { position: 'absolute', width: 100, height: 100, borderRadius: 50, borderWidth: 12 },
   glow: { position: 'absolute', backgroundColor: C.accent },
   pulse: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: C.accent },
-  shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   shutterIn: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.accent },
 });

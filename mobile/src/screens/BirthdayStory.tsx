@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
@@ -65,6 +66,7 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
 
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: p.color, opacity: 0.28 }]} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: n === 0 ? '#2a1f05' : '#0b0d1f', opacity: 0.6 }]} />
@@ -89,7 +91,7 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
         <View style={{ flex: 1 }}>
           <View style={s.center} pointerEvents="none">
             {n === 0 && <Text style={{ fontSize: 34 }}>👑</Text>}
-            <Avatar f={p} size={140} ring={n === 0 ? C.gold : C.accent} />
+            <Avatar f={p} size={140} ring={n === 0 ? C.gold : C.blue} />
             <Text style={s.msg}>{n === 0 ? `${p.name}さん、今日が誕生日！` : `${p.name}さんの誕生日まで あと${n}日`}</Text>
             <Text style={{ color: '#dfe3ff', fontSize: 13 }}>
               {ws.length ? `${ws.length}人がお祝い中` : n === 0 ? 'まだお祝いが少なめです' : '寄せ書きは当日に届きます'}
@@ -125,7 +127,7 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
               </Pressable>
               <Input value={text} onChangeText={setText} placeholder={`${p.name}さんへ寄せ書き…`} className="flex-1 rounded-full"
                 onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onSubmitEditing={send} returnKeyType="send" maxLength={80} />
-              <Button onPress={send}><UIText>{n === 0 ? '送る' : '予約'}</UIText></Button>
+              <Button className="bg-white" onPress={send}><UIText className="text-black">{n === 0 ? '送る' : '予約'}</UIText></Button>
             </View>
           )}
         </View>

@@ -316,7 +316,7 @@ const s = StyleSheet.create({
   callBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 6, padding: 8, paddingLeft: 10, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.accent },
   hang: { backgroundColor: '#e5484d', borderRadius: 999, paddingVertical: 14, paddingHorizontal: 40, marginTop: 8 },
   glow: { position: 'absolute', width: 240, height: 170, borderRadius: 120, backgroundColor: C.accent },
-  shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   shutterIn: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.accent },
   farTag: { position: 'absolute', top: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
   farText: { color: '#fff', fontWeight: '800', fontSize: 12 },

@@ -1,60 +1,59 @@
-import { RemoteMark } from './RemoteLink';
-import { LinkAvatar } from '../components/LinkAvatar';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Measurable, useStore } from '../store';
-import { C, card } from '../theme';
+import Svg from 'react-native-svg';
+import { useStore } from '../store';
+import { C } from '../theme';
 import { chime, fx } from '../fx';
-import { agoText, daysUntil, Friend, ME, Post, Shape, SHAPE_LABEL, shortDate } from '../data';
-import { Avatar, AvatarPile, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
-import { PostButton, useNav } from '../nav';
+import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate, today } from '../data';
+import { Avatar, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
+import { AIM_SIZE, AimButton } from '../components/AimButton';
+import { DayNumber } from '../components/DayNumber';
+import { AddFriendGlyph, BellGlyph } from '../components/IconBtn';
+import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
-import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
-import { BirthdayStory } from './BirthdayStory';
-import { Badge } from '../components/nativecn/Badge';
 import { Sheet, SheetTitle } from '../components/nativecn/Sheet';
-import { AddFriendGlyph, BellGlyph, IconBtn } from '../components/IconBtn';
+import { BirthdayStory } from './BirthdayStory';
+import { RemoteMark } from './RemoteLink';
 
-export default function TodayScreen() {
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const PULL = 70;
+
+/** 日めくりのホーム: 今日の日付がいちばん大きく、その下に今日の写真が続く。covered=リンクやシェアの画面が前にある */
+export default function TodayScreen({ covered }: { covered: boolean }) {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
+  const t = today();
+  const date = `${t.getMonth() + 1}月${t.getDate()}日 ${WD[t.getDay()]}曜日`;
   // 寄せ書きを送った人は上から消す（その人のページで見られる）
   const wrote = (id: string) => (st.wishes[id] || []).some((w) => w.from === 'me');
   const stars = st.friends.filter((f) => daysUntil(f.month, f.day) === 0 && !wrote(f.id));
   const soon = st.friends
     .filter((f) => { const n = daysUntil(f.month, f.day); return n > 0 && n <= 2 && !wrote(f.id); })
     .sort((a, b) => daysUntil(a.month, a.day) - daysUntil(b.month, b.day));
-
-  // 画面でいちばん大きく見えている投稿を、＋の上のマークで送る先にする
-  const lay = useRef<Record<string, { y: number; h: number }>>({});
-  const scrollY = useRef(0), viewH = useRef(800);
-  const { setTarget, target } = st;
-  const pick = useCallback(() => {
-    const top = scrollY.current + 64, bottom = scrollY.current + viewH.current - 110;
-    let best: string | null = null, area = 0;
-    for (const [id, r] of Object.entries(lay.current)) {
-      const a = Math.min(bottom, r.y + r.h) - Math.max(top, r.y);
-      if (a > area) { area = a; best = id; }
-    }
-    // 画面の半分以上を占めている投稿だけが反応の的になる（なければ的なし＝投げるマークも出ない）
-    if (area < (bottom - top) * 0.5) best = null;
-    if (best !== target) setTarget(best);
-  }, [setTarget, target]);
-  useEffect(() => () => setTarget(null), [setTarget]);
   const people = [...stars, ...soon];
   // 開いた時点の並びを覚えておく（送って上から消えても、ストーリーの途中で順番がずれないように）
   const [story, setStoryState] = useState<{ list: typeof people; i: number } | null>(null);
-  const setStory = (i: number) => setStoryState({ list: people, i });
+  const setStory = (i: number) => { fx.tap(); setStoryState({ list: people, i }); };
+
+  const posts = st.posts.filter((p) => p.dayOffset === 0);
+  // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
+  const mine = posts.find((p) => p.from === 'me');
+  const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
+  const [ownOpen, setOwnOpen] = useState(false);
+  // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
+  const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
 
   // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（リンクの瞬間と同じ振動と音を小さく）
+  const scroll = useRef(new Animated.Value(0)).current;
+  const scrollY = useRef(0);
   const pull = useRef(new Animated.Value(0)).current;
   const open = useRef(new Animated.Value(0)).current;
   const busy = useRef(false);
-  const PULL = 70;
+  const show = st.show;
   const pr = useMemo(() => {
     const back = () => Animated.spring(pull, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(() => { busy.current = false; });
     return PanResponder.create({
@@ -72,170 +71,169 @@ export default function TodayScreen() {
         Animated.timing(open, { toValue: 0, duration: 260, delay: 120, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
           fx.snap();
           chime(1);
-          st.show('きょうを更新しました');
+          show('今日を更新しました');
           setTimeout(back, 450);
         });
       },
       onPanResponderTerminate: () => { open.setValue(0); back(); },
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [open, pull, show]);
+  const ring = (dir: 1 | -1) => (
+    <Animated.View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 4, borderColor: C.ink,
+      transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [-5 * dir, 14 * dir] }) }] }} />
+  );
+  const past = scroll.interpolate({ inputRange: [180, 230], outputRange: [0, 1], extrapolate: 'clamp' });
 
   return (
-    <View style={{ flex: 1 }} {...pr.panHandlers}>
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 6, left: 0, right: 0, alignItems: 'center',
-      opacity: pull.interpolate({ inputRange: [0, 24, PULL], outputRange: [0, 0.6, 1], extrapolate: 'clamp' }) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', height: 40 }}>
-        <Animated.View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 5, borderColor: C.ink,
-          transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [5, -14] }) }, { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-30deg'] }) }] }} />
-        <Animated.View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 5, borderColor: C.accent,
-          transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [-5, 14] }) }, { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '30deg'] }) }] }} />
-      </View>
-    </Animated.View>
-    <Animated.View style={{ flex: 1, transform: [{ translateY: pull }] }}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: 16, gap: 18 }}
-      scrollEventThrottle={32}
-      onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; pick(); }}
-      onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; pick(); }}>
-      {/* ヘッダー: 左に友達追加、真ん中にロゴ、右にお知らせ */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <IconBtn label="友達を追加" onPress={() => nav.open({ kind: 'addFriend' })}><AddFriendGlyph /></IconBtn>
-        <Logo />
-        <IconBtn label="お知らせ" dot={!st.notifSeen} onPress={() => { st.setNotifSeen(true); nav.open({ kind: 'notifs' }); }}><BellGlyph /></IconBtn>
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} {...pr.panHandlers}>
+      {/* ヘッダー: 大きな日付が上に隠れたら、まん中に小さな日付が出る */}
+      <View style={s.header}>
+        <Animated.View pointerEvents="none" style={[s.miniWrap, { opacity: past }]}><Text style={s.mini}>{shortDate(0)}</Text></Animated.View>
+        <View style={{ flex: 1 }}><Logo /></View>
+        <Pressable style={s.icon} onPress={() => { fx.tap(); nav.open({ kind: 'addFriend' }); }} accessibilityRole="button" accessibilityLabel="友達を追加">
+          <Svg width={24} height={24} viewBox="0 0 24 24"><AddFriendGlyph /></Svg>
+        </Pressable>
+        <Pressable style={s.icon} onPress={() => { fx.tap(); st.setNotifSeen(true); nav.open({ kind: 'notifs' }); }} accessibilityRole="button" accessibilityLabel="お知らせ">
+          <Svg width={24} height={24} viewBox="0 0 24 24"><BellGlyph /></Svg>
+          {!st.notifSeen && <View style={s.dot} />}
+        </Pressable>
       </View>
 
-      {/* 誕生日の人がいる日だけ出すカード（今日・明日・明後日）。押すと寄せ書きのストーリー */}
-      {stars.length > 0 && (() => {
-        const wishes = stars.reduce((t, f) => t + (st.wishes[f.id]?.length ?? 0), 0);
-        const allDone = stars.every((f) => (st.wishes[f.id] || []).some((w) => w.from === 'me'));
-        return (
-          <Pressable onPress={() => { fx.tap(); setStory(0); }} className="gap-3 rounded-[22px] border border-gold/40 bg-gold/10 p-4 active:opacity-80"
-            accessibilityLabel={`今日は${st.names(stars.map((f) => f.id))}の誕生日。押すと寄せ書きを送れます`}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View><Text style={{ position: 'absolute', top: -14, left: 8, zIndex: 2, fontSize: 16 }}>👑</Text><AvatarPile fs={stars} size={46} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: C.gold, fontSize: 12, fontWeight: '800' }}>今日が誕生日 🎂</Text>
-                <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{st.names(stars.map((f) => f.id))}</Text>
-                <Sub>{wishes ? `${wishes}人がお祝い中` : 'まだお祝いが少なめです'}</Sub>
-              </View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 58, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center',
+        opacity: pull.interpolate({ inputRange: [0, 24, PULL], outputRange: [0, 0.6, 1], extrapolate: 'clamp' }) }}>
+        {ring(-1)}{ring(1)}
+      </Animated.View>
+      <Animated.View style={{ flex: 1, transform: [{ translateY: pull }] }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 190 }} scrollEventThrottle={16}
+          onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; scroll.setValue(scrollY.current); }}>
+          <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+            <DayNumber day={t.getDate()} photo={own} hold={covered}
+              onPress={() => { fx.tap(); if (own) setOwnOpen(true); else nav.openLink(); }}
+              label={`${date}。押すと${own ? '今日の自分の写真を見る' : '今日を撮る'}`} />
+            {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
+            <View style={{ paddingTop: 20, paddingBottom: 22 }}>
+              <View style={s.row}><Text style={s.b}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text></View>
+              {stars.length > 0 && (
+                <BirthdayRow names={st.names(stars.map((f) => f.id))} when="今日" action="寄せ書き" onPress={() => setStory(0)} />
+              )}
+              {soon.map((f) => (
+                <BirthdayRow key={f.id} names={f.name} when={daysUntil(f.month, f.day) === 1 ? '明日' : '明後日'} action="予約" onPress={() => setStory(people.indexOf(f))} />
+              ))}
             </View>
-            <Button variant={allDone ? 'outline' : 'default'} className={allDone ? '' : 'bg-gold'} onPress={() => { fx.tap(); setStory(0); }}>
-              <UIText className={allDone ? '' : 'text-black'}>{allDone ? '✓ 寄せ書きを送りました' : '寄せ書きを送る'}</UIText>
-            </Button>
-          </Pressable>
-        );
-      })()}
-      {soon.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {soon.map((f) => {
-            const n = daysUntil(f.month, f.day), k = people.indexOf(f);
-            const wrote = (st.wishes[f.id] || []).some((w) => w.from === 'me');
-            return (
-              <Pressable key={f.id} onPress={() => { fx.tap(); setStory(k); }} className="flex-row items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-3.5 active:opacity-80"
-                accessibilityLabel={`${n === 1 ? '明日' : '明後日'}は${f.name}さんの誕生日。押すと寄せ書きを予約できます`}>
-                <Avatar f={f} size={28} />
-                <UIText className="text-sm font-bold">{n === 1 ? '明日' : '明後日'}は{f.name}の誕生日</UIText>
-                <UIText className="text-xs text-muted-foreground">{wrote ? '✓ 予約済み' : '寄せ書きを予約'}</UIText>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
-      {/* まだ今日1回も撮っていない日だけ出す。撮ったら消える（2回目以降は下の＋から） */}
-      {!st.postedToday && (
-        <>
-          <Text style={s.h}>きょうの投稿</Text>
-          <Pressable onPress={nav.openLink} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-4">
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
-              <Sub>スマホを重ねて振ると、みんなで同時に撮れます</Sub>
+          </View>
+          {posts.map((p) => <PostCard key={p.id} post={p} hint={p.id === hintId} />)}
+          {!posts.length && (
+            <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 6 }}>
+              <Text style={s.title}>まだ、まっさら</Text>
+              <Text style={[s.body, { color: C.muted }]}>会った人とリンクして撮ると、今日の写真がここに並びます</Text>
             </View>
-            <PostButton onPress={nav.openLink} small />
-          </Pressable>
-        </>
-      )}
+          )}
+        </ScrollView>
+      </Animated.View>
 
-      <Text style={s.h}>仲いい人の今日の投稿</Text>
-      {st.posts.filter((p) => p.dayOffset === 0).map((p) => (
-        <View key={p.id} onLayout={(e) => { lay.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; pick(); }}>
-          <PostCard post={p} />
-        </View>
-      ))}
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
-    </ScrollView>
-    </Animated.View>
+      <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
+        <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
+        <View style={{ height: 420, borderRadius: 14, overflow: 'hidden' }}>{own && <PhotoView photo={own} />}</View>
+        <Button size="lg" onPress={() => setOwnOpen(false)}><UIText>とじる</UIText></Button>
+      </Sheet>
     </View>
   );
 }
 
-function PostCard({ post }: { post: Post }) {
+function BirthdayRow({ names, when, action, onPress }: { names: string; when: string; action: string; onPress: () => void }) {
+  return (
+    <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} onPress={onPress} hitSlop={{ left: 20, right: 20 }} accessibilityRole="button"
+      accessibilityLabel={`${when}は${names}の誕生日。押すと寄せ書きを${action === '予約' ? '予約' : '送れます'}`}>
+      <Text style={[s.b, { flexShrink: 1 }]} numberOfLines={1}>{names}</Text>
+      <Text style={[s.sub, { flex: 1 }]}>{when}が誕生日</Text>
+      <Text style={s.b}>{action}</Text>
+    </Pressable>
+  );
+}
+
+const isMine = (p: Post) => p.from === 'me' || p.with.includes('me');
+
+/** 一緒に撮った写真を横に並べる: 2人は左右、3人は左1枚＋右2枚、4人は2×2。5人以上はいつもの並べ方 */
+function FeedPhoto({ photo }: { photo: Photo }) {
+  if (photo.kind !== 'composite' || photo.parts.length < 2 || photo.parts.length > 4) return <PhotoView photo={photo} />;
+  const [a, b, c, d] = photo.parts;
+  const cell = (p: Photo) => <View style={s.cell}><PhotoView photo={p} /></View>;
+  const col = (x: Photo, y?: Photo) => <View style={[s.cell, { gap: 2 }]}>{cell(x)}{y && cell(y)}</View>;
+  return <View style={s.pair}>{d ? <>{col(a, c)}{col(b, d)}</> : <>{col(a)}{col(b, c)}</>}</View>;
+}
+
+function PostCard({ post, hint }: { post: Post; hint: boolean }) {
   const st = useStore();
   const nav = useNav();
   const u = st.friend(post.from) as Friend;
-  const W = post.with.map(st.friend).filter((f): f is Friend => !!f);
-  const burst = useRef(new Animated.Value(0)).current;
-  const [burstShape, setBurstShape] = useState<Shape | null>(null);
+  const own = isMine(post);
+  const [size, setSize] = useState({ w: 393, h: 300 });
 
-  useEffect(() => {
-    const b = st.burst;
-    if (!b || b.postId !== post.id) return;
-    setBurstShape(b.shape);
+  // 投げたマーク: 右下のボタンから上の写真のまん中まで、回りながら大きくなって飛び、着いたら輪郭がはじけて消える
+  const [flying, setFlying] = useState<Shape | null>(null);
+  const [from, setFrom] = useState(0);
+  const fly = useRef(new Animated.Value(0)).current;
+  const burst = useRef(new Animated.Value(0)).current;
+  const toss = (pulled: number) => {
+    const shape = st.aim;
+    setFrom(pulled);
+    setFlying(shape);
+    fly.setValue(0);
     burst.setValue(0);
-    Animated.timing(burst, { toValue: 1, duration: 650, useNativeDriver: true }).start(() => setBurstShape(null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st.burst]);
+    fx.tap();
+    Animated.timing(fly, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => {
+      const prev = st.react(post.id, shape);
+      const L = SHAPE_LABEL[shape];
+      st.setAimTaught(true);
+      fx.pop();
+      chime(1);
+      st.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : `${st.names([post.from, ...post.with])}に${L}を送った！`);
+      Animated.timing(burst, { toValue: 1, duration: 520, useNativeDriver: true }).start(() => setFlying(null));
+    });
+  };
 
   return (
-    // インスタ/BeReal風: 写真は画面の横幅いっぱい（きょう画面の左右16pxの余白を打ち消す）。文字まわりだけ余白
-    <View style={{ marginHorizontal: -16, gap: 10 }}>
-      <View style={{ paddingHorizontal: 16, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          {W.length ? <AvatarPile fs={[u, ...W]} size={34} /> : <LinkAvatar f={u} size={36} />}
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.ink, fontWeight: '800' }}>{W.length ? `${u.name} × ${st.names(W.map((w) => w.id))}` : u.name}</Text>
-            {post.remote ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <RemoteMark size={12} /><Sub>とおくから ・ {agoText(post.minutesAgo)}</Sub>
-              </View>
-            ) : <Sub>{agoText(post.minutesAgo)}</Sub>}
-          </View>
-        </Pressable>
-        {(post.from === 'me' || post.with.includes('me')) && (
-          <Button variant="outline" size="sm" className="h-8 px-3" onPress={() => { fx.tap(); st.setShareId(post.id); }} accessibilityLabel="シェア">
-            <UIText className="text-xs">シェア</UIText>
-          </Button>
-        )}
-      </View>
-      <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>
-        <Text style={{ color: C.accent }}>{shortDate(post.dayOffset)}</Text>
-        <Text style={{ color: C.muted }}>  |  </Text>
-        {post.title || 'きょうの投稿'}
-      </Text>
-      {post.text ? <Text style={{ color: C.ink, lineHeight: 22 }}>{post.text}</Text> : null}
-      </View>
-      <Animated.View ref={(r) => { st.photoRefs.current[post.id] = r as unknown as Measurable | null; }}
-        style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' && !post.photo.side ? 3 / 4 : 4 / 3, overflow: 'hidden',
-          transform: [{ scale: burst.interpolate({ inputRange: [0, 0.15, 0.5, 1], outputRange: [1, 0.95, 1.01, 1] }) }] }}>
-        <PhotoView photo={post.photo} labels={post.photo.kind === 'composite' ? [u.name, ...W.map((w) => w.name)] : undefined} />
-        {burstShape && (
-          <Animated.View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center',
-              opacity: burst.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] }),
-              transform: [{ scale: burst.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.3, 1, 1.25] }) },
-                { rotate: burst.interpolate({ inputRange: [0, 1], outputRange: ['-30deg', '0deg'] }) }] }]}
-          >
-            <ShapeIcon shape={burstShape} size={240} color={C.accent} stroke={8} />
-          </Animated.View>
-        )}
+    <View style={{ marginBottom: 34 }}>
+      <Animated.View style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' && post.photo.parts.length > 4 ? 3 / 4 : 393 / 300, overflow: 'hidden',
+        transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [1, 0.96, 1.01, 1] }) }] }}
+        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        <FeedPhoto photo={post.photo} />
       </Animated.View>
-      <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8 }}>
-        <ReactionChain post={post} />
-        <Comments post={post} />
+      <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
+        <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={[s.sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...post.with])}</Text>
+          {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} /><Text style={s.sub}>とおくから</Text></View>}
+          <Text style={s.sub}>{agoText(post.minutesAgo)}</Text>
+        </Pressable>
+        <Text style={s.title}>{post.title || 'きょうの投稿'}</Text>
+        {post.text ? <Text style={s.body}>{post.text}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
+          <ReactionChain post={post} />
+          <Comments post={post} />
+          {own && (
+            <Pressable onPress={() => { fx.tap(); st.setShareId(post.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="シェア" style={{ marginLeft: 'auto' }}>
+              <Text style={s.b}>シェア</Text>
+            </Pressable>
+          )}
+        </View>
+        {!own && <AimButton post={post} hint={hint} onThrow={toss} style={{ position: 'absolute', right: 10, top: 14 }} />}
       </View>
+      {flying && (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size.w / 2 - 60, top: size.h / 2 - 60, width: 120, height: 120,
+          opacity: burst.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] }),
+          transform: [
+            { translateX: fly.interpolate({ inputRange: [0, 1], outputRange: [size.w / 2 - 10 - AIM_SIZE / 2, 0] }) },
+            { translateY: fly.interpolate({ inputRange: [0, 1], outputRange: [size.h / 2 + 14 + AIM_SIZE / 2 + from, 0] }) },
+            { scale: Animated.add(fly.interpolate({ inputRange: [0, 1], outputRange: [0.28, 1] }), burst.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] })) },
+            { rotate: fly.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
+          ] }}>
+          {/* 白い写真の上でも見えるように、黒いふちを後ろに敷く */}
+          <View style={{ position: 'absolute', opacity: 0.35 }}><ShapeIcon shape={flying} size={120} color="#000" stroke={9} fill /></View>
+          <View style={{ margin: 5 }}><ShapeIcon shape={flying} size={110} color="#fff" stroke={6} fill /></View>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -250,15 +248,15 @@ function ReactionChain({ post }: { post: Post }) {
   const chain = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {rs.length ? rs.map((r, i) => {
-        // 本人以外には色で誰か分からないよう、同じ色で出す（自分のだけ白）
-        const c = owner ? st.friend(r.who)?.color ?? C.accent : r.who === 'me' ? '#fff' : C.accent;
-        const icon = <ShapeIcon shape={r.shape} size={18} color={c} stroke={13} />;
+        // 本人以外には色で誰か分からないよう、同じ色で出す（自分のだけ塗りつぶし）
+        const c = owner ? st.friend(r.who)?.color ?? C.accent : C.ink;
+        const icon = <ShapeIcon shape={r.shape} size={17} color={c} stroke={11} fill={r.who === 'me'} />;
         return r.who === 'me' && !owner ? (
           <Pressable key={i} style={{ marginRight: -3 }} onPress={() => { fx.tap(); st.cancelReaction(post.id); st.show(`${SHAPE_LABEL[r.shape]}を取り消しました`); }}
             accessibilityLabel={`自分の${SHAPE_LABEL[r.shape]}を取り消す`}>{icon}</Pressable>
         ) : <View key={i} style={{ marginRight: -3 }}>{icon}</View>;
-      }) : <ShapeIcon shape="heart" size={18} color={C.line} stroke={13} />}
-      <Text style={{ color: C.ink, fontWeight: '800', marginLeft: 10 }}>{post.reactions.length}</Text>
+      }) : <ShapeIcon shape="heart" size={17} color={C.muted} stroke={11} />}
+      <Text style={{ color: C.ink, fontSize: 13, marginLeft: 8 }}>{post.reactions.length}</Text>
       {owner && post.reactions.length > 0 && <Sub style={{ marginLeft: 8 }}>だれから？ ›</Sub>}
     </View>
   );
@@ -286,7 +284,7 @@ function ReactionChain({ post }: { post: Post }) {
   );
 }
 
-/** コメント: 新しい2件だけ見せて、押すと下から全部＋書く欄 */
+/** コメント: 件数だけ見せて、押すと下から全部＋書く欄 */
 function Comments({ post }: { post: Post }) {
   const st = useStore();
   const [open, setOpen] = useState(false);
@@ -300,17 +298,10 @@ function Comments({ post }: { post: Post }) {
     st.addComment(post.id, t);
     setText('');
   };
-  const line = (c: { id: string; who: string; text: string }) => (
-    <Text key={c.id} style={{ color: C.ink, lineHeight: 20 }} numberOfLines={2}>
-      <Text style={{ fontWeight: '800' }}>{who(c.who)}</Text>  {c.text}
-    </Text>
-  );
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={{ gap: 4 }} accessibilityLabel={`コメント${cs.length}件を見る・書く`}>
-        {cs.length > 2 && <Sub>コメント{cs.length}件をすべて見る</Sub>}
-        {cs.slice(-2).map(line)}
-        <Sub>{cs.length ? 'コメントする…' : 'コメントを追加…'}</Sub>
+      <Pressable onPress={() => { fx.tap(); setOpen(true); }} hitSlop={10} accessibilityLabel={`コメント${cs.length}件を見る・書く`}>
+        <Text style={s.sub}>コメント{cs.length || ''}</Text>
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <SheetTitle>コメント</SheetTitle>
@@ -336,5 +327,16 @@ function Comments({ post }: { post: Post }) {
 }
 
 const s = StyleSheet.create({
-  h: { color: C.ink, fontSize: 18, fontWeight: '800', marginTop: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', height: 46, paddingLeft: 20, paddingRight: 10, backgroundColor: C.bg, zIndex: 2 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ff4d5e' },
+  miniWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  mini: { color: C.ink, fontSize: 18, fontWeight: '700', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  b: { color: C.ink, fontSize: 15, fontWeight: '700' },
+  sub: { color: C.muted, fontSize: 13 },
+  title: { color: C.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.5 },
+  body: { color: C.ink, fontSize: 15, lineHeight: 24 },
+  pair: { flex: 1, flexDirection: 'row', gap: 2 },
+  cell: { flex: 1, overflow: 'hidden' },
 });
