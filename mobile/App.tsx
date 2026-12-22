@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { StoreProvider, useStore } from './src/store';
 import { C } from './src/theme';
 import { fx } from './src/fx';
@@ -13,7 +13,6 @@ import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab, PostButton } from './src/nav';
 import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
-import SkyScreen from './src/screens/SkyScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
@@ -52,7 +51,7 @@ function Root() {
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flex: 1 }}>
           {tab === 'today' && <TodayScreen />}
-          {tab === 'sky' && <SkyScreen />}
+          {tab === 'cal' && <CalendarScreen asTab />}
           {tab === 'chat' && <ChatListScreen />}
           {tab === 'me' && <ProfileScreen />}
           {page && (
@@ -89,7 +88,12 @@ const ICON: Record<Tab, (c: string) => React.ReactNode> = {
       <Path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
     </>
   ),
-  sky: (c) => <Path d="M12 3.5l2.2 5.1 5.3.4-4 3.6 1.2 5.3L12 15.1l-4.7 2.8 1.2-5.3-4-3.6 5.3-.4z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />,
+  cal: (c) => (
+    <>
+      <Rect x={3.5} y={5} width={17} height={15.5} rx={3} stroke={c} strokeWidth={1.8} fill="none" />
+      <Path d="M3.5 10h17M8 3v4M16 3v4" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
+    </>
+  ),
   chat: (c) => (
     <>
       <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
@@ -103,7 +107,7 @@ const ICON: Record<Tab, (c: string) => React.ReactNode> = {
     </>
   ),
 };
-const LABEL: Record<Tab, string> = { today: 'きょう', sky: 'Sky', chat: 'チャット', me: 'プロフィール' };
+const LABEL: Record<Tab, string> = { today: 'きょう', cal: 'カレンダー', chat: 'チャット', me: 'プロフィール' };
 
 
 
@@ -148,7 +152,7 @@ function TabBar() {
           borderWidth: 2.5, borderColor: C.accent, borderStyle: 'dashed',
           transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [0, 1000], outputRange: ['0deg', `${(1000 / (Math.PI * R)) * 360}deg`] }) }] }} />
         {item('today')}
-        {item('sky')}
+        {item('cal')}
         <PostButton onPress={openLink} />
         {item('chat')}
         {item('me')}

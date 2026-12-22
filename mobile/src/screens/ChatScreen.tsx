@@ -12,7 +12,7 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Separator } from '../components/nativecn/Separator';
 import RemoteLink from './RemoteLink';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { fx } from '../fx';
 
 export function ChatListScreen() {
@@ -44,6 +44,7 @@ export function ChatListScreen() {
 
 export function ChatRoomScreen({ id }: { id: string }) {
   const st = useStore();
+  const nav = useNav();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [calling, setCalling] = useState(false);
@@ -54,6 +55,16 @@ export function ChatRoomScreen({ id }: { id: string }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PageHead title={f.name} right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        {/* これまでの思い出（いっしょに撮った写真）を見返す */}
+        <Pressable onPress={() => { fx.tap(); nav.open({ kind: 'memories', id }); }} accessibilityLabel={`${f.name}との思い出を見る`}
+          style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 })}>
+          <Svg width={19} height={19} viewBox="0 0 24 24">
+            <Rect x={3.5} y={4.5} width={17} height={15} rx={3} stroke={C.ink} strokeWidth={1.9} fill="none" />
+            <Circle cx={9} cy={9.5} r={1.8} fill={C.ink} />
+            <Path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" stroke={C.ink} strokeWidth={1.9} fill="none" strokeLinejoin="round" />
+          </Svg>
+        </Pressable>
         <Pressable
           onPress={() => {
             const why = st.remoteBlock(id); if (why) { st.show(why); return; }
@@ -68,6 +79,7 @@ export function ChatRoomScreen({ id }: { id: string }) {
             <Path fill={st.remoteBlock(id) ? C.muted : '#fff'} d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" />
           </Svg>
         </Pressable>
+        </View>
       } />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>
         {ms.map((m) => (
