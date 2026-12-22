@@ -3,6 +3,7 @@
 本番のコード（ルートの `index.html` と `mobile/`）とは独立したページです。データはダミーで、サーバーも使いません。
 
 - `index.html` 案を並べて触れるページ（Cは候補から外したので載せていない）
+- `h.html` 4 輪 / `i.html` 5 糸 / `j.html` 6 重なり（シンプルにけずった案）
 - `e.html` 1 鎖 / `f.html` 2 ひとふで / `g.html` 3 割印（オリジナル感を強めた案）
 - `a.html` Minimal / `b.html` Social / `c.html` Premium / `d.html` Modern
 - `core.js` 共通の中身とふるまい（`mobile/src/data.ts` のダミーデータと同じ内容。日付は 12.22 に固定）

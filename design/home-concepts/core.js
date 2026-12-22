@@ -102,7 +102,7 @@ function wire() {
       sheet(`<h2>コメント</h2><div class="cl">${p.cm.map(([w, x]) => `<div>${av(w)}<span><b>${F[w].n}</b>${esc(x)}</span></div>`).join('') || '<p>まだコメントはありません</p>'}</div><textarea id="cm-text" placeholder="コメントを書く…" aria-label="コメント"></textarea><button class="main" data-csend="${p.id}">送る</button>`);
     } else if ((b = on('[data-csend]'))) {
       const v = $('#cm-text').value.trim(); if (!v) return;
-      const p = post(b.dataset.csend); p.cm.push(['me', v]); $(`[data-cm="${p.id}"]`).innerHTML = cmIn(p); shut();
+      const p = post(b.dataset.csend); p.cm.push(['me', v]); const c = $(`[data-cm="${p.id}"]`); c.innerHTML = c.classList.contains('sub') ? `コメント${p.cm.length}` : cmIn(p); shut();
     } else if ((b = on('[data-link]'))) { b.classList.add('in'); setTimeout(() => { LINK(); b.classList.remove('in'); }, 260); }
     else if ((b = on('[data-tab]'))) b.dataset.tab === 'today' ? scrollTo({ top: 0, behavior: 'smooth' }) : toast('この比較ページで動くのはホーム画面だけです');
     else if (on('[data-top]')) toast('この比較ページで動くのはホーム画面だけです');

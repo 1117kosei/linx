@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム画面案</title>
-<meta name="claude:search" content="Linxのホーム画面デザイン6案（鎖、ひとふで、割印、ミニマル、ソーシャル、モダン）を並べ、同じ内容のまま実際に触って比べるページ。デザインコンペ、モックアップ比較。">
+<meta name="claude:search" content="Linxのホーム画面デザイン9案（輪、糸、重なり、鎖、ひとふで、割印、ミニマル、ソーシャル、モダン）を並べ、同じ内容のまま実際に触って比べるページ。デザインコンペ、モックアップ比較。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
 <style>
@@ -20,13 +20,19 @@ dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-hei
 dialog button{position:absolute;right:12px;bottom:200px;z-index:2;background:#171717;color:#fff;margin:0;box-shadow:0 2px 14px #0006}
 @media(max-width:1000px){main{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:24px;padding-bottom:28px}section{flex:0 0 min(78vw,330px);scroll-snap-align:start}}
 </style></head><body>
-<header><h1>Linx ホーム画面案</h1><p>どれも同じ内容で、画面の中は実際に動きます。スクロールしたり、ハートを下に引っぱって離したりして比べてください。写真は今のアプリのお試し用です。</p></header>
+<header><h1>Linx ホーム画面案</h1><p>上の3つが新しいシンプルな案です。どの画面も中は実際に動きます。スクロールしたり、ハートを下に引っぱって離したりして比べてください。写真は今のアプリのお試し用です。</p></header>
+<main>
+<section><div class="scr"><iframe src="h.html" title="4 輪"></iframe></div><h2>4：輪</h2><p>画面にあるのは「今日の輪」1つだけ。弧の1本が友達の投稿1つで、下のすき間が自分の分です。</p><p class="try">青いボタンから「撮ったことにする」を押すと、輪が閉じます。写真は横にはらうと次へ進みます。</p><button data-f="h.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="i.html" title="5 糸"></iframe></div><h2>5：糸</h2><p>まん中の糸1本だけ。2人の写真も名前も、糸をはさんで左右に向き合います。</p><p class="try">糸に通った玉がハートです。下に引っぱって離すと送れます。</p><button data-f="i.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="j.html" title="6 重なり"></iframe></div><h2>6：重なり</h2><p>黒い画面に、重なる2つの丸い写真とタイトルだけ。ロゴの形がそのまま投稿になります。</p><p class="try">白く重なったところがハートのボタンです。</p><button data-f="j.html">大きく触る</button></section>
+</main>
+<header class="old"><h2>オリジナル感を強めた案</h2></header>
 <main>
 <section><div class="scr"><iframe src="e.html" title="1 鎖"></iframe></div><h2>1：鎖</h2><p>今日の投稿が1つずつ鎖の輪になり、上から下まで本当にかみ合ってつながります。</p><p class="try">一番上の輪だけ、まだ開いています。今日だれかと撮ると、この輪が閉じる想定です。</p><button data-f="e.html">大きく触る</button></section>
 <section><div class="scr"><iframe src="f.html" title="2 ひとふで"></iframe></div><h2>2：ひとふで</h2><p>ロゴから出た1本の線が、ケーキ、撮るボタンの輪、写真のふち、ハートを描きながら最後まで切れずに続きます。</p><p class="try">線が描いたハートを下に引っぱって離すと送れます。</p><button data-f="f.html">大きく触る</button></section>
 <section><div class="scr"><iframe src="g.html" title="3 割印"></iframe></div><h2>3：割印</h2><p>友達は1人1つの「しるし」を持ちます。いっしょに撮ると、写真の境目に2人のしるしを重ねた印が押されます。</p><p class="try">印の形は組み合わせごとに変わります。右端の半分の輪は、相手を待っている自分のしるしです。</p><button data-f="g.html">大きく触る</button></section>
 </main>
-<header class="old"><h2>前回の案</h2></header>
+<header class="old"><h2>最初の案</h2></header>
 <main>
 <section><div class="scr"><iframe src="a.html" title="A Minimal"></iframe></div><h2>A：Minimal</h2><p>線も箱も使わず、文字の大きさと余白だけで順番を作りました。青は押せる場所にだけ使います。</p><p class="try">一番上の大きな文字が、そのまま撮るボタンです。</p><button data-f="a.html">大きく触る</button></section>
 <section><div class="scr"><iframe src="b.html" title="B Social"></iframe></div><h2>B：Social</h2><p>友達の写真が画面の主役です。いっしょに撮った相手の写真は小窓で重なり、コメントは吹き出しで並びます。</p><p class="try">小窓を押すと、大きい写真と入れ替わります。</p><button data-f="b.html">大きく触る</button></section>
