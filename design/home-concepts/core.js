@@ -16,8 +16,8 @@ const POSTS = [
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const post = (id) => POSTS.find((p) => p.id === id);
-const img = (p, i) => `photos/s${p.s}_${i}.jpg`;
-const ago = (m) => (m < 60 ? `${m}分前` : `${Math.floor(m / 60)}時間前`);
+const img = (p, i) => (p.src ? p.src[i] : `photos/s${p.s}_${i}.jpg`);
+const ago = (m) => (m <= 0 ? 'たった今' : m < 60 ? `${m}分前` : `${Math.floor(m / 60)}時間前`);
 const names = (p) => (p.who.length > 1 ? `${F[p.who[0]].n} × ${p.who.slice(1).map((w) => F[w].n).join('・')}` : F[p.who[0]].n);
 const av = (id) => `<i class="av" style="--c:${F[id].c}">${F[id].n[0]}</i>`;
 const pile = (ids) => `<span class="pile">${ids.map(av).join('')}</span>`;
@@ -103,7 +103,7 @@ function wire() {
     } else if ((b = on('[data-csend]'))) {
       const v = $('#cm-text').value.trim(); if (!v) return;
       const p = post(b.dataset.csend); p.cm.push(['me', v]); const c = $(`[data-cm="${p.id}"]`); c.innerHTML = c.classList.contains('sub') ? `コメント${p.cm.length}` : cmIn(p); shut();
-    } else if ((b = on('[data-link]'))) { b.classList.add('in'); setTimeout(() => { LINK(); b.classList.remove('in'); }, 260); }
+    } else if ((b = on('[data-link]'))) { b.classList.add('in'); setTimeout(() => { (self.onLink || LINK)(); b.classList.remove('in'); }, 260); }
     else if ((b = on('[data-tab]'))) b.dataset.tab === 'today' ? scrollTo({ top: 0, behavior: 'smooth' }) : toast('この比較ページで動くのはホーム画面だけです');
     else if (on('[data-top]')) toast('この比較ページで動くのはホーム画面だけです');
   });

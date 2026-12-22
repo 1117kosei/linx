@@ -1,0 +1,5 @@
+.num{position:relative;display:block;cursor:pointer;width:max-content;transition:color .01s .7s}
+.num::after{content:attr(data-n);position:absolute;inset:0;padding:inherit;color:transparent;background:var(--ph) var(--bp,center)/cover no-repeat;-webkit-background-clip:text;background-clip:text;opacity:0}
+.num.has{color:transparent!important}.num.has::after{opacity:1;transition:opacity .7s}
+.own{position:relative;display:block;text-align:center;padding:14px;border-radius:var(--rad);background:var(--si);font-weight:700;font-size:16px;cursor:pointer}.own input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.own:focus-within{outline:2px solid}
+.mineph{height:min(52vh,440px);border-radius:10px;overflow:hidden}
