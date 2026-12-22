@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案7 写真だけ</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。1つの投稿の写真が画面いっぱいに広がり、縦に1枚ずつめくる、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 輪は使わない。書体は1つ、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px;background:var(--bg)}.snap{display:none}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 15px/1.6 "Zen Kaku Gothic New",sans-serif}
+header{display:flex;align-items:center;height:46px;padding:0 10px 0 20px}header .logo{margin-right:auto}header button{width:44px;height:44px;display:grid;place-items:center}
+.sub{font-size:13px;color:var(--g)}.chain{gap:1px}.chain .ic{width:17px}.chain b{font-weight:500;margin-left:5px}
+.more{display:flex;gap:16px;align-items:center}.more .cm{width:auto}
+.bd{display:flex;align-items:baseline;width:100%;gap:10px}.bd b{font-weight:700}.bd .wl{margin-left:auto;font-weight:700}
+.go{display:flex;align-items:center;justify-content:center;width:353px;height:52px;margin:0 20px;border-radius:14px;background:var(--mb);color:var(--mf);font-weight:700}
+nav{padding:2px 8px 0}nav button[data-tab]{font-size:13px;color:var(--g);min-width:66px}nav [aria-current]{color:var(--ink)!important;font-weight:700}
+/* 写真だけ: 1画面に1投稿。写真が画面いっぱいで、文字は写真の上に少しだけ */
+:root{--bg:#000;--ink:#fff;--g:#9b9ba1;--l1:#fff;--l2:#fff;--fly:#fff;--tb:#fff;--tf:#000;--sb:#1a1a1c;--sf:#fff;--si:#29292c;--sr:24px;--rad:14px;--mb:#fff;--mf:#000}
+html{scroll-snap-type:y mandatory}.top{position:fixed;left:50%;translate:-50%;width:393px}
+article{position:relative;height:calc(var(--vh) - 134px);scroll-snap-align:start;overflow:hidden}
+.ph{position:absolute;inset:0;display:grid;gap:2px}.ph div{position:relative;overflow:hidden}.ph img{position:absolute;inset:0}.ph.n4{grid-template-columns:1fr 1fr}
+article::before,article::after{content:"";position:absolute;left:0;right:0;z-index:1;pointer-events:none}article::before{top:0;height:210px;background:linear-gradient(#0009,#0000)}article::after{bottom:0;height:320px;background:linear-gradient(#0000,#000c)}
+.bds{position:absolute;z-index:3;left:20px;right:20px;top:106px;display:grid;gap:5px}.bds small{font-size:13px}
+.tx{position:absolute;z-index:2;left:20px;right:20px;bottom:18px;padding-right:62px}.tx h3{font-size:36px;font-weight:700;line-height:1.25;letter-spacing:-.02em}.tx .sub{color:#fff}.tx .more{margin-top:7px}
+.aim{position:absolute;right:-8px;bottom:-6px;width:60px;height:60px}.aim .ic{width:38px;height:38px}
+.dock{height:134px;padding-top:10px}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { const z = innerWidth <= 430 ? innerWidth / 393 : 1, s = document.documentElement.style; s.zoom = z; s.setProperty("--vh", innerHeight / z + "px"); }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+$('#app').innerHTML = `<div class="top">${STATUS}<header>${LOGO}<button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+${POSTS.map((p, k) => `<article aria-label="仲いい人の今日の投稿"><div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"></div>`).join('')}</div>
+${k ? '' : `<div class="bds"><button class="bd" data-wish="today"><b>さくら・りく</b><small>今日が誕生日</small><span class="wl">寄せ書き</span></button><button class="bd" data-wish="haruto"><b>はると</b><small>明後日が誕生日</small><span class="wl">予約</span></button></div>`}
+<div class="tx"><div class="sub">${names(p)}　${ago(p.ago)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}<div class="more">${chain(p)}<button class="cm sub" data-cm="${p.id}">コメント${p.cm.length || ''}</button></div>${aim(p)}</div></article>`).join('')}
+<div style="height:134px"></div><div class="dock"><button class="go" data-link>今日会った人とリンクして撮る</button>${tabs('', false)}</div>`;
+wire();
+</script></body></html>

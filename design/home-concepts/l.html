@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案8 題名だけ</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。今日の投稿の題名が大きな文字で並び、押すと写真が開く、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 輪は使わない。書体は1つ、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px;background:var(--bg)}.snap{display:none}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 15px/1.6 "Zen Kaku Gothic New",sans-serif}
+header{display:flex;align-items:center;height:46px;padding:0 10px 0 20px}header .logo{margin-right:auto}header button{width:44px;height:44px;display:grid;place-items:center}
+.sub{font-size:13px;color:var(--g)}.chain{gap:1px}.chain .ic{width:17px}.chain b{font-weight:500;margin-left:5px}
+.more{display:flex;gap:16px;align-items:center}.more .cm{width:auto}
+.bd{display:flex;align-items:baseline;width:100%;gap:10px}.bd b{font-weight:700}.bd .wl{margin-left:auto;font-weight:700}
+.go{display:flex;align-items:center;justify-content:center;width:353px;height:52px;margin:0 20px;border-radius:14px;background:var(--mb);color:var(--mf);font-weight:700}
+nav{padding:2px 8px 0}nav button[data-tab]{font-size:13px;color:var(--g);min-width:66px}nav [aria-current]{color:var(--ink)!important;font-weight:700}
+/* 題名だけ: 今日のことが大きな文字で並ぶ。押した題名だけ写真が開く */
+:root{--bg:#fff;--ink:#111;--g:#74747a;--l1:#111;--l2:#111;--fly:#111;--tb:#111;--tf:#fff;--sb:#fff;--sf:#111;--si:#f2f2f4;--sr:24px;--rad:14px;--mb:#111;--mf:#fff}
+body{padding-bottom:160px}main{padding:14px 20px 0}
+.t{display:block;width:100%;font-size:34px;font-weight:700;line-height:1.36;letter-spacing:-.03em;color:#9c9ca2;transition:color .2s}
+.bd{align-items:center}.bd .t{width:auto;color:var(--ink)}.bd .r{margin-left:auto;text-align:right;line-height:1.4}.bd .wl{display:block;margin:0}
+.on .t{color:var(--ink)}hr{border:0;height:26px}
+.in{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.2,.8,.2,1);visibility:hidden}.on .in{grid-template-rows:1fr;visibility:visible}.in>div{overflow:hidden}
+.ph{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:226px;margin:8px 0 10px;border-radius:14px;overflow:hidden}.ph div{position:relative;overflow:hidden}.ph img{position:absolute;inset:0}.ph.n3{grid-template-columns:repeat(3,1fr)}
+.tx{position:relative;padding:0 56px 16px 0}.tx .more{margin-top:3px}.aim{position:absolute;right:-10px;top:-4px;width:56px;height:56px}.aim .ic{width:34px;height:34px}
+.dock{padding-top:10px}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { const z = innerWidth <= 430 ? innerWidth / 393 : 1, s = document.documentElement.style; s.zoom = z; s.setProperty("--vh", innerHeight / z + "px"); }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+$('#app').innerHTML = `<div class="top" style="background:#fff">${STATUS}<header>${LOGO}<button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<main><button class="bd" data-wish="today"><span class="t">さくら・りく</span><span class="r"><span class="sub">今日が誕生日</span><span class="wl">寄せ書き</span></span></button><button class="bd" data-wish="haruto"><span class="t">はると</span><span class="r"><span class="sub">明後日が誕生日</span><span class="wl">予約</span></span></button><hr>
+${POSTS.map((p, k) => `<article class="${k ? '' : 'on'}"><button class="t" data-open aria-expanded="${!k}">${p.title}</button><div class="in"><div><div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"></div>`).join('')}</div>
+<div class="tx"><div class="sub">${names(p)}　${ago(p.ago)}</div>${p.text ? `<p>${p.text}</p>` : ''}<div class="more">${chain(p)}<button class="cm sub" data-cm="${p.id}">コメント${p.cm.length || ''}</button></div>${aim(p)}</div></div></div></article>`).join('')}</main>
+<div class="dock"><button class="go" data-link>今日会った人とリンクして撮る</button>${tabs('', false)}</div>`;
+wire();
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b) return; const a = b.parentElement, was = a.classList.contains('on'); $$('article').forEach((x) => { x.classList.remove('on'); $('.t', x).ariaExpanded = false; }); if (!was) { a.classList.add('on'); b.ariaExpanded = true; } });
+</script></body></html>
