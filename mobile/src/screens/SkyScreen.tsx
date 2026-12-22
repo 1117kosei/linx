@@ -1,14 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { REMOTE_UNLOCK, useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
 import { daysUntil, Friend, LinkRecord, longDate, rng } from '../data';
 import { Avatar, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
+import * as ImagePicker from 'expo-image-picker';
 import { Button } from '../components/nativecn/Button';
+import { Text as UIText } from '../components/nativecn/Text';
+import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 
@@ -47,6 +50,21 @@ export default function SkyScreen() {
   // 星の長押し: holding=押している人、armed=長押しが決まった（離すと電話）
   const [holding, setHolding] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
+  const [bgOpen, setBgOpen] = useState(false);
+  // 背景を自分の写真にする（カメラロールから）
+  const pickBg = async () => {
+    fx.tap();
+    try {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) { st.show('写真へのアクセスを許可してください'); return; }
+      }
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!r.canceled && r.assets[0]) { st.setSkyBg(r.assets[0].uri); setBgOpen(false); st.show('Skyの背景を変えました'); }
+    } catch {
+      st.show('写真をえらべませんでした');
+    }
+  };
   // 星空の大きさ: 画面より縦横に広く。位置は k 倍、星の丸は sk 倍（大きくなりすぎないように）
   const win = useWindowDimensions();
   const k = Math.max((win.width * 1.7) / W, (win.height * 1.25) / H), sk = Math.min(k, 1.5);
@@ -113,6 +131,12 @@ export default function SkyScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.skyBottom }}>
+      {st.skyBg && (
+        <>
+          <Image source={{ uri: st.skyBg }} resizeMode="cover" style={StyleSheet.absoluteFill} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
+        </>
+      )}
       {/* 星空は画面より広く、縦横にスクロールして見わたす。開いたときは自分が真ん中 */}
       <ScrollView ref={vRef} style={{ flex: 1 }} onContentSizeChange={center} showsVerticalScrollIndicator={false} bounces={false}>
         <ScrollView ref={hRef} horizontal showsHorizontalScrollIndicator={false} bounces={false} onContentSizeChange={center}>
@@ -124,7 +148,7 @@ export default function SkyScreen() {
                   <Stop offset="1" stopColor={C.skyBottom} />
                 </RadialGradient>
               </Defs>
-              <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />
+              {!st.skyBg && <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />}
               {bg.map((b, i) => <Circle key={i} cx={b.x} cy={b.y} r={b.r * z * 1.3} fill="#fff" opacity={b.o} />)}
               {pairs.map(([a, b], i) => (
                 <Line key={`p${i}`} x1={pos[a].x} y1={pos[a].y} x2={pos[b].x} y2={pos[b].y} stroke="#fff" strokeWidth={z} strokeDasharray={`${3 * z} ${4 * z}`} opacity={0.35} />
@@ -180,6 +204,13 @@ export default function SkyScreen() {
             <Text style={[{ color: C.ink, fontSize: 22, fontWeight: '800' }, s.shadow]}>あなたの<Text style={{ color: C.accent, fontWeight: '900' }}> Sky</Text></Text>
             <Sub style={s.shadow}>{D.length ? `${D.length}人とリンクしています` : 'リンクして撮った人が星になります'}</Sub>
           </View>
+          <Pressable style={[s.round, { marginRight: 8 }]} onPress={() => { fx.tap(); setBgOpen(true); }} accessibilityLabel="Skyの背景を変える">
+            <Svg width={20} height={20} viewBox="0 0 24 24">
+              <Rect x={3.5} y={4.5} width={17} height={15} rx={3} stroke={C.ink} strokeWidth={1.9} fill="none" />
+              <Circle cx={9} cy={9.5} r={1.8} fill={C.ink} />
+              <Path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" stroke={C.ink} strokeWidth={1.9} fill="none" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
           <Pressable style={s.round} onPress={() => { fx.tap(); nav.open({ kind: 'calendar' }); }} accessibilityLabel="カレンダーを開く">
             <Svg width={20} height={20} viewBox="0 0 24 24">
               <Rect x={3.5} y={5} width={17} height={15.5} rx={3} stroke={C.ink} strokeWidth={1.9} fill="none" />
@@ -190,6 +221,15 @@ export default function SkyScreen() {
           </Pressable>
         </View>
       </View>
+
+      <Sheet open={bgOpen} onClose={() => setBgOpen(false)}>
+        <SheetTitle>Skyの背景</SheetTitle>
+        <SheetDescription>好きな写真を夜空のかわりに後ろに置けます（自分だけに見えます）</SheetDescription>
+        <View style={{ gap: 10, marginTop: 12 }}>
+          <Button onPress={pickBg}><UIText>写真をえらぶ</UIText></Button>
+          {st.skyBg && <Button variant="outline" onPress={() => { fx.tap(); st.setSkyBg(null); setBgOpen(false); st.show('いつもの夜空にもどしました'); }}><UIText>いつもの夜空にもどす</UIText></Button>}
+        </View>
+      </Sheet>
 
       {/* 下: 長押し中の案内（いないときは使い方） */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(insets.bottom, 10) + 84, alignItems: 'center' }}>

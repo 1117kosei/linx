@@ -15,6 +15,9 @@ type Store = {
   wishes: Record<string, Wish[]>;
   /** プロフィールのピン留め（'a:記念日id' か 'p:投稿id'、最大6個） */
   pins: string[];
+  /** Skyの背景に使う自分の写真（null=いつもの夜空） */
+  skyBg: string | null;
+  setSkyBg: (uri: string | null) => void;
   togglePin: (key: string) => boolean;
   addWish: (to: string, stamp: string, text: string) => void;
   friend: (id: string) => Friend | undefined;
@@ -73,6 +76,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [chats, setChats] = useState(seed.chats);
   const [wishes, setWishes] = useState(seed.wishes);
   // 最初は最近リンクして撮った写真を3枚ピン留めしておく（記念日はピン留めしない）
+  const [skyBg, setSkyBg] = useState<string | null>(null);
   const [pins, setPins] = useState<string[]>(() => seed.links.filter((l) => l.photo).sort((a, b) => a.dayOffset - b.dayOffset).filter((l, i, ls) => !l.group || ls.findIndex((x) => x.group === l.group) === i).slice(0, 3).map((l) => `l:${l.id}`));
   const togglePin = useCallback((key: string) => {
     if (pins.includes(key)) { setPins(pins.filter((k) => k !== key)); return true; }
@@ -171,7 +175,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote);
 
   const value: Store = {
-    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
+    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
     show, addLinkPost, addRemotePost, remoteToday, remoteBlock, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };
