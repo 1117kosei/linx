@@ -11,7 +11,8 @@ import { Button } from '../components/nativecn/Button';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Separator } from '../components/nativecn/Separator';
-import RemoteLink, { RemoteMark } from './RemoteLink';
+import RemoteLink from './RemoteLink';
+import Svg, { Path } from 'react-native-svg';
 import { fx } from '../fx';
 
 export function ChatListScreen() {
@@ -58,12 +59,14 @@ export function ChatRoomScreen({ id }: { id: string }) {
             if (st.remoteToday(id)) { st.show(`${f.name}とは今日もう遠隔リンクしました（1日1回まで）`); return; }
             fx.tap(); setCalling(true);
           }}
-          accessibilityLabel="遠隔リンク"
-          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 999,
-            borderWidth: 1, borderColor: st.remoteToday(id) ? C.line : C.accent, opacity: st.remoteToday(id) ? 0.45 : pressed ? 0.7 : 1 }]}
+          accessibilityLabel="遠隔リンク（電話しながら2人で撮る）"
+          style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: st.remoteToday(id) ? C.surface : C.accent, opacity: pressed ? 0.7 : 1 })}
         >
-          <RemoteMark size={14} />
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 12 }}>遠隔リンク</Text>
+          {!st.remoteToday(id) && <View pointerEvents="none" style={{ position: 'absolute', width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: C.accent, borderStyle: 'dashed' }} />}
+          <Svg width={18} height={18} viewBox="0 0 24 24">
+            <Path fill={st.remoteToday(id) ? C.muted : '#fff'} d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" />
+          </Svg>
         </Pressable>
       } />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>

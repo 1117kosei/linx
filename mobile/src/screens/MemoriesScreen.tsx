@@ -19,7 +19,7 @@ export function PageHead({ title, right }: { title: string; right?: React.ReactN
   return (
     <View style={s.head}>
       <Pressable onPress={nav.back} hitSlop={12} style={s.back} accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
-      <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', left: right ? 112 : 64, right: right ? 112 : 64, textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
+      <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', left: 64, right: 64, textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
       {right ?? <View style={{ width: 38 }} />}
     </View>
   );

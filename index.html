@@ -497,6 +497,7 @@ button.bwho{border:0;background:transparent;color:inherit;font:inherit;padding:0
 @keyframes lflash{from{filter:brightness(3)}to{filter:none}}
 .lk-donep{width:min(240px,60vw);aspect-ratio:3/4;object-fit:cover;border-radius:18px;justify-self:center}
 .post.co .rimg{aspect-ratio:3/4;object-fit:cover}
+.post.co .rimg.far{aspect-ratio:4/3}
 .cotag{display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-size:11px;color:var(--accent);font-weight:700}
 .cotag .lkm{width:14px;height:9px}
 .solo-back{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:0;margin-bottom:8px}
@@ -745,6 +746,47 @@ select{width:100%;border:1.5px solid var(--line);background:var(--surface);color
 .sec>*,.card>*,.ph>*,.chatrow>*{min-width:0}
 .ph-actions{grid-auto-columns:minmax(0,1fr)}.ph-actions .pbtn{white-space:normal;line-height:1.3}
 html,body{overflow-x:clip}
+
+/* 遠隔リンク（会えない日に、チャットから電話みたいに呼んで2人で同時に撮る。同じ人と1日1回、リンク回数・Skyには数えない） */
+.rl-btn{position:relative;display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:50%;border:0;background:var(--accent);color:#fff;flex:none}
+.rl-dot{position:absolute;inset:-4px;border-radius:50%;border:2px dashed var(--accent);animation:rlspin 8s linear infinite}
+@keyframes rlspin{to{transform:rotate(360deg)}}
+.rl-btn.done{background:var(--surface);color:var(--muted)}.rl-btn.done .rl-dot{display:none}
+
+.rl-mk{display:inline-flex;font-style:normal}.rl-mk b{width:11px;height:11px;border-radius:50%;border:2px dashed var(--ink)}.rl-mk b+b{margin-left:-3px;border-color:var(--accent)}
+.cotag.far{display:inline-flex;align-items:center;gap:4px}
+.rl{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:max(14px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));overflow:auto}
+.rl>*{width:100%;max-width:420px}
+.rl-h{text-align:center;font-weight:800;padding:6px 0 10px}
+.rl-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+.rl-big{font-size:22px;font-weight:800;line-height:1.45}
+.rl-wave{position:relative;width:200px;height:200px;display:grid;place-items:center}
+.rl-wave i{position:absolute;inset:0;border-radius:50%;border:2px dashed var(--accent);animation:rlw 1.5s ease-out infinite}
+.rl-wave i+i{animation-delay:.5s}
+@keyframes rlw{from{transform:scale(.5);opacity:.9}to{transform:scale(1.3);opacity:0}}
+.rl-rings{display:flex;align-items:center;justify-content:center}
+.rl-ring{width:96px;height:96px;border-radius:50%;border:9px dashed var(--c);display:grid;place-items:center;animation:rlin .52s cubic-bezier(.5,0,.9,.4) both}
+.rl-ring+.rl-ring{margin-left:-22px;animation-name:rlin2}
+@keyframes rlin{from{transform:translateX(-90px)}to{transform:none}}@keyframes rlin2{from{transform:translateX(90px)}to{transform:none}}
+.rl-time{color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}
+.rl-voice{display:flex;gap:4px;height:22px;align-items:center}.rl-voice i{width:4px;height:20px;border-radius:2px;background:var(--accent);animation:rlv .9s ease-in-out infinite alternate}
+.rl-voice i:nth-child(2n){animation-delay:.3s}.rl-voice i:nth-child(3n){animation-delay:.6s}.rl-voice.mute i{animation:none;transform:scaleY(.25);background:var(--line)}
+@keyframes rlv{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.rl-count{font-size:110px;font-weight:900;line-height:1}
+.rl-shut{width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:none;display:grid;place-items:center;padding:0}.rl-shut i{width:64px;height:64px;border-radius:50%;background:var(--accent)}
+.rl-ctrl{display:flex;justify-content:center;gap:26px;padding:10px 0}
+.rl-ctrl button{display:grid;justify-items:center;gap:6px;background:none;border:0;color:var(--muted);font:inherit;font-size:12px}
+.rl-ctrl span{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:var(--surface);border:1px solid var(--line)}
+.rl-ctrl .on span{background:var(--ink)}
+.rl-ctrl .hang span{background:#e5484d;border-color:#e5484d;color:#fff;font-weight:900}
+.rl-hangtxt{background:#e5484d;color:#fff;border:0;border-radius:999px;padding:14px 40px;font:inherit;font-weight:800}
+.rl-bar{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--accent);margin-bottom:14px}
+.rl-bar .grow{font-size:13px;font-weight:800}
+.rl-bar button{width:34px;height:34px;border-radius:50%;border:0;background:#e5484d;color:#fff;font-weight:900}
+.rl-photo{position:relative;border-radius:16px;overflow:hidden}.rl-photo img{display:block;width:100%}
+.rl-tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+.rl-form{display:grid;gap:10px;margin-top:14px}
+@media (prefers-reduced-motion:reduce){.rl *{animation:none!important}}
 </style>
 <style>
 /* アプリ版: iOSで入力時に拡大されないよう16px、長押しの選択・引っぱり更新を抑える */
@@ -933,7 +975,7 @@ function calView(){
   const isThisMonth=calY===TODAY.getFullYear()&&calM===TODAY.getMonth();
   const stars=friends.filter(f=>daysUntil(f)===0).sort((a,b)=>(b===star)-(a===star));
   const week=friends.filter(f=>{const n=daysUntil(f);return n>0&&n<=7;}).sort((a,b)=>daysUntil(a)-daysUntil(b));
-  const postedToday=reports.some(r=>r.day===0&&r.from==='me');
+  const postedToday=reports.some(r=>r.day===0&&r.from==='me'&&!r.remote);
   const myA=annivs.filter(a=>a.who==='me').length;
   return `<div class="calback"><button type="button" data-tab="sky" aria-label="Skyに戻る">‹ Sky</button><b>カレンダー</b><span class="sub">誕生日と記念日</span></div><button class="lxw annw" data-annadd="" aria-label="記念日を追加"><span class="lxw-l"><span class="lxw-row"><span class="lxw-h">記念日を追加</span><span class="lxw-s">登録 ${myA}件</span></span><span class="lxw-row"><span class="lxw-s" style="opacity:.7">付き合った日など。毎年みんなのカレンダーに</span></span></span><span class="annw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></span></button>
   <section class="sec">
@@ -985,7 +1027,7 @@ function openChat(id,anim=true){
   const c=chats.find(x=>x.id===id);if(!c)return;c.unread=0;render();
   openPage(chatTitle(c),`${c.group?`<p class="sub" style="text-align:center;margin:0 0 10px">🔒 ${esc(c.note)}</p>`:''}<div class="bubbles" id="bubbles">${c.msgs.map(([w,tx])=>`${c.group&&w!=='me'?`<button class="bwho" data-chatwho="${w}">${esc(byId(w).name)}</button>`:''}<div class="bub ${w==='me'?'me':''}">${esc(tx)}</div>`).join('')}</div>
    <div class="chatin"><form id="chat-form" data-chat="${c.id}"><label for="chat-text" class="sub" hidden>メッセージ</label><input type="text" id="chat-text" placeholder="メッセージ" autocomplete="off"><button class="btn sm" type="submit">送信</button></form></div>`,anim);
-  if(!c.group){const f=byId(c.with),h=document.querySelector('.page .phead h2');if(f&&h)h.innerHTML=`<button class="chat-who" data-chatwho="${f.id}" aria-label="${esc(f.name)}さんのプロフィールを見る">${av(f,'xs')}<span>${esc(f.name)}</span><span class="chev" aria-hidden="true">›</span></button>`;}
+  if(!c.group){const f=byId(c.with),h=document.querySelector('.page .phead h2');if(f&&h)h.innerHTML=`<button class="chat-who" data-chatwho="${f.id}" aria-label="${esc(f.name)}さんのプロフィールを見る">${av(f,'xs')}<span>${esc(f.name)}</span><span class="chev" aria-hidden="true">›</span></button>`;const sp=document.querySelector('.page .phead > span:last-child');if(f&&sp){const done=remoteToday(f.id);sp.outerHTML=`<button class="rl-btn ${done?'done':''}" data-remote="${f.id}" aria-label="遠隔リンク（電話しながら2人で撮る）" title="遠隔リンク"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><i class="rl-dot" aria-hidden="true"></i></button>`;}}
   const pg=document.querySelector('.page');if(pg)pg.scrollTop=pg.scrollHeight;
 }
 function addFriendHTML(){
@@ -1243,15 +1285,15 @@ function throwAt(d){const wrap=d.wrap,id=wrap.dataset.rid,rc=wrap.getBoundingCli
 function reportCard(r,locked){
   const u=byId(r.from);const isMe=r.from==='me';const W=(r.with||[]).map(byId).filter(Boolean);
   return `<article class="card post ${locked?'locked':''} ${W.length?'co':''}">
-    <div class="row">${W.length?avPile([u,...W],'sm'):av(u,'sm')}<div class="grow"><span class="name">${W.length?`${esc(isMe?'あなた':u.name)} × ${esc(names(W))}`:esc(u.name)}</span>${isMe||W.length?'':relBadge(u)}${W.length?'<span class="cotag"><i class="lkm" aria-hidden="true"></i>リンク</span>':''}<div class="time">${r.t}${isMe?` ・ <span class="vis">🔒 ${RVIS[r.vis]}</span>`:''}</div></div></div>
+    <div class="row">${W.length?avPile([u,...W],'sm'):av(u,'sm')}<div class="grow"><span class="name">${W.length?`${esc(isMe?'あなた':u.name)} × ${esc(names(W))}`:esc(u.name)}</span>${isMe||W.length?'':relBadge(u)}${r.remote?'<span class="cotag far"><i class="rl-mk" aria-hidden="true"><b></b><b></b></i>とおくから</span>':W.length?'<span class="cotag"><i class="lkm" aria-hidden="true"></i>リンク</span>':''}<div class="time">${r.t}${isMe?` ・ <span class="vis">🔒 ${RVIS[r.vis]}</span>`:''}</div></div></div>
     <div class="ktitle" ${locked?'aria-hidden="true"':''}>${kd(r.title||'きょうの投稿',(d=>(d.getMonth()+1)+'.'+d.getDate())(offDate(r.day||0)))}</div>
     ${r.text?`<p ${locked?'aria-hidden="true"':''}>${esc(r.text)}</p>`:''}
-    ${r.img?`<div class="rwrap" data-rid="${r.id}"><img class="rimg" src="${PHOTOS[r.img]||r.img}" alt="${esc(W.length?names([u,...W]):u.name)}の写真" ${locked?'aria-hidden="true"':''}>${ringsHTML(r)}<div class="ripl" aria-hidden="true"></div></div>${rxStat(r)}`:''}${locked?'<div class="lockmsg">🔒 今日の投稿をすると見られます</div>':''}
+    ${r.img?`<div class="rwrap" data-rid="${r.id}"><img class="rimg ${r.remote?'far':''}" src="${PHOTOS[r.img]||r.img}" alt="${esc(W.length?names([u,...W]):u.name)}の写真" ${locked?'aria-hidden="true"':''}>${ringsHTML(r)}<div class="ripl" aria-hidden="true"></div></div>${rxStat(r)}`:''}${locked?'<div class="lockmsg">🔒 今日の投稿をすると見られます</div>':''}
     <div class="reacts" ${locked?'hidden':''}>${r.img?'':RE.map(k=>{const on=!!myRR[r.id+k];return `<button class="re ${on?'on':''}" data-rr="${r.id}|${k}" aria-pressed="${on}">${k} ${r.re[k]+(on?1:0)}</button>`;}).join('')}<button class="re" data-cm="${r.id}" id="cmb-${r.id}" aria-expanded="false" aria-controls="cm-${r.id}">💬 ${(comments[r.id]||[]).length}</button>${isMe?'':`<button class="re ${joined[r.id]?'on':''}" data-join="${r.id}" aria-pressed="${!!joined[r.id]}">${joined[r.id]?'🙋 いっしょの記念日':'🙋 その場にいた'}</button>`}</div>
     <div class="cmts" id="cm-${r.id}" hidden>${cmHTML(r.id)}</div>
   </article>`;
 }
-const postedToday=()=>reports.some(r=>r.day===0&&r.from==='me');
+const postedToday=()=>reports.some(r=>r.day===0&&r.from==='me'&&!r.remote);
 /* 思い出と誕生日の丸アイコン列（1つ目の「きょう」タブの一番上） */
 function storiesHTML(){const stars=friends.filter(f=>daysUntil(f)===0).sort((a,b)=>(b===star)-(a===star));
   const week=friends.filter(f=>{const n=daysUntil(f);return n>0&&n<=7;}).sort((a,b)=>daysUntil(a)-daysUntil(b));
@@ -1832,6 +1874,43 @@ document.addEventListener('click',e=>{const t=e.target;
   const st=t.closest('[data-skystar]');if(st){skySel=skySel===st.dataset.skystar?null:st.dataset.skystar;render();return;}
   const sp=t.closest('[data-skyp]');if(sp){skyP=sp.dataset.skyp;render();return;}
   const sh=t.closest('[data-skyhist]');if(sh){skyHistPage(sh.dataset.skyhist);return;}});
+
+// ---------- 遠隔リンク ----------
+const remoteToday=id=>reports.some(r=>r.remote&&r.day===0&&(r.with||[]).includes(id));
+function sideCompose(a,b,labels){const W=800,H=600,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);
+  [a,b].forEach((s,i)=>{const cx=i?W/2+2:0,cw=W/2-2;_cell(x,s,cx,0,cw,H);x.font='bold 22px sans-serif';x.textBaseline='middle';x.textAlign='left';const tw=x.measureText(labels[i]).width+24;x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.roundRect(cx+12,H-48,tw,34,17);x.fill();x.fillStyle='#fff';x.fillText(labels[i],cx+24,H-31);});
+  return c.toDataURL('image/jpeg',.82);}
+const RL_SCENES=[['#F6C89F','#C98B5E','🌇'],['#8FD3F4','#3A7CA5','☁️'],['#A8E6A3','#3E8E41','🌳'],['#2B2F5A','#0E1030','🌙'],['#FFD6E0','#E78FA8','🍰'],['#F4E3B5','#C9A45C','☕'],['#BFE3FF','#5B8BD6','🏙️']];
+let RL=null;
+function rlOpen(id){const f=byId(id);if(!f)return;if(remoteToday(id)){toast(`${f.name}とは今日もう遠隔リンクしました（1日1回まで）`);return;}
+  RL={f,step:'calling',secs:0,mute:false,spk:true,count:0,who:'me',img:null,posted:false,timers:[]};
+  const d=document.createElement('div');d.className='rl';d.id='rl';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','遠隔リンク');document.body.appendChild(d);
+  RL.timers.push(setTimeout(()=>{if(!RL)return;RL.step='call';if(navigator.vibrate)navigator.vibrate([30,40,80]);rlDraw();rlTick();rlAuto();},2600));rlDraw();}
+function rlTick(){RL.timers.push(setInterval(()=>{if(!RL)return;RL.secs++;const e=document.querySelector('.rl-time');if(e)e.textContent=(RL.step==='compose'?'':'通話中 ')+rlClock();},1000));}
+function rlAuto(){if(!RL||RL.posted||RL.img)return;clearTimeout(RL.auto);RL.auto=setTimeout(()=>{if(RL&&RL.step==='call'&&!RL.img&&!RL.posted&&!RL.count)rlShoot('them');},12000);}
+const rlClock=()=>`${Math.floor(RL.secs/60)}:${String(RL.secs%60).padStart(2,'0')}`;
+function rlClose(){if(!RL)return;RL.timers.forEach(t=>{clearTimeout(t);clearInterval(t);});clearTimeout(RL.auto);const posted=RL.posted,f=RL.f,s=rlClock();RL=null;const d=$('#rl');if(d)d.remove();
+  if(posted){toast(`${f.name}と遠隔リンクしました（${s}話しました）`);const c=chats.find(x=>!x.group&&x.with===f.id);if(c)openChat(c.id,false);render();}}
+async function rlShoot(who){if(!RL||RL.count)return;RL.who=who;for(const n of [3,2,1]){if(!RL)return;RL.count=n;if(navigator.vibrate)navigator.vibrate(20);rlDraw();await new Promise(r=>setTimeout(r,650));}
+  if(!RL)return;RL.count=0;const a=Math.floor(Math.random()*RL_SCENES.length);let b=(a+1+Math.floor(Math.random()*(RL_SCENES.length-1)))%RL_SCENES.length;
+  RL.img=sideCompose(RL_SCENES[a],RL_SCENES[b],['あなた',RL.f.name]);RL.step='compose';rlDraw();}
+function rlPost(){if(!RL||!RL.img)return;const tt=($('#rl-title')||{}).value?.trim()||'';
+  reports.unshift({id:Date.now(),title:tt||'とおくから',from:'me',with:[RL.f.id],day:0,t:'たった今',text:'',img:RL.img,vis:'all',remote:true,re:{'🎉':0,'👏':0,'🫂':0,'✨':0}});
+  const c=chats.find(x=>!x.group&&x.with===RL.f.id);if(c){c.msgs.push(['me',`🔗 遠隔リンクして撮りました${tt?`「${tt}」`:''}`]);c.t='たった今';}
+  RL.posted=true;RL.img=null;RL.step='call';rlDraw();}
+function rlDraw(){const d=$('#rl');if(!d||!RL)return;const f=RL.f;let h='';
+  const ctrl=`<div class="rl-ctrl"><button data-rl="mute" class="${RL.mute?'on':''}" aria-pressed="${RL.mute}"><span>${RL.mute?'🔇':'🎙️'}</span>${RL.mute?'ミュート中':'ミュート'}</button><button data-rl="hang" class="hang"><span>✕</span>切る</button><button data-rl="spk" class="${RL.spk?'on':''}" aria-pressed="${RL.spk}"><span>🔊</span>スピーカー</button></div>`;
+  if(RL.step==='calling')h=`<div class="rl-h">遠隔リンク</div><div class="rl-mid"><div class="rl-wave"><i></i><i></i>${av(f,'lg')}</div><div class="rl-big">${esc(f.name)}に電話しています…</div><p class="sub" style="margin:0">出てくれたら、話しながら2人で同時に撮れます<br>遠隔リンクは同じ人と1日1回まで</p><button class="rl-hangtxt" data-rl="hang">やめる</button></div>`;
+  else if(RL.step==='call')h=`<div class="rl-h">遠隔リンク</div><div class="rl-mid"><div class="rl-rings"><span class="rl-ring" style="--c:${me.color}">${av(me)}</span><span class="rl-ring" style="--c:${f.color}">${av(f)}</span></div><div class="rl-big" style="font-size:20px">${esc(f.name)}</div><div class="rl-time">通話中 ${rlClock()}</div><div class="rl-voice ${RL.mute?'mute':''}"><i></i><i></i><i></i><i></i><i></i></div>
+    ${RL.count?`<div class="rl-count">${RL.count}</div><p class="sub" style="margin:0">${RL.who==='me'?'あなたが押しました':esc(f.name)+'が押しました'}。2人の画面で同じカウント中</p>`:RL.posted?`<b>今日の1枚を投稿しました</b><p class="sub" style="margin:0">このまま話せます。切ると投稿が見られます</p>`:`<p class="sub" style="margin:0">話しながら、どちらかが押せばOK<br>2人のスマホが 3・2・1 で同時にシャッター</p><button class="rl-shut" data-rl="shoot" aria-label="撮る"><i></i></button>`}</div>${ctrl}`;
+  else if(RL.step==='compose')h=`<div class="rl-bar">${av(f,'xs')}<div class="grow">${esc(f.name)}と通話中 <span class="rl-time">${rlClock()}</span></div><button data-rl="hang" aria-label="切る">✕</button></div>
+    <div class="rl-photo"><img src="${RL.img}" alt="あなたと${esc(f.name)}の写真"><span class="rl-tag"><i class="rl-mk" aria-hidden="true"><b></b><b></b></i>とおくから</span></div>
+    <div class="rl-form"><label for="rl-title" class="sub" hidden>タイトル</label><input type="text" id="rl-title" maxlength="30" placeholder="今日にタイトルをつけるなら？（なくてもOK）"><button class="btn" data-rl="post">2人の今日の投稿にする</button><button class="btn ghost" data-rl="retake">2人で撮り直す</button></div>`;
+  d.innerHTML=h;}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-remote]');if(r){e.preventDefault();rlOpen(r.dataset.remote);return;}
+  const b=e.target.closest('[data-rl]');if(!b||!RL)return;const k=b.dataset.rl;
+  if(k==='hang')rlClose();else if(k==='mute'){RL.mute=!RL.mute;rlDraw();}else if(k==='spk'){RL.spk=!RL.spk;rlDraw();}
+  else if(k==='shoot')rlShoot('me');else if(k==='post')rlPost();else if(k==='retake'){RL.img=null;RL.step='call';rlDraw();rlAuto();}});
 function render(){
   renderTabs();setTimeout(updFring,0);
   $('#view').innerHTML={home:homeView,report:reportView,sky:skyView,cal:calView,chat:chatView,notif:notifView,me:meView}[tab]();
