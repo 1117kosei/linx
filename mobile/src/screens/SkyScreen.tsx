@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { useStore } from '../store';
+import { REMOTE_UNLOCK, useStore } from '../store';
 import { C, card } from '../theme';
 import { fx } from '../fx';
 import { daysUntil, Friend, LinkRecord, longDate, rng } from '../data';
@@ -106,10 +106,11 @@ export default function SkyScreen() {
     const go = armed && holding === f.id;
     setHolding(null); setArmed(false);
     if (!go) return;
-    if (st.remoteToday(f.id)) { st.show(`${f.name}とは今日もう遠隔リンクしました（1日1回まで）`); return; }
+    const why = st.remoteBlock(f.id); if (why) { st.show(why); return; }
     fx.snap(); nav.open({ kind: 'remote', id: f.id });
   };
   const held = D.find((x) => x.f.id === holding)?.f;
+  const heldWhy = held ? st.remoteBlock(held.id) : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -214,9 +215,9 @@ export default function SkyScreen() {
               onPressOut={() => release(x.f)}
               accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出、長押しで遠隔リンクの電話`}
               accessibilityActions={[{ name: 'longpress', label: '遠隔リンクの電話をかける' }]}
-              onAccessibilityAction={() => { if (st.remoteToday(x.f.id)) st.show(`${x.f.name}とは今日もう遠隔リンクしました（1日1回まで）`); else nav.open({ kind: 'remote', id: x.f.id }); }}
+              onAccessibilityAction={() => { const why = st.remoteBlock(x.f.id); if (why) st.show(why); else nav.open({ kind: 'remote', id: x.f.id }); }}
               style={{ position: 'absolute', left: q.x * k - bw / 2, top: q.y * k - d / 2, width: bw, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
-              {holding === x.f.id && <HoldRings d={d} color={armed ? '#fff' : x.f.color} />}
+              {holding === x.f.id && <HoldRings d={d} color={heldWhy ? C.muted : armed ? '#fff' : x.f.color} />}
               <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: q.big ? 2 : 1.5 }]}>
                 {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
               </View>
@@ -230,13 +231,10 @@ export default function SkyScreen() {
             </Pressable>
           );
         })}
+        {held && <View style={s.hold}><Text style={{ color: C.bg, fontWeight: '800', fontSize: 13 }}>{armed && heldWhy ? heldWhy : armed ? `離すと ${held.name} に電話（遠隔リンク）` : `そのまま押すと ${held.name} に電話`}</Text></View>}
       </View>
 
-      {held ? (
-        <View style={s.hold}><Text style={{ color: C.bg, fontWeight: '800', fontSize: 13 }}>{armed ? `離すと ${held.name} に電話（遠隔リンク）` : `そのまま押すと ${held.name} に電話`}</Text></View>
-      ) : (
-        <Sub style={{ textAlign: 'center' }}>{D.length ? '星を押すと思い出、長押しすると電話しながら2人で撮れます（遠隔リンク）' : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
-      )}
+      <Sub style={{ textAlign: 'center' }}>{D.length ? `星を押すと思い出、長押しで電話しながら2人で撮れます（会ってリンク${REMOTE_UNLOCK}回から）` : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
     </ScrollView>
     </View>
   );
@@ -245,7 +243,7 @@ export default function SkyScreen() {
 const s = StyleSheet.create({
   star: { overflow: 'hidden', backgroundColor: C.surface, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
   name: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 3, textShadowColor: '#000', textShadowRadius: 4 },
-  hold: { alignSelf: 'center', backgroundColor: C.ink, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
+  hold: { position: 'absolute', bottom: 12, alignSelf: 'center', maxWidth: '92%', backgroundColor: C.ink, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
   round: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 999, padding: 4 },
   segBtn: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999 },
