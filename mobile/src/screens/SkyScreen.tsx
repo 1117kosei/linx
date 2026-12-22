@@ -160,10 +160,16 @@ export default function SkyScreen() {
                   : <Line key={`l${x.f.id}`} x1={CX} y1={CY} x2={q.x} y2={q.y} stroke={x.f.color} strokeWidth={0.6 * z} opacity={0.12} />;
               })}
               <Circle cx={CX} cy={CY} r={34 * z} fill={C.accent} opacity={0.16} />
-              <Circle cx={CX} cy={CY} r={14 * z} fill={C.accent} />
-              <Circle cx={CX} cy={CY} r={6.5 * z} fill="#fff" />
-              <SvgText x={CX} y={CY + 30 * z} fill="#fff" fontSize={11 * z} fontWeight="800" textAnchor="middle">あなた</SvgText>
             </Svg>
+            {/* まん中の自分: 自分のアイコン */}
+            {(() => { const me = 44 * sk; return (
+              <View pointerEvents="none" style={{ position: 'absolute', left: CX * k - 50, top: CY * k - me / 2, width: 100, alignItems: 'center' }}>
+                <View style={[s.star, { width: me, height: me, borderRadius: me / 2, borderColor: C.accent, shadowColor: C.accent, borderWidth: 3 }]}>
+                  <Avatar f={st.me} size={me - 6} />
+                </View>
+                <Text style={[s.name, { width: 100, fontSize: 12 }]}>あなた</Text>
+              </View>
+            ); })()}
             {/* 星: その人と最後に撮った写真＋右下に小さいアイコン。よく会う人ほど大きく、最近会った人ほど明るい */}
             {[...D].reverse().map((x) => {
               const q = pos[x.f.id];
