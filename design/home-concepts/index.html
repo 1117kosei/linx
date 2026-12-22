@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム画面4案</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン4案（ミニマル、ソーシャル、プレミアム、モダン）を横に並べ、同じ内容のまま実際に触って比べるページ。デザインコンペ、モックアップ比較。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#1a1a1b);--ink:light-dark(#171717,#f1f0ee);--g:light-dark(#5c5a56,#a9a7a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.7 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;padding:36px 0 56px;overflow-x:clip;word-break:auto-phrase}
+header{max-width:1500px;margin:0 auto;padding:0 24px 24px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.2;font-weight:900;letter-spacing:-.02em}header p{color:var(--g);margin-top:8px;max-width:46em}
+main{max-width:1500px;margin:0 auto;padding:0 24px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,2vw,32px)}
+.scr{position:relative;width:100%;aspect-ratio:393/852;border-radius:11.5% / 5.3%;overflow:hidden;box-shadow:0 0 0 1px #8883,0 18px 40px #0003;background:#888;container-type:inline-size}
+iframe{border:0;width:393px;height:852px;transform-origin:0 0;position:absolute;left:0;top:0}
+h2{font-size:21px;font-weight:900;line-height:1.35;margin-top:20px}section p{margin-top:6px;font-size:15px}section .try{color:var(--g);font-size:14px}
+button{font:700 14px/1 inherit;font-family:inherit;color:var(--bg);background:var(--ink);border:0;border-radius:99px;min-height:44px;padding:0 20px;margin-top:14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#000}dialog iframe{width:100%;height:100%;max-width:430px;left:50%;translate:-50%}
+dialog button{position:absolute;right:12px;bottom:200px;z-index:2;background:#171717;color:#fff;margin:0;box-shadow:0 2px 14px #0006}
+@media(max-width:1000px){main{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:24px;padding-bottom:28px}section{flex:0 0 min(78vw,330px);scroll-snap-align:start}}
+</style></head><body>
+<header><h1>Linx ホーム画面4案</h1><p>4つとも同じ内容で、画面の中は実際に動きます。スクロールしたり、ハートを下に引っぱって離したりして比べてください。写真は今のアプリのお試し用です。</p></header>
+<main>
+<section><div class="scr"><iframe src="a.html" title="A Minimal"></iframe></div><h2>A：Minimal</h2><p>線も箱も使わず、文字の大きさと余白だけで順番を作りました。青は押せる場所にだけ使います。</p><p class="try">一番上の大きな文字が、そのまま撮るボタンです。</p><button data-f="a.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="b.html" title="B Social"></iframe></div><h2>B：Social</h2><p>友達の写真が画面の主役です。いっしょに撮った相手の写真は小窓で重なり、コメントは吹き出しで並びます。</p><p class="try">小窓を押すと、大きい写真と入れ替わります。</p><button data-f="b.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="c.html" title="C Premium"></iframe></div><h2>C：Premium</h2><p>誕生日は招待状、投稿は画集のように組みました。深い緑と生成りに、明朝体と細い輪だけを合わせています。</p><p class="try">日付は写真の横に縦書きで添えています。</p><button data-f="c.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="d.html" title="D Modern"></iframe></div><h2>D：Modern</h2><p>ロゴの2つの輪を、画面の骨組みにしました。1人に1つの輪で、重なったところがハートを送るボタンです。</p><p class="try">下の赤い輪を右の輪に重ねると、撮る案内が開きます。</p><button data-f="d.html">大きく触る</button></section>
+</main>
+<dialog aria-label="大きく触る"><button id="close">とじる</button></dialog>
+<script>
+{ const ro = new ResizeObserver((es) => es.forEach((e) => { e.target.firstElementChild.style.transform = `scale(${e.contentRect.width / 393})`; }));
+  document.querySelectorAll('.scr').forEach((s) => ro.observe(s));
+  const d = document.querySelector('dialog');
+  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { const f = document.createElement('iframe'); f.src = b.dataset.f; f.title = b.dataset.f; d.append(f); d.showModal(); }; });
+  document.getElementById('close').onclick = () => d.close(); d.onclose = () => d.querySelector('iframe')?.remove(); }
+</script></body></html>

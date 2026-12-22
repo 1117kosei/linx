@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案C</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案C、プレミアム。深い緑の地に明朝体と細い線で組んだ、招待状と画集のような触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@400;500;600;700&family=Zen+Old+Mincho:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* C: Premium。誕生日は招待状、投稿は画集。明朝・縦書き・細い輪。色は深い緑と生成りの2色だけ */
+:root{--bg:#13211c;--ink:#ece6d9;--g:#a3aa9d;--ln:#ece6d92e;--l1:#ece6d9;--l2:#a9bfae;--fly:#ece6d9;--tb:#ece6d9;--tf:#13211c;--rad:0px;--sb:#ece6d9;--sf:#13211c;--si:#dfd8c8;--sr:0px;--mb:#13211c;--mf:#ece6d9;--r1:#ece6d9;--r2:#a9bfae;--dot:#d9a48f}
+html{background:var(--bg)}body{background:var(--bg);color:var(--ink);font:400 14px/1.8 "Zen Old Mincho",serif;padding-bottom:130px}
+.ic{stroke-width:1.1}.logo svg{height:21px}.logo b{font-size:18px}
+.top{background:var(--bg)}header{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 18px}
+header button{width:44px;height:44px;display:grid;place-items:center}
+.inv{display:block;width:100%;text-align:center;padding:18px 24px 0}
+.inv small{display:block;font-size:13px;color:var(--g);line-height:1.6}
+.inv b{display:block;font-weight:500;font-size:37px;line-height:1.35;letter-spacing:.07em;margin:1px 0 2px;font-feature-settings:normal;padding-left:.07em}
+.inv .wl,.nx .wl{border-bottom:1px solid currentColor;padding-bottom:2px}
+.inv .wl{display:inline-block;font-size:14px;line-height:1.5;margin-top:11px}
+.nx{display:block;width:100%;text-align:center;font-size:13px;color:var(--g);padding:15px 0 17px;line-height:1.5}.nx .wl{margin-left:12px;color:var(--ink)}
+.lk{display:flex;align-items:center;justify-content:space-between;margin:0 24px;width:calc(100% - 48px);border:solid var(--ln);border-width:1px 0;padding:12px 0}
+.lk b{display:block;font-weight:500;font-size:16px;line-height:1.5}.lk small{display:block;font-size:12px;color:var(--g);line-height:1.5}
+.rings i{border-width:1.3px;width:24px;height:24px;top:-2px}.rings i+i{left:22px}
+h2.sec{font-size:13px;font-weight:400;color:var(--g);padding:17px 24px 11px;line-height:1.4}
+article{display:grid;grid-template-columns:minmax(0,1fr) 54px;margin-bottom:66px}
+.ph{display:grid;grid-template-columns:1fr 1fr;gap:3px;aspect-ratio:339/236}.ph div{overflow:hidden;position:relative}.ph img{position:absolute;inset:0}
+.ph.n3{grid-template-columns:1.36fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1}.ph.n3 div:first-child{grid-row:1/3}.ph.n4{aspect-ratio:1}
+.v{writing-mode:vertical-rl;justify-self:center;font-size:13px;letter-spacing:.16em;color:var(--g);line-height:1;padding-top:2px;font-feature-settings:normal;white-space:nowrap}
+.cap{padding:13px 0 0 24px;position:relative}
+.cap h3{font-weight:500;font-size:23px;line-height:1.4;letter-spacing:.03em}.cap .nm{font-size:13px;color:var(--g);line-height:1.5}
+.cap p{font-size:14px;line-height:1.75;margin-top:4px;max-width:18.5em}
+.aim{width:44px;height:44px;border:1px solid #ece6d966;border-radius:50%;margin:16px auto 0}.aim .ic{width:21px;height:21px}
+.chain{margin-top:14px;gap:4px;color:var(--ink)}.chain .ic{width:17px}.chain b{font-weight:400;font-size:14px;margin-left:6px}
+.cm{margin-top:4px;font-size:13px;line-height:1.9}.cm .c b{font-weight:400;color:var(--g);margin-right:12px}.cm .add{color:var(--g)}
+.dock{background:var(--bg);border-top:1px solid var(--ln)}
+nav{padding:4px 10px 0}nav button[data-tab]{font-size:12px;color:var(--g);min-width:64px;min-height:54px}nav [aria-current]{color:var(--ink)!important}
+nav [aria-current] span{border-bottom:1px solid;padding-bottom:3px;margin-bottom:-4px}
+nav .c{width:72px;height:54px;display:grid;place-items:center}nav .c .rings{scale:1.2}.home{color:#ece6d9cc}
+.sheet h2{font-weight:500}.sheet .main{font-weight:500}.toast{font-weight:500}
+</style></head><body><div id="app"></div>
+<script src="core.js"></script><script>
+$('#app').innerHTML = `<div class="top">${STATUS}<header><button data-top aria-label="友達を追加">${ic('add')}</button>${LOGO}<button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<button class="inv" data-wish="today"><small>今日が誕生日</small><b>さくら・りく</b><small>6人がお祝い中</small><span class="wl">寄せ書きを送る</span></button>
+<button class="nx" data-wish="haruto">明後日ははるとの誕生日<span class="wl">寄せ書きを予約</span></button>
+<button class="lk" data-link><span><b>今日会った人とリンクして撮る</b><small>スマホを重ねて振ると、みんなで同時に撮れます</small></span>${RINGS}</button>
+<h2 class="sec">仲いい人の今日の投稿</h2>
+${POSTS.map((p) => `<article><div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"></div>`).join('')}</div><div class="v">十二月二十二日　${ago(p.ago).replace(/\d+/, (n) => ({ 8: '八', 1: '一', 2: '二', 3: '三' }[n] || n))}</div>
+<div class="cap"><div class="nm">${names(p)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}${chain(p)}${comments(p)}</div>${aim(p)}</article>`).join('')}
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`, false)}</div>`;
+wire();
+</script></body></html>
