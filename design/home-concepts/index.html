@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム画面案</title>
-<meta name="claude:search" content="Linxのホーム画面デザイン9案（輪、糸、重なり、鎖、ひとふで、割印、ミニマル、ソーシャル、モダン）を並べ、同じ内容のまま実際に触って比べるページ。デザインコンペ、モックアップ比較。">
+<meta name="claude:search" content="Linxのホーム画面デザイン12案（日めくり3種、輪、糸、重なり、鎖、ひとふで、割印、ミニマル、ソーシャル、モダン）を並べ、同じ内容のまま実際に触って比べるページ。デザインコンペ、モックアップ比較。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
 <style>
@@ -20,7 +20,13 @@ dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-hei
 dialog button{position:absolute;right:12px;bottom:200px;z-index:2;background:#171717;color:#fff;margin:0;box-shadow:0 2px 14px #0006}
 @media(max-width:1000px){main{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:24px;padding-bottom:28px}section{flex:0 0 min(78vw,330px);scroll-snap-align:start}}
 </style></head><body>
-<header><h1>Linx ホーム画面案</h1><p>上の3つが新しいシンプルな案です。どの画面も中は実際に動きます。スクロールしたり、ハートを下に引っぱって離したりして比べてください。写真は今のアプリのお試し用です。</p></header>
+<header><h1>Linx ホーム画面案</h1><p>上の3つが、日付を主役にした新しい案です。どの画面も中は実際に動きます。スクロールしたり、ハートを下に引っぱって離したりして比べてください。写真は今のアプリのお試し用です。</p></header>
+<main>
+<section><div class="scr"><iframe src="m.html" title="9-1 大きな数字"></iframe></div><h2>9-1：大きな数字</h2><p>青い「22」がいちばん目立ちます。誕生日は数字のすぐ横にまとまり、その下に写真が続きます。</p><p class="try">スクロールすると、日付が小さくなって上に残ります。</p><button data-f="m.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="n.html" title="9-2 数字の中に写真"></iframe></div><h2>9-2：数字の中に写真</h2><p>2けたの数字に、2人の写真が1枚ずつ入ります。毎日ちがう表紙になります。</p><p class="try">数字を押すと、写真の全体が見えます。</p><button data-f="n.html">大きく触る</button></section>
+<section><div class="scr"><iframe src="o.html" title="9-3 小さめの日付"></iframe></div><h2>9-3：小さめの日付</h2><p>投稿と同じ「12.22」の書き方で、色を使わず余白を広くとりました。いちばん静かな案です。</p><p class="try">スクロールすると、日付が小さくなって上に残ります。</p><button data-f="o.html">大きく触る</button></section>
+</main>
+<header class="old"><h2>輪・糸・重なり</h2></header>
 <main>
 <section><div class="scr"><iframe src="h.html" title="4 輪"></iframe></div><h2>4：輪</h2><p>画面にあるのは「今日の輪」1つだけ。弧の1本が友達の投稿1つで、下のすき間が自分の分です。</p><p class="try">青いボタンから「撮ったことにする」を押すと、輪が閉じます。写真は横にはらうと次へ進みます。</p><button data-f="h.html">大きく触る</button></section>
 <section><div class="scr"><iframe src="i.html" title="5 糸"></iframe></div><h2>5：糸</h2><p>まん中の糸1本だけ。2人の写真も名前も、糸をはさんで左右に向き合います。</p><p class="try">糸に通った玉がハートです。下に引っぱって離すと送れます。</p><button data-f="i.html">大きく触る</button></section>

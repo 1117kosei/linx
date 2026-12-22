@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案9-2 数字の中に写真</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。今日の日付が大きな数字で立ち、その下に写真が続く、日めくりカレンダーのような触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 輪は使わない。書体は1つ、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px;background:var(--bg)}.snap{display:none}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 15px/1.6 "Zen Kaku Gothic New",sans-serif}
+header{display:flex;align-items:center;height:46px;padding:0 10px 0 20px}header .logo{margin-right:auto}header button{width:44px;height:44px;display:grid;place-items:center}
+.sub{font-size:13px;color:var(--g)}.chain{gap:1px}.chain .ic{width:17px}.chain b{font-weight:500;margin-left:5px}
+.more{display:flex;gap:16px;align-items:center}.more .cm{width:auto}
+.bd{display:flex;align-items:baseline;width:100%;gap:10px}.bd b{font-weight:700}.bd .wl{margin-left:auto;font-weight:700}
+.go{display:flex;align-items:center;justify-content:center;width:353px;height:52px;margin:0 20px;border-radius:14px;background:var(--mb);color:var(--mf);font-weight:700}
+nav{padding:2px 8px 0}nav button[data-tab]{font-size:13px;color:var(--g);min-width:66px}nav [aria-current]{color:var(--ink)!important;font-weight:700}
+/* 数字の中に写真: 2けたの数字に2人の写真が1枚ずつ入る。毎日ちがう表紙になる（1〜9日は 01〜09） */
+:root{--bg:#fff;--ink:#111;--g:#6d6d6b;--blue:#111;--l1:#111;--l2:#111;--fly:#fff;--tb:#111;--tf:#fff;--sb:#fff;--sf:#111;--si:#f1f1ef;--sr:24px;--rad:14px;--mb:#111;--mf:#fff}
+body{padding-bottom:160px}
+.big{padding:10px 0 0}.big svg{display:block;width:393px}.big button{display:block}.big .w{opacity:0;transition:opacity .3s}.full .w{opacity:1}
+.big text{font:600 318px Inter,sans-serif}
+.bds{padding:16px 20px 24px;display:grid;gap:7px}.bd .wl{color:var(--ink)}
+article{margin-bottom:26px}.d{display:block;font-weight:700}.bds{border:solid #e4e4e6;border-width:1px 0;margin:0 20px 26px;padding:14px 0!important}.ph{display:grid;grid-template-columns:1fr 1fr;gap:2px;height:300px}.ph div{position:relative;overflow:hidden}.ph img{position:absolute;inset:0}.ph.n3 div:first-child{grid-row:1/3}
+.tx{position:relative;padding:14px 76px 0 20px}.tx h3{font-size:26px;font-weight:700;line-height:1.35;letter-spacing:-.02em}.tx .more{margin-top:4px}
+.aim{position:absolute;right:10px;top:14px;width:56px;height:56px}.aim .ic{width:34px;height:34px}.aim.sent{color:var(--blue)}
+.dock{padding-top:10px;translate:none;left:max(0px,calc(50% - 196.5px))}
+.mini{font:600 19px/1 Inter,sans-serif;letter-spacing:-.03em;color:var(--blue);position:absolute;left:50%;translate:-50% 8px;opacity:0;transition:.2s}.past .mini{opacity:1;translate:-50% 0}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { const z = innerWidth <= 430 ? innerWidth / 393 : 1, s = document.documentElement.style; s.zoom = z; s.setProperty("--vh", innerHeight / z + "px"); }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+const BD = `<div class="bds"><button class="bd" data-wish="today"><b>さくら・りく</b><span class="sub">今日が誕生日</span><span class="wl">寄せ書き</span></button><button class="bd" data-wish="haruto"><b>はると</b><span class="sub">明後日が誕生日</span><span class="wl">予約</span></button></div>`;
+$('#app').innerHTML = `<div class="top" style="background:var(--bg)">${STATUS}<header>${LOGO}<span class="mini" aria-hidden="true">12.22</span><button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header></div>
+<h1 class="big"><button data-full data-photo="p1" aria-label="12月22日 火曜日。押すと写真の全体を見る"><svg viewBox="0 0 393 242" aria-hidden="true"><defs>${[0, 1].map((i) => `<clipPath id="d${i}"><text x="${[6, 196][i]}" y="237">2</text></clipPath>`).join('')}</defs>${[0, 1].map((i) => `<image href="${img(POSTS[0], i)}" x="${[0, 190][i]}" y="0" width="203" height="271" preserveAspectRatio="xMidYMid slice" clip-path="url(#d${i})"/><image class="w" href="${img(POSTS[0], i)}" x="${i * 197.5}" y="0" width="195.5" height="242" preserveAspectRatio="xMidYMid slice"/>`).join('')}</svg></button></h1>
+${POSTS.map((p, k) => `<article aria-label="仲いい人の今日の投稿">${k ? `<div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => `<div><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"></div>`).join('')}</div>` : ''}
+<div class="tx">${k ? '' : '<b class="d">12月 火曜日</b>'}<div class="sub">${names(p)}　${ago(p.ago)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}<div class="more">${chain(p)}<button class="cm sub" data-cm="${p.id}">コメント${p.cm.length || ''}</button></div>${aim(p)}</div></article>${k ? '' : BD}`).join('')}
+<div class="dock"><button class="go" data-link>今日会った人とリンクして撮る</button>${tabs('', false)}</div>`;
+wire();
+$('[data-full]').onclick = (e) => e.currentTarget.classList.toggle('full');
+addEventListener('scroll', () => document.body.classList.toggle('past', scrollY > 170), { passive: true });
+</script></body></html>
