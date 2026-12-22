@@ -105,7 +105,7 @@ export default function CalendarScreen() {
             );
           })}
         </View>
-        <Sub style={{ textAlign: 'center' }}>リンクや写真の記録は Sky で見られます</Sub>
+        <Sub style={{ textAlign: 'center' }}>友達と撮った写真は、チャットの右上から見返せます</Sub>
       </ScrollView>
 
       <Sheet open={day !== null} onClose={() => setDay(null)}>

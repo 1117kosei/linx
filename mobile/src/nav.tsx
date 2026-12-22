@@ -3,8 +3,8 @@ import { Animated, Pressable, StyleSheet } from 'react-native';
 import { C } from './theme';
 import { fx } from './fx';
 
-export type Tab = 'today' | 'sky' | 'chat' | 'me';
-export type Page = { kind: 'calendar' } | { kind: 'memories'; id: string } | { kind: 'chat'; id: string } | { kind: 'annivs' } | { kind: 'friends' } | { kind: 'addFriend' } | { kind: 'notifs' } | { kind: 'profile'; id: string } | { kind: 'editProfile' };
+export type Tab = 'today' | 'chat' | 'me';
+export type Page = { kind: 'calendar' } | { kind: 'memories'; id: string } | { kind: 'chat'; id: string } | { kind: 'annivs' } | { kind: 'friends' } | { kind: 'addFriend' } | { kind: 'notifs' } | { kind: 'profile'; id: string } | { kind: 'editProfile' } | { kind: 'remote'; id: string };
 
 export type Nav = { tab: Tab; setTab: (t: Tab) => void; open: (p: Page) => void; back: () => void; openLink: () => void };
 export const NavCtx = createContext<Nav | null>(null);

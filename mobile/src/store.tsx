@@ -15,6 +15,9 @@ type Store = {
   wishes: Record<string, Wish[]>;
   /** プロフィールのピン留め（'a:記念日id' か 'p:投稿id'、最大6個） */
   pins: string[];
+  /** Skyの背景に使う自分の写真（null=いつもの夜空） */
+  skyBg: string | null;
+  setSkyBg: (uri: string | null) => void;
   togglePin: (key: string) => boolean;
   addWish: (to: string, stamp: string, text: string) => void;
   friend: (id: string) => Friend | undefined;
@@ -27,6 +30,8 @@ type Store = {
   addRemotePost: (id: string, title: string, photo: Photo) => Post;
   /** 今日この人ともう遠隔リンクしたか（同じ人とは1日1回まで） */
   remoteToday: (id: string) => boolean;
+  /** 遠隔リンクできないときの理由（できるなら null） */
+  remoteBlock: (id: string) => string | null;
   /** ストーリー用の1枚を作る画面で開いている投稿 */
   shareId: string | null;
   setShareId: (id: string | null) => void;
@@ -55,6 +60,9 @@ type Store = {
 
 export type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
 
+/** 会ってリンクした回数がこの数になると、その人と遠隔リンク（電話しながら撮る）ができるようになる */
+export const REMOTE_UNLOCK = 3;
+
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -68,6 +76,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [chats, setChats] = useState(seed.chats);
   const [wishes, setWishes] = useState(seed.wishes);
   // 最初は最近リンクして撮った写真を3枚ピン留めしておく（記念日はピン留めしない）
+  const [skyBg, setSkyBg] = useState<string | null>(null);
   const [pins, setPins] = useState<string[]>(() => seed.links.filter((l) => l.photo).sort((a, b) => a.dayOffset - b.dayOffset).filter((l, i, ls) => !l.group || ls.findIndex((x) => x.group === l.group) === i).slice(0, 3).map((l) => `l:${l.id}`));
   const togglePin = useCallback((key: string) => {
     if (pins.includes(key)) { setPins(pins.filter((k) => k !== key)); return true; }
@@ -123,6 +132,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPosts((ps) => [post, ...ps]);
     return post;
   }, []);
+  const remoteBlock = useCallback((id: string) => {
+    const f = id === 'me' ? me : friends.find((x) => x.id === id);
+    const left = REMOTE_UNLOCK - links.filter((l) => l.with === id).length;
+    if (left > 0) return `${f?.name ?? ''}とは、あと${left}回会ってリンクすると遠隔リンクできます`;
+    if (posts.some((p) => p.remote && p.dayOffset === 0 && (p.with.includes(id) || p.from === id))) return `${f?.name ?? ''}とは今日もう遠隔リンクしました（1日1回まで）`;
+    return null;
+  }, [links, posts, friends, me]);
   const remoteToday = useCallback((id: string) => posts.some((p) => p.remote && p.dayOffset === 0 && (p.with.includes(id) || p.from === id)), [posts]);
   const [shareId, setShareId] = useState<string | null>(null);
 
@@ -159,8 +175,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote);
 
   const value: Store = {
-    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, friend, history, names, postedToday,
-    show, addLinkPost, addRemotePost, remoteToday, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
+    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
+    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     target, setTarget, aim, setAim, aimTaught, setAimTaught, burst, fire, photoRefs, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

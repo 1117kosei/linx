@@ -11,8 +11,8 @@ import { C } from './src/theme';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab, PostButton } from './src/nav';
+import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
-import SkyScreen from './src/screens/SkyScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
@@ -51,7 +51,6 @@ function Root() {
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flex: 1 }}>
           {tab === 'today' && <TodayScreen />}
-          {tab === 'sky' && <SkyScreen />}
           {tab === 'chat' && <ChatListScreen />}
           {tab === 'me' && <ProfileScreen />}
           {page && (
@@ -65,10 +64,11 @@ function Root() {
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
+              {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
         </View>
-        {!(page && page.kind === 'chat') && <TabBar />}
+        {!(page && (page.kind === 'chat' || page.kind === 'remote')) && <TabBar />}
         {tab === 'today' && !page && <AimToken bottom={Math.max(insets.bottom, 10) + 66 + 12} />}
         {toast && <Toast text={toast} />}
       </View>
@@ -87,7 +87,6 @@ const ICON: Record<Tab, (c: string) => React.ReactNode> = {
       <Path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke={c} strokeWidth={1.8} strokeLinecap="round" />
     </>
   ),
-  sky: (c) => <Path d="M12 3.5l2.2 5.1 5.3.4-4 3.6 1.2 5.3L12 15.1l-4.7 2.8 1.2-5.3-4-3.6 5.3-.4z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />,
   chat: (c) => (
     <>
       <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V17h0a2 2 0 0 1-2-2z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
@@ -101,9 +100,17 @@ const ICON: Record<Tab, (c: string) => React.ReactNode> = {
     </>
   ),
 };
-const LABEL: Record<Tab, string> = { today: 'きょう', sky: 'Sky', chat: 'チャット', me: 'プロフィール' };
+const LABEL: Record<Tab, string> = { today: 'きょう', chat: 'チャット', me: 'プロフィール' };
 
 
+
+/** Skyの星を長押しして始めた遠隔リンク（下タブの上に全画面で出す） */
+function RemoteFromSky({ id }: { id: string }) {
+  const st = useStore();
+  const nav = useNav();
+  const f = st.friend(id);
+  return f ? <RemoteLink f={f} onClose={nav.back} /> : null;
+}
 
 function TabBar() {
   const { tab, setTab, openLink } = useNav();
@@ -138,7 +145,6 @@ function TabBar() {
           borderWidth: 2.5, borderColor: C.accent, borderStyle: 'dashed',
           transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [0, 1000], outputRange: ['0deg', `${(1000 / (Math.PI * R)) * 360}deg`] }) }] }} />
         {item('today')}
-        {item('sky')}
         <PostButton onPress={openLink} />
         {item('chat')}
         {item('me')}
