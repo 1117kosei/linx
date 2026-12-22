@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案2 ひとふで</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。ロゴから出た1本の線がケーキや写真の輪、ハートを描きながら下まで続く、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Klee+One:wght@400;600&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 線を座標で描くので、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px}
+header{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 12px}header button{width:44px;height:44px;display:grid;place-items:center}
+.line{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+/* ひとふで: ロゴから出た1本の線が、ケーキ・リンクの輪・写真のふち・ハートになって最後まで切れない */
+:root{--bg:#ffd65c;--ink:#1c1a3a;--l1:#1c1a3a;--l2:#1c1a3a;--fly:#ff4f6d;--tb:#1c1a3a;--tf:#fff;--sb:#fff;--sf:#1c1a3a;--si:#fff3cd;--sr:26px;--mb:#1c1a3a;--mf:#ffd65c;--r1:#1c1a3a;--r2:#1c1a3a;--dot:#ff4f6d}
+html,body{background:var(--bg)}body{color:var(--ink);font:600 14px/1.6 "Klee One",cursive;padding-bottom:110px}
+.line path{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+header{justify-content:flex-start;padding:0 6px 0 18px}header .logo{margin-right:auto}
+.bd{position:absolute;left:24px;line-height:1.4}.bd small{display:block;font-size:13px}.bd b{display:block;font-size:33px;font-weight:600;line-height:1.3;letter-spacing:.02em}.bd .wl{display:inline-block;background:var(--ink);color:var(--bg);border-radius:20px 17px 22px 16px;padding:6px 16px;font-size:14px;margin-top:5px}
+.bd.l{font-size:14px;white-space:nowrap}.bd.l .wl{background:none;color:inherit;padding:0;margin:0 0 0 10px;border-bottom:2px solid;border-radius:0}
+.lk{position:absolute;left:24px;width:350px;height:74px;line-height:1.45}.lk b{display:block;font-size:18px;line-height:1.4}.lk small{font-size:12px;display:block;width:210px}
+h2.sec{position:absolute;left:24px;font-size:14px;font-weight:600}
+.p{position:absolute;overflow:hidden}.p img{position:absolute;inset:0}.box{position:absolute;left:0;width:393px}
+.tx{position:absolute;left:24px;width:262px}.tx .nm{font-size:13px}.tx h3{font-size:28px;font-weight:600;line-height:1.3}.tx p{line-height:1.6}.chain{margin-top:6px;gap:2px}.chain .ic{width:19px;stroke-width:2}.chain b{margin-left:6px}.cm{font-size:13px;margin-top:2px}.cm .c b{margin-right:9px}.cm .add{opacity:.72}
+.aim{position:absolute;width:76px;height:76px;color:transparent}.aim.sent{color:#ff4f6d}.aim .ic{width:52px;height:52px;stroke:none}.aim.sent .ic{fill:currentColor}
+.dock{background:var(--bg)}nav{padding:4px 6px 0}nav button[data-tab]{color:#1c1a3abf}nav [aria-current]{color:var(--ink)!important}nav [aria-current] span{background:var(--ink);color:var(--bg);border-radius:9px;padding:0 9px}
+nav .c{width:74px;height:54px;display:grid;place-items:center}nav .c .rings{scale:1.25}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { document.documentElement.style.zoom = innerWidth <= 430 ? innerWidth / 393 : 1; }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+{ // 点をなめらかに結んで1本の線にする
+  const pts = [], go = (...a) => a.forEach((p) => pts.push(p));
+  const loop = (cx, cy, rx, ry, a0, turn, wob = 3) => { const n = Math.round(Math.abs(turn) / 20); for (let i = 0; i <= n; i++) { const a = (a0 + turn * i / n) * Math.PI / 180, k = wob * Math.sin(i * .55) + (i / n) * 5; go([cx + (rx + k) * Math.cos(a), cy + (ry + k) * Math.sin(a)]); } };
+  const heart = (x, y, s) => go(...[[0, 1], [-.42, .62], [-.86, .16], [-.98, -.36], [-.72, -.78], [-.32, -.76], [-.04, -.36], [.1, -.4], [.36, -.8], [.78, -.76], [1, -.34], [.84, .18], [.44, .6], [.06, .96]].map(([a, b]) => [x + a * s, y + b * s]));
+  const spline = (P) => { let d = `M${P[0]}`; for (let i = 0; i < P.length - 1; i++) { const a = P[i - 1] || P[i], b = P[i], c = P[i + 1], e = P[i + 2] || c; d += `C${[b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map((v) => v.toFixed(1))}`; } return d; };
+  // ロゴの x の先から → ケーキ → はるとの下線 → リンクの2つの輪
+  go([113, 84], [150, 93], [200, 88], [238, 104], [246, 140], [250, 178], [252, 194], [268, 197], [300, 198], [340, 197], [362, 195], [364, 180], [363, 158], [354, 152], [345, 160], [334, 153], [323, 161], [311, 153], [300, 161], [289, 153], [278, 161], [268, 153], [262, 146], [272, 142], [286, 142], [290, 136], [290, 122], [286, 114], [291, 104], [296, 113], [293, 122], [294, 136], [300, 142], [312, 141], [315, 134], [315, 118], [311, 110], [316, 99], [321, 109], [318, 118], [319, 135], [325, 142], [337, 141], [340, 135], [340, 122], [336, 114], [341, 104], [346, 113], [343, 122], [345, 138], [354, 143], [367, 150], [373, 172], [376, 200], [366, 226], [336, 236], [296, 236], [272, 254]);
+  loop(292, 292, 24, 24, 180, -540, 1); loop(343, 292, 25, 25, 180, 540, 1);
+  go([364, 330], [330, 348], [250, 350], [120, 347], [40, 356], [14, 392]);
+  const ph = [], ai = [], tx = []; let y = 398;
+  const L = { // 人数ごとの写真の置き方（中心x, y, 半径x, y）
+    2: [[110, 122, 98, 112], [286, 146, 92, 104]], 3: [[104, 106, 90, 98], [290, 112, 88, 92], [176, 276, 118, 78]], 4: [[106, 104, 92, 96], [290, 110, 88, 90], [98, 288, 84, 88], [280, 296, 96, 94]] };
+  POSTS.forEach((p, i) => { const n = p.who.length, g = L[n], h = n === 2 ? 246 : n === 3 ? 360 : 392;
+    g.forEach(([cx, cy, rx, ry], k) => { ph.push(`<div class="p" style="left:${cx - rx}px;top:${y + cy - ry}px;width:${rx * 2}px;height:${ry * 2}px;border-radius:50%"><img src="${img(p, k)}" alt="${F[p.who[k]].n}が撮った写真"></div>`);
+      });
+    // 右回りと左回りを交互にすると、8の字のようになめらかにつながる
+    ({ 2: [[0, 180, 540], [1, 180, -450]], 3: [[0, 180, 540], [1, 180, -360], [2, 0, 360]], 4: [[0, 180, 540], [1, 180, -360], [3, 180, -360], [2, 0, 360]] })[n].forEach(([k, a, t]) => { const [cx, cy, rx, ry] = g[k]; loop(cx, y + cy, rx + 1, ry + 1, a, t, 2); });
+    ph.push(`<div class="box" data-photo="${p.id}" style="top:${y}px;height:${h}px;z-index:-1"></div>`);
+    const hy = y + h + 52, tall = [0, 178, 152, 174, 168, 150][+p.id[1]];
+    if (n > 2) go([236, y + h - 2], [320, y + h + 2]); go([364, y + h + 14], [374, hy + 14], [352, hy + 38]); heart(326, hy + 4, 25);
+    ai.push(`<button class="aim" data-aim="${p.id}" style="left:288px;top:${hy - 34}px" aria-label="ハートを送る。下に引っぱって離す。タップで星に切り替え">${ic('heart')}</button>`);
+    tx.push(`<div class="tx" style="top:${y + h + 12}px"><div class="nm">${names(p)}　${ago(p.ago)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}${chain(p)}${comments(p)}</div>`);
+    const ny = y + h + tall + (p.text ? 34 : 6);
+    if (i < 4) go([334, hy + 46], [352, hy + 66], [344, ny - 30], [280, ny - 12], [150, ny - 12], [40, ny - 2], [10, ny + 40]); else go([352, hy + 46], [330, hy + 72], [250, hy + 84]);
+    y = ny; });
+  $('#app').innerHTML = `${STATUS}<header>${LOGO}<button data-top aria-label="友達を追加">${ic('add')}</button><button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header><div style="height:${y - 60}px"></div>
+${ph.join('')}<svg class="line" width="393" height="${y + 60}" viewBox="0 0 393 ${y + 60}"><path d="${spline(pts)}"/></svg>
+<button class="bd" data-wish="today" style="top:112px"><small>今日が誕生日・6人がお祝い中</small><b>さくら・りく</b><span class="wl">寄せ書きを送る</span></button>
+<button class="bd l" data-wish="haruto" style="top:222px">明後日ははるとの誕生日<span class="wl">予約</span></button>
+<button class="lk" data-link style="top:260px"><b>今日会った人と<br>リンクして撮る</b></button><small style="position:absolute;left:24px;top:319px;font-size:12px">スマホを重ねて振ると、みんなで同時に撮れます</small>
+<h2 class="sec" style="top:362px">仲いい人の今日の投稿</h2>
+${tx.join('')}${ai.join('')}
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`)}</div>`;
+  wire(); }
+</script></body></html>

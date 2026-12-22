@@ -1,8 +1,9 @@
-# ホーム画面デザイン4案（比較用）
+# ホーム画面デザイン案（比較用）
 
 本番のコード（ルートの `index.html` と `mobile/`）とは独立したページです。データはダミーで、サーバーも使いません。
 
-- `index.html` 4案を並べて触れるページ
+- `index.html` 案を並べて触れるページ（Cは候補から外したので載せていない）
+- `e.html` 1 鎖 / `f.html` 2 ひとふで / `g.html` 3 割印（オリジナル感を強めた案）
 - `a.html` Minimal / `b.html` Social / `c.html` Premium / `d.html` Modern
 - `core.js` 共通の中身とふるまい（`mobile/src/data.ts` のダミーデータと同じ内容。日付は 12.22 に固定）
 - `screens/` iPhone サイズ（393×852、3倍）で撮った画面

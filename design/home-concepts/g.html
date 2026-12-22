@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Linx ホーム案3 割印</title>
+<meta name="claude:search" content="Linxのホーム画面デザイン案。2人の写真の境目に、2人のしるしを重ねた割印を押す、触れるモバイル画面の試作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Inter:wght@600&family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+/* 線を座標で描くので、幅は393で固定して画面に合わせて拡大する */
+#app{width:393px;max-width:none}.dock{width:393px}
+header{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 12px}header button{width:44px;height:44px;display:grid;place-items:center}
+.line{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+/* 割印: 友達は1人1つの「しるし」を持つ。いっしょに撮ると、写真の境目に2人のしるしを重ねた印が押される */
+:root{--bg:#f7d9d6;--ink:#2e0b14;--red:#d3132c;--g:#7d4a50;--l1:#2e0b14;--l2:#d3132c;--fly:#d3132c;--tb:#2e0b14;--tf:#fff;--sb:#fff6f4;--sf:#2e0b14;--si:#f7e2df;--sr:6px;--rad:6px;--mb:#d3132c;--mf:#fff;--r1:#2e0b14;--r2:#d3132c;--dot:#d3132c}
+html,body{background:var(--bg)}body{color:var(--ink);font:500 14px/1.65 "Zen Kaku Gothic New",sans-serif;padding-bottom:110px}
+svg.m{display:block;overflow:visible}svg.m path{fill:var(--red);fill-rule:evenodd}
+.bd{position:absolute;display:block;line-height:1.4}.bd small{font-size:12px;display:block;color:var(--g)}.bd b{font:400 19px/1.35 "Dela Gothic One";display:block}.bd .wl{color:var(--red);font-size:14px;border-bottom:1.5px solid;padding-bottom:1px;display:inline-block;margin-top:2px}
+.bd .m{position:absolute}.yet path{fill:none!important;stroke:var(--red);stroke-width:2.4;stroke-dasharray:5 5}
+.lk{position:absolute;left:0;top:220px;width:393px;height:92px;overflow:hidden;padding:0 0 0 20px}.lk b{font:400 21px/1.4 "Dela Gothic One";display:block}.lk small{font-size:12px;color:var(--g);display:block;line-height:1.5}
+.lk .m{position:absolute;right:-56px;top:-10px;transition:translate .3s}.lk:active .m,.lk.in .m{translate:-26px 0}
+h2.sec{font-size:13px;font-weight:400;color:var(--g);padding:0 20px 10px;line-height:1.4}
+article{margin-bottom:48px}.ph{position:relative;height:300px;margin:0 12px}.ph.n3,.ph.n4{height:372px}
+.ph div{position:absolute;overflow:hidden;background:#fff;box-shadow:0 1px 0 #2e0b1426}.ph img{position:absolute;inset:0}
+.ph span{position:absolute;font-size:12px;color:#fff;bottom:7px;left:10px;text-shadow:0 0 8px #0008}.ph .r span{left:auto;right:10px}
+.ph svg.m{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.tx{padding:14px 20px 0;position:relative}.tx .nm{font-size:13px;color:var(--g)}.tx h3{font:400 25px/1.4 "Dela Gothic One"}.tx p{max-width:19em}
+.aim{position:absolute;right:16px;top:20px;width:58px;height:58px;border:2px solid var(--red);border-radius:50%;color:var(--red)}.aim .ic{width:29px;height:29px;stroke-width:1.9}.aim.sent{background:var(--red);color:#fff}
+.chain{color:var(--red);margin-top:7px;gap:2px}.chain .ic{width:18px}.chain b{color:var(--ink);font-weight:400;margin-left:6px}.cm{font-size:13px;margin-top:2px}.cm .c b{color:var(--g);font-weight:400;margin-right:10px}.cm .add{color:var(--g)}
+.dock{background:var(--bg)}nav{padding:4px 6px 0}nav button[data-tab]{color:var(--g)}nav [aria-current]{color:var(--red)!important}
+nav .c{width:74px;height:54px;display:grid;place-items:center}nav .c .rings{scale:1.2}
+@keyframes st{0%{scale:1.7;opacity:0}60%{scale:.94;opacity:1}100%{scale:1}}.press{animation:st .35s}
+</style></head><body><div id="app"></div>
+<script>{ const fit = () => { document.documentElement.style.zoom = innerWidth <= 430 ? innerWidth / 393 : 1; }; fit(); addEventListener("resize", fit); }</script>
+<script src="core.js"></script><script>
+{ // しるし: [花びらの数, 深さ, 向き, まん中の穴]。友達ごとに決まった形
+  const M = { yui: [4, .3, 45, .3], hinata: [8, .13, 0, .52], haruto: [4, -.13, 0, .4], mio: [6, .24, 0, .34], ren: [3, .26, -90, .3], kaito: [10, .16, 0, .5], sota: [2, .3, 30, .34], sakura: [5, .27, -90, .22], riku: [12, .1, 0, .45], aoi: [3, .32, 90, .26], itsuki: [7, .17, -90, .42], me: [0, 0, 0, .55] };
+  const ring = (r, n, a, rot) => { let d = ''; for (let i = 0; i <= 180; i++) { const t = i * Math.PI / 90, k = r * (1 + a * Math.cos(n * (t - rot * Math.PI / 180))) / (1 + Math.abs(a)); d += `${i ? 'L' : 'M'}${(k * Math.cos(t)).toFixed(2)} ${(k * Math.sin(t)).toFixed(2)}`; } return d + 'Z'; };
+  const mark = (id, R = 50) => { const [n, a, rot, h] = M[id]; return ring(R, n, a, rot) + ring(R * h, n, a, rot + (n ? 180 / n : 0)); };
+  const seal = (ids, size, cls = '') => `<svg class="m ${cls}" width="${size}" height="${size}" viewBox="-52 -52 104 104" aria-hidden="true"><path d="${(ids.length > 1 ? ids.map((id, i) => ring([50, 32, 20, 11][i], ...M[id].slice(0, 3))).join('') + (ids.length < 4 ? ring(ids.length < 3 ? 11 : 7, 0, 0, 0) : '') : mark(ids[0]))}"/></svg>`;
+  const at = { 2: [[0, 0, 181, 290], [188, 10, 181, 290]], 3: [[0, 0, 181, 230], [188, 12, 181, 218], [36, 238, 297, 134]], 4: [[0, 0, 181, 180], [188, 8, 181, 172], [0, 187, 181, 176], [188, 187, 181, 185]] };
+  $('#app').innerHTML = `${STATUS}<header><button data-top aria-label="友達を追加">${ic('add')}</button>${LOGO}<button class="dot" data-top aria-label="お知らせ">${ic('bell')}</button></header>
+<button class="bd" data-wish="today" style="left:20px;top:116px;width:264px;height:90px;padding-left:84px">${seal(['sakura'], 54).replace('<svg', '<svg style="left:0;top:0"')}${seal(['riku'], 42).replace('<svg', '<svg style="left:34px;top:34px"')}<small>今日が誕生日・6人がお祝い中</small><b>さくら・りく</b><span class="wl">寄せ書きを送る</span></button>
+<button class="bd" data-wish="haruto" style="left:290px;top:116px;width:92px;height:90px">${seal(['haruto'], 40, 'yet').replace('<svg', '<svg style="right:0;top:44px"')}<small>明後日が誕生日</small><b>はると</b><span class="wl">予約</span></button>
+<button class="lk" data-link><b>今日会った人と<br>リンクして撮る</b><small>スマホを重ねて振ると、みんなで同時に撮れます</small>${seal(['me'], 112)}</button>
+<div style="height:226px"></div><h2 class="sec">仲いい人の今日の投稿</h2>
+${POSTS.map((p) => `<article><div class="ph n${p.who.length}" data-photo="${p.id}">${p.who.map((w, i) => { const [x, y, a, b] = at[p.who.length][i]; return `<div class="${x > 100 ? 'r' : ''}" style="left:${x}px;top:${y}px;width:${a}px;height:${b}px"><img src="${img(p, i)}" alt="${F[w].n}が撮った写真"><span>${F[w].n}</span></div>`; }).join('')}${seal(p.who, 158)}</div>
+<div class="tx"><div class="nm">${names(p)}　${ago(p.ago)}</div><h3>${p.title}</h3>${p.text ? `<p>${p.text}</p>` : ''}${aim(p)}${chain(p)}${comments(p)}</div></article>`).join('')}
+<div class="dock">${tabs(`<button class="c" data-link aria-label="リンクして今日を撮る">${RINGS}</button>`)}</div>`;
+  wire();
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { $('svg.m', e.target).classList.add('press'); io.unobserve(e.target); } }), { threshold: .5 }); $$('.ph').forEach((e) => io.observe(e)); }
+</script></body></html>
