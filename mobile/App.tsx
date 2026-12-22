@@ -11,6 +11,7 @@ import { C } from './src/theme';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab, PostButton } from './src/nav';
+import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
 import SkyScreen from './src/screens/SkyScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
@@ -65,10 +66,11 @@ function Root() {
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
+              {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
         </View>
-        {!(page && page.kind === 'chat') && <TabBar />}
+        {!(page && (page.kind === 'chat' || page.kind === 'remote')) && <TabBar />}
         {tab === 'today' && !page && <AimToken bottom={Math.max(insets.bottom, 10) + 66 + 12} />}
         {toast && <Toast text={toast} />}
       </View>
@@ -104,6 +106,14 @@ const ICON: Record<Tab, (c: string) => React.ReactNode> = {
 const LABEL: Record<Tab, string> = { today: 'きょう', sky: 'Sky', chat: 'チャット', me: 'プロフィール' };
 
 
+
+/** Skyの星を長押しして始めた遠隔リンク（下タブの上に全画面で出す） */
+function RemoteFromSky({ id }: { id: string }) {
+  const st = useStore();
+  const nav = useNav();
+  const f = st.friend(id);
+  return f ? <RemoteLink f={f} onClose={nav.back} /> : null;
+}
 
 function TabBar() {
   const { tab, setTab, openLink } = useNav();

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useStore } from '../store';
@@ -13,6 +13,27 @@ import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Tabs, TabsList, TabsTrigger } from '../components/nativecn/Tabs';
 import { Text as UIText } from '../components/nativecn/Text';
+
+/** 長押し中の星から広がる点線の輪（2本ずらし） */
+function HoldRings({ d, color }: { d: number; color: string }) {
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(a, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [a]);
+  return (
+    <>
+      {[0, 0.5].map((o) => {
+        const t = Animated.modulo(Animated.add(a, o), 1);
+        return (
+          <Animated.View key={o} pointerEvents="none" style={{ position: 'absolute', top: 0, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: color,
+            opacity: t.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }} />
+        );
+      })}
+    </>
+  );
+}
 
 type Period = 'month' | 'year' | 'all';
 const PERIODS: [Period, string, number][] = [['month', '今月', 31], ['year', '今年', 365], ['all', 'ぜんぶ', 1e9]];
@@ -31,6 +52,9 @@ export default function SkyScreen() {
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
   const [width, setWidth] = useState(W);
+  // 星の長押し: holding=押している人、armed=長押しが決まった（離すと電話）
+  const [holding, setHolding] = useState<string | null>(null);
+  const [armed, setArmed] = useState(false);
   const k = width / W;
 
   const D = useMemo(() => {
@@ -78,7 +102,17 @@ export default function SkyScreen() {
   const label = PERIODS.find((p) => p[0] === period)![1];
   const bright = (last: number) => (last < 7 ? 1 : last < 30 ? 0.78 : 0.55);
 
+  const release = (f: Friend) => {
+    const go = armed && holding === f.id;
+    setHolding(null); setArmed(false);
+    if (!go) return;
+    if (st.remoteToday(f.id)) { st.show(`${f.name}とは今日もう遠隔リンクしました（1日1回まで）`); return; }
+    fx.snap(); nav.open({ kind: 'remote', id: f.id });
+  };
+  const held = D.find((x) => x.f.id === holding)?.f;
+
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 140, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
@@ -175,8 +209,14 @@ export default function SkyScreen() {
           const bd = daysUntil(x.f.month, x.f.day) === 0;
           return (
             <Pressable key={x.f.id} onPress={() => { fx.tap(); nav.open({ kind: 'memories', id: x.f.id }); }}
-              accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出を見る`}
+              onPressIn={() => setHolding(x.f.id)}
+              onLongPress={() => { fx.tap(); setArmed(true); }} delayLongPress={600}
+              onPressOut={() => release(x.f)}
+              accessibilityLabel={`${x.f.name}、${label}${x.n}回リンク。押すと思い出、長押しで遠隔リンクの電話`}
+              accessibilityActions={[{ name: 'longpress', label: '遠隔リンクの電話をかける' }]}
+              onAccessibilityAction={() => { if (st.remoteToday(x.f.id)) st.show(`${x.f.name}とは今日もう遠隔リンクしました（1日1回まで）`); else nav.open({ kind: 'remote', id: x.f.id }); }}
               style={{ position: 'absolute', left: q.x * k - bw / 2, top: q.y * k - d / 2, width: bw, alignItems: 'center', opacity: 0.55 + bright(x.last) * 0.45 }}>
+              {holding === x.f.id && <HoldRings d={d} color={armed ? '#fff' : x.f.color} />}
               <View style={[s.star, { width: d, height: d, borderRadius: d / 2, borderColor: x.f.color, shadowColor: x.f.color, borderWidth: q.big ? 2 : 1.5 }]}>
                 {photo ? <PhotoView photo={photo.kind === 'composite' ? photo.parts[0] : photo} emojiSize={d * 0.46} /> : null}
               </View>
@@ -192,14 +232,20 @@ export default function SkyScreen() {
         })}
       </View>
 
-      <Sub style={{ textAlign: 'center' }}>{D.length ? '星を押すと、その人と撮った写真を振り返れます' : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
+      {held ? (
+        <View style={s.hold}><Text style={{ color: C.bg, fontWeight: '800', fontSize: 13 }}>{armed ? `離すと ${held.name} に電話（遠隔リンク）` : `そのまま押すと ${held.name} に電話`}</Text></View>
+      ) : (
+        <Sub style={{ textAlign: 'center' }}>{D.length ? '星を押すと思い出、長押しすると電話しながら2人で撮れます（遠隔リンク）' : 'まだ星がありません。会った人とリンクして撮ると、ここに星が増えていきます'}</Sub>
+      )}
     </ScrollView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   star: { overflow: 'hidden', backgroundColor: C.surface, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
   name: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 3, textShadowColor: '#000', textShadowRadius: 4 },
+  hold: { alignSelf: 'center', backgroundColor: C.ink, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
   round: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 999, padding: 4 },
   segBtn: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 999 },
