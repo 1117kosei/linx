@@ -41,6 +41,8 @@ export type Post = {
   comments?: Comment[];
   /** 遠隔リンク（会わずに電話みたいに呼んで同時に撮った）。リンク回数・Skyの星には数えない */
   remote?: boolean;
+  /** グループ遠隔リンクで撮ったときのグループ */
+  groupId?: string;
 };
 
 export type LinkRecord = {
@@ -53,7 +55,12 @@ export type LinkRecord = {
 };
 
 export type Anniversary = { id: string; who: string; title: string; month: number; day: number; emoji: string };
+/** from が 'system' のものは、まん中に小さく出すお知らせ（グループを作りました など） */
 export type ChatMessage = { id: string; from: string; text: string };
+/** チャットのグループ。members に自分は入れない。メッセージは chats[id] に入る */
+export type Group = { id: string; name: string; members: string[] };
+/** グループの人数の上限（自分も入れて） */
+export const GROUP_MAX = 8;
 
 /** 毎回同じダミーデータになるように、決まった並びの乱数 */
 export function rng(seed: number) {
@@ -175,11 +182,15 @@ export function makeSeed() {
     'haruto.k': [{ id: uid(), from: 'haruto.k', text: '誕生日あと2日だよ' }],
   };
 
+  const groups: Group[] = [{ id: 'g_film', name: 'フィルム部', members: ['mio.mio', 'haruto.k', 'ren_r'] }];
+  chats.g_film = [{ id: uid(), from: 'mio.mio', text: '現像できたよ〜！' }, { id: uid(), from: 'ren_r', text: '次いつ撮りに行く？' },
+    { id: uid(), from: 'haruto.k', text: '週末は会えないから電話しよ' }];
+
   const W = (from: string, stamp: string, text: string): Wish => ({ id: uid(), from, stamp, text });
   const wishes: Record<string, Wish[]> = {
     sakura_0412: [W('yui_yui', '🎂', 'さくらおめでとう！今年もいっぱいカフェ行こうね'), W('haruto.k', '🎉', '誕生日おめでとう！素敵な1年に！'),
       W('mio.mio', '💐', 'おめでとう〜！今度写真撮らせて📷'), W('sota88', '🎁', 'おめでとう！ラーメン奢るわ')],
     riku_r: [W('ren_r', '🎶', 'HBD！歌うね🎸'), W('hinata.h', '✨', 'りくおめでとう！')],
   };
-  return { friends, links, posts, annivs, chats, wishes };
+  return { friends, links, posts, annivs, chats, groups, wishes };
 }
