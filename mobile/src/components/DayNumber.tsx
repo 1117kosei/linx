@@ -24,7 +24,7 @@ const MIN_W = 1040; // 「11」のように細い日も、数字が高くなり�
 
 /**
  * 画面の横幅いっぱいの日付。今日まだ撮っていなければ黒い数字、撮ると左の数字に自分の写真、
- * 右の数字に一緒に撮った人の写真が入る（1〜9日も 01 のように2文字なので同じ）。
+ * 右の数字に一緒に撮った人の写真が入る。1〜9日（01〜09）は自分の写真だけを2文字にまたがって入れる。
  * 写真の上に「数字の形の穴があいた白い板」を重ねて切り抜く。hold の間（ほかの画面が前にある間）は入る動きを待つ
  */
 export function DayNumber({ day, photo, hold, onPress, label }:
@@ -56,13 +56,9 @@ export function DayNumber({ day, photo, hold, onPress, label }:
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ width: '100%', aspectRatio: W / H }}>
       {shown && (
         <>
-          {sides(shown).map((p, i) => (
-            <View key={i} style={[s.photo, i ? { left: `${(mid / W) * 100}%`, width: `${((ink - mid) / W) * 100}%` } : { left: 0, width: `${(mid / W) * 100}%` }]}>
-              <PhotoView photo={p} />
-              {/* 明るい写真でも数字が読めるように、少しだけ暗くする */}
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.2)' }]} />
-            </View>
-          ))}
+          {day < 10
+            ? <Side photo={sides(shown)[0]} from={0} to={ink / W} />
+            : sides(shown).map((p, i) => <Side key={i} photo={p} from={i ? mid / W : 0} to={i ? ink / W : mid / W} />)}
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox={box}>
             <Path d={hole + digits} fill={C.bg} fillRule="evenodd" />
           </Svg>
@@ -74,6 +70,17 @@ export function DayNumber({ day, photo, hold, onPress, label }:
         </Svg>
       </Animated.View>
     </Pressable>
+  );
+}
+
+/** 数字の後ろに敷く写真。from〜to は横の位置（0〜1） */
+function Side({ photo, from, to }: { photo: Photo; from: number; to: number }) {
+  return (
+    <View style={[s.photo, { left: `${from * 100}%`, width: `${(to - from) * 100}%` }]}>
+      <PhotoView photo={photo} />
+      {/* 明るい写真でも数字が読めるように、少しだけ暗くする */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.2)' }]} />
+    </View>
   );
 }
 

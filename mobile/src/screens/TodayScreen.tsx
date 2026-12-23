@@ -40,7 +40,7 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
   const setStory = (i: number) => { fx.tap(); setStoryState({ list: people, i }); };
 
   const posts = st.posts.filter((p) => p.dayOffset === 0);
-  // 日付に入れるのは、自分が今日いちばん新しく撮った写真（左の数字に自分、右の数字に一緒に撮った人）
+  // 日付に入れるのは、自分が今日いちばん新しく撮った写真（左の数字に自分、右の数字に一緒に撮った人。1〜9日は自分だけ）
   const mine = posts.find((p) => p.from === 'me');
   const [ownOpen, setOwnOpen] = useState(false);
   // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
