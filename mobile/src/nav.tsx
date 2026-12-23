@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 export type Tab = 'today' | 'chat' | 'me';
-export type Page = { kind: 'calendar' } | { kind: 'memories'; id: string } | { kind: 'chat'; id: string } | { kind: 'annivs' } | { kind: 'friends' } | { kind: 'addFriend' } | { kind: 'notifs' } | { kind: 'profile'; id: string } | { kind: 'editProfile' } | { kind: 'remote'; id: string };
+export type Page = { kind: 'calendar' } | { kind: 'memories'; id: string } | { kind: 'chat'; id: string } | { kind: 'pickMembers'; addTo?: string } | { kind: 'annivs' } | { kind: 'friends' } | { kind: 'addFriend' } | { kind: 'notifs' } | { kind: 'profile'; id: string } | { kind: 'editProfile' } | { kind: 'remote'; id: string };
 
 export type Nav = { tab: Tab; setTab: (t: Tab) => void; open: (p: Page) => void; back: () => void; openLink: () => void };
 export const NavCtx = createContext<Nav | null>(null);

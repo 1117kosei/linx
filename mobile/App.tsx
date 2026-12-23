@@ -15,6 +15,7 @@ import TodayScreen from './src/screens/TodayScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
+import { PickMembersScreen } from './src/screens/GroupScreens';
 import ProfileScreen, { FriendListScreen, MyAnnivsScreen } from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
 import { ShareStory } from './src/screens/ShareStory';
@@ -55,6 +56,7 @@ function Root() {
               {page.kind === 'calendar' && <CalendarScreen />}
               {page.kind === 'memories' && <MemoriesScreen id={page.id} />}
               {page.kind === 'chat' && <ChatRoomScreen id={page.id} />}
+              {page.kind === 'pickMembers' && <PickMembersScreen addTo={page.addTo} />}
               {page.kind === 'annivs' && <MyAnnivsScreen />}
               {page.kind === 'friends' && <FriendListScreen />}
               {page.kind === 'addFriend' && <AddFriendScreen />}
@@ -65,7 +67,7 @@ function Root() {
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'remote')) && <TabBar shoot={!page} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} />}
         {toast && <Toast text={toast} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
@@ -83,7 +85,7 @@ function RemoteFromSky({ id }: { id: string }) {
   const st = useStore();
   const nav = useNav();
   const f = st.friend(id);
-  return f ? <RemoteLink f={f} onClose={nav.back} /> : null;
+  return f ? <RemoteLink fs={[f]} onClose={nav.back} /> : null;
 }
 
 /** 下のタブは文字だけの3つ。その上に、いつでも撮れる黒いボタン（shoot=タブの画面にいるとき） */

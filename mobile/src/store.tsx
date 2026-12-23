@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid } from './data';
 
 /** アプリ全体のデータ。今はダミーデータで、アプリを閉じると元に戻る（サーバーは次の段階） */
 type Store = {
@@ -11,6 +11,13 @@ type Store = {
   links: LinkRecord[];
   annivs: Anniversary[];
   chats: Record<string, ChatMessage[]>;
+  /** チャットのグループ（新しい順） */
+  groups: Group[];
+  group: (id: string) => Group | undefined;
+  addGroup: (name: string, members: string[]) => Group;
+  renameGroup: (id: string, name: string) => void;
+  addMembers: (id: string, members: string[]) => void;
+  leaveGroup: (id: string) => void;
   toast: string | null;
   wishes: Record<string, Wish[]>;
   /** プロフィールのピン留め（'a:記念日id' か 'p:投稿id'、最大6個） */
@@ -27,11 +34,15 @@ type Store = {
   show: (text: string) => void;
   addLinkPost: (ids: string[], title: string, photo: Photo) => Post;
   /** 遠隔リンク: 投稿だけ作る（links には入れない＝リンク回数・Skyに数えない） */
-  addRemotePost: (id: string, title: string, photo: Photo) => Post;
+  addRemotePost: (ids: string[], title: string, photo: Photo, groupId?: string) => Post;
   /** 今日この人ともう遠隔リンクしたか（同じ人とは1日1回まで） */
   remoteToday: (id: string) => boolean;
   /** 遠隔リンクできないときの理由（できるなら null） */
   remoteBlock: (id: string) => string | null;
+  /** 遠隔リンクできるようになるまで、あと何回会ってリンクするか（0ならできる） */
+  remoteLeft: (id: string) => number;
+  /** グループ遠隔リンクできないときの理由（できるなら null）。1対1とは別に数える */
+  groupRemoteBlock: (groupId: string) => string | null;
   /** ストーリー用の1枚を作る画面で開いている投稿 */
   shareId: string | null;
   setShareId: (id: string | null) => void;
@@ -66,6 +77,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [links, setLinks] = useState(seed.links);
   const [annivs, setAnnivs] = useState(seed.annivs);
   const [chats, setChats] = useState(seed.chats);
+  const [groups, setGroups] = useState(seed.groups);
   const [wishes, setWishes] = useState(seed.wishes);
   // 最初は最近リンクして撮った写真を3枚ピン留めしておく（記念日はピン留めしない）
   const [skyBg, setSkyBg] = useState<string | null>(null);
@@ -115,19 +127,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, 5000 + i * 4000));
     return post;
   }, [friends]);
-  const addRemotePost = useCallback((id: string, title: string, photo: Photo) => {
-    const post: Post = { id: uid(), from: 'me', with: [id], title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [], remote: true };
+  const addRemotePost = useCallback((ids: string[], title: string, photo: Photo, groupId?: string) => {
+    const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [], remote: true, groupId };
     setPosts((ps) => [post, ...ps]);
     return post;
   }, []);
+  const remoteLeft = useCallback((id: string) => Math.max(0, REMOTE_UNLOCK - links.filter((l) => l.with === id).length), [links]);
+  const remoteToday = useCallback((id: string) => posts.some((p) => p.remote && !p.groupId && p.dayOffset === 0 && (p.with.includes(id) || p.from === id)), [posts]);
   const remoteBlock = useCallback((id: string) => {
     const f = id === 'me' ? me : friends.find((x) => x.id === id);
-    const left = REMOTE_UNLOCK - links.filter((l) => l.with === id).length;
+    const left = remoteLeft(id);
     if (left > 0) return `${f?.name ?? ''}とは、あと${left}回会ってリンクすると遠隔リンクできます`;
-    if (posts.some((p) => p.remote && p.dayOffset === 0 && (p.with.includes(id) || p.from === id))) return `${f?.name ?? ''}とは今日もう遠隔リンクしました（1日1回まで）`;
+    if (remoteToday(id)) return `${f?.name ?? ''}とは今日もう遠隔リンクしました（1日1回まで）`;
     return null;
-  }, [links, posts, friends, me]);
-  const remoteToday = useCallback((id: string) => posts.some((p) => p.remote && p.dayOffset === 0 && (p.with.includes(id) || p.from === id)), [posts]);
+  }, [remoteLeft, remoteToday, friends, me]);
+  const groupRemoteBlock = useCallback((groupId: string) => {
+    const g = groups.find((x) => x.id === groupId);
+    if (!g) return 'グループが見つかりません';
+    if (g.members.filter((id) => !remoteLeft(id)).length < 2) return `会って${REMOTE_UNLOCK}回リンクした人が2人いると、グループで遠隔リンクできます`;
+    if (posts.some((p) => p.remote && p.groupId === groupId && p.dayOffset === 0)) return '今日はもう遠隔リンクしました（1日1回まで）';
+    return null;
+  }, [groups, posts, remoteLeft]);
   const [shareId, setShareId] = useState<string | null>(null);
 
   /** 1人1個まで。投げ直すと前のは消える */
@@ -156,6 +176,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'me', text }] }));
   }, []);
 
+  const group = useCallback((id: string) => groups.find((g) => g.id === id), [groups]);
+  const notice = useCallback((to: string, text: string) => {
+    setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'system', text }] }));
+  }, []);
+  const addGroup = useCallback((name: string, members: string[]) => {
+    const g: Group = { id: `g_${uid()}`, name: name || names(members), members: members.slice(0, GROUP_MAX - 1) };
+    setGroups((gs) => [g, ...gs]);
+    notice(g.id, `${names(g.members)}とのグループを作りました`);
+    return g;
+  }, [names, notice]);
+  const renameGroup = useCallback((id: string, name: string) => {
+    setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, name } : g)));
+    notice(id, `グループの名前を「${name}」にしました`);
+  }, [notice]);
+  const addMembers = useCallback((id: string, members: string[]) => {
+    setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, members: [...new Set([...g.members, ...members])].slice(0, GROUP_MAX - 1) } : g)));
+    notice(id, `${names(members)}が入りました`);
+  }, [names, notice]);
+  const leaveGroup = useCallback((id: string) => {
+    setGroups((gs) => gs.filter((g) => g.id !== id));
+    setChats((c) => { const { [id]: _, ...rest } = c; return rest; });
+  }, []);
+
   const addWish = useCallback((to: string, stamp: string, text: string) => {
     setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
   }, []);
@@ -164,7 +207,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
-    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
+    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

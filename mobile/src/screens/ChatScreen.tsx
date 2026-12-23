@@ -11,7 +11,9 @@ import { Button } from '../components/nativecn/Button';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Separator } from '../components/nativecn/Separator';
+import { CallBtn } from '../components/CallBtn';
 import RemoteLink from './RemoteLink';
+import { GroupAvatar, GroupRoomScreen } from './GroupScreens';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { fx } from '../fx';
 
@@ -23,7 +25,23 @@ export function ChatListScreen() {
     .filter((id, i, a) => a.indexOf(id) === i);
   return (
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 190, gap: 10 }}>
-      <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800', marginBottom: 6 }}>チャット</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800' }}>チャット</Text>
+        <Button variant="outline" size="sm" onPress={() => { fx.tap(); nav.open({ kind: 'pickMembers' }); }}><UIText>＋ グループを作る</UIText></Button>
+      </View>
+      {st.groups.map((g) => {
+        const last = st.chats[g.id]?.slice(-1)[0];
+        const who = last && last.from !== 'system' && last.from !== 'me' ? `${st.friend(last.from)?.name ?? ''}: ` : '';
+        return (
+          <Pressable key={g.id} onPress={() => nav.open({ kind: 'chat', id: g.id })} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
+            <GroupAvatar g={g} size={48} />
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800' }}>{g.name} <Text style={{ color: C.muted, fontWeight: '500' }}>{g.members.length + 1}</Text></Text>
+              <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{last ? who + last.text : 'メッセージを送ってみよう'}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
       {ids.map((id) => {
         const f = st.friend(id);
         if (!f) return null;
@@ -43,6 +61,11 @@ export function ChatListScreen() {
 }
 
 export function ChatRoomScreen({ id }: { id: string }) {
+  const g = useStore().group(id);
+  return g ? <GroupRoomScreen g={g} /> : <FriendRoom id={id} />;
+}
+
+function FriendRoom({ id }: { id: string }) {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
@@ -65,20 +88,7 @@ export function ChatRoomScreen({ id }: { id: string }) {
             <Path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" stroke={C.ink} strokeWidth={1.9} fill="none" strokeLinejoin="round" />
           </Svg>
         </Pressable>
-        <Pressable
-          onPress={() => {
-            const why = st.remoteBlock(id); if (why) { st.show(why); return; }
-            fx.tap(); setCalling(true);
-          }}
-          accessibilityLabel="遠隔リンク（電話しながら2人で撮る）"
-          style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: st.remoteBlock(id) ? C.surface : C.accent, opacity: pressed ? 0.7 : 1 })}
-        >
-          {!st.remoteBlock(id) && <View pointerEvents="none" style={{ position: 'absolute', width: 46, height: 46, borderRadius: 23, borderWidth: 2, borderColor: C.accent, borderStyle: 'dashed' }} />}
-          <Svg width={18} height={18} viewBox="0 0 24 24">
-            <Path fill={st.remoteBlock(id) ? C.muted : '#fff'} d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.12.37 2.33.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" />
-          </Svg>
-        </Pressable>
+        <CallBtn why={st.remoteBlock(id)} onPress={() => setCalling(true)} label="遠隔リンク（電話しながら2人で撮る）" />
         </View>
       } />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>
@@ -94,7 +104,7 @@ export function ChatRoomScreen({ id }: { id: string }) {
         <Input value={text} onChangeText={setText} placeholder="メッセージ" onSubmitEditing={send} className="flex-1 rounded-full" />
         <Button onPress={send}><UIText>送信</UIText></Button>
       </View>
-      {calling && <RemoteLink f={f} onClose={() => setCalling(false)} />}
+      {calling && <RemoteLink fs={[f]} onClose={() => setCalling(false)} />}
     </KeyboardAvoidingView>
   );
 }
