@@ -23,7 +23,8 @@ const TIGHT = 45; // 2文字の間をつめる量
 const MIN_W = 1040; // 「11」のように細い日も、数字が高くなりすぎないようにする最低の幅
 
 /**
- * 画面の横幅いっぱいの日付。今日まだ撮っていなければ黒い数字、撮ると自分の写真が数字の中に入る。
+ * 画面の横幅いっぱいの日付。今日まだ撮っていなければ黒い数字、撮ると左の数字に自分の写真、
+ * 右の数字に一緒に撮った人の写真が入る。1〜9日（01〜09）は自分の写真だけを2文字にまたがって入れる。
  * 写真の上に「数字の形の穴があいた白い板」を重ねて切り抜く。hold の間（ほかの画面が前にある間）は入る動きを待つ
  */
 export function DayNumber({ day, photo, hold, onPress, label }:
@@ -33,6 +34,7 @@ export function DayNumber({ day, photo, hold, onPress, label }:
   const bx = A.w - TIGHT - A.l;
   const ink = bx + B.r;
   const W = Math.max(ink, MIN_W);
+  const mid = (A.r - A.l + bx + B.l) / 2; // 左右の写真の境目（2つの数字のすき間のまん中）
 
   // 画面を開いた時にもう撮ってあれば、最初から写真を見せる
   const [shown, setShown] = useState<Photo | undefined>(photo);
@@ -54,11 +56,9 @@ export function DayNumber({ day, photo, hold, onPress, label }:
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ width: '100%', aspectRatio: W / H }}>
       {shown && (
         <>
-          <View style={[s.photo, { width: `${(ink / W) * 100}%` }]}>
-            <PhotoView photo={shown} />
-            {/* 明るい写真でも数字が読めるように、少しだけ暗くする */}
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.2)' }]} />
-          </View>
+          {day < 10
+            ? <Side photo={sides(shown)[0]} from={0} to={ink / W} />
+            : sides(shown).map((p, i) => <Side key={i} photo={p} from={i ? mid / W : 0} to={i ? ink / W : mid / W} />)}
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox={box}>
             <Path d={hole + digits} fill={C.bg} fillRule="evenodd" />
           </Svg>
@@ -73,6 +73,24 @@ export function DayNumber({ day, photo, hold, onPress, label }:
   );
 }
 
+/** 数字の後ろに敷く写真。from〜to は横の位置（0〜1） */
+function Side({ photo, from, to }: { photo: Photo; from: number; to: number }) {
+  return (
+    <View style={[s.photo, { left: `${from * 100}%`, width: `${(to - from) * 100}%` }]}>
+      <PhotoView photo={photo} />
+      {/* 明るい写真でも数字が読めるように、少しだけ暗くする */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.2)' }]} />
+    </View>
+  );
+}
+
+/** 左の数字に自分（1枚目）、右の数字に一緒に撮った人。相手が何人かいる時は、右の数字の中をみんなで分ける */
+function sides(photo: Photo): [Photo, Photo] {
+  if (photo.kind !== 'composite') return [photo, photo];
+  const [me, ...others] = photo.parts;
+  return [me, others.length === 1 ? others[0] : { kind: 'composite', parts: others }];
+}
+
 /** 文字の形を横に dx ずらす（穴あきの板は1本のパスにしないと抜けないため） */
 function glyph(d: string, dx: number) {
   return d.replace(/([MLQHVZ])([^MLQHVZ]*)/g, (_, c: string, rest: string) => {
@@ -83,5 +101,5 @@ function glyph(d: string, dx: number) {
 }
 
 const s = StyleSheet.create({
-  photo: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  photo: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
 });

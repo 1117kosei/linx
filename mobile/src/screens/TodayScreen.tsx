@@ -40,9 +40,8 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
   const setStory = (i: number) => { fx.tap(); setStoryState({ list: people, i }); };
 
   const posts = st.posts.filter((p) => p.dayOffset === 0);
-  // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
+  // 日付に入れるのは、自分が今日いちばん新しく撮った写真（左の数字に自分、右の数字に一緒に撮った人。1〜9日は自分だけ）
   const mine = posts.find((p) => p.from === 'me');
-  const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
   const [ownOpen, setOwnOpen] = useState(false);
   // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
   const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
@@ -107,9 +106,9 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 190 }} scrollEventThrottle={16}
           onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; scroll.setValue(scrollY.current); }}>
           <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-            <DayNumber day={t.getDate()} photo={own} hold={covered}
-              onPress={() => { fx.tap(); if (own) setOwnOpen(true); else nav.openLink(); }}
-              label={`${date}。押すと${own ? '今日の自分の写真を見る' : '今日を撮る'}`} />
+            <DayNumber day={t.getDate()} photo={mine?.photo} hold={covered}
+              onPress={() => { fx.tap(); if (mine) setOwnOpen(true); else nav.openLink(); }}
+              label={`${date}。押すと${mine ? '今日撮った写真を見る' : '今日を撮る'}`} />
             {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
             <View style={{ paddingTop: 20, paddingBottom: 22 }}>
               <View style={s.row}><Text style={s.b}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text></View>
@@ -132,9 +131,9 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
       </Animated.View>
 
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
-      <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
+      <Sheet open={ownOpen && !!mine} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
-        <View style={{ height: 420, borderRadius: 14, overflow: 'hidden' }}>{own && <PhotoView photo={own} />}</View>
+        <View style={{ height: 420, borderRadius: 14, overflow: 'hidden' }}>{mine && <PhotoView photo={mine.photo} labels={[mine.from, ...mine.with].map((id) => st.names([id]))} />}</View>
         <Button size="lg" onPress={() => setOwnOpen(false)}><UIText>とじる</UIText></Button>
       </Sheet>
     </View>
