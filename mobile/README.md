@@ -44,7 +44,7 @@ npx expo start
 
 ## Web版を書き出し直す
 
-`node scripts/export-web.mjs`（ルートの `index.html`・`assets/`・`_expo/`・`sw.js` が新しくなります）
+`node scripts/export-web.mjs`（本物版とデモ版の両方。ルートの `index.html`・`demo/`・`assets/`・`_expo/`・`sw.js` が新しくなります）
 
 ## ファイル
 
