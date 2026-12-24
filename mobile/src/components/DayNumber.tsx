@@ -19,9 +19,17 @@ const DIGITS = [
   { w: 640, l: 50, r: 590, d: 'M320 10Q241 10 180 -17Q119 -43 85 -90Q50 -136 50 -195Q50 -240 70 -279Q90 -317 125 -343Q159 -369 202 -376V-381Q146 -394 111 -439Q77 -484 77 -542Q77 -599 108 -643Q140 -687 195 -712Q250 -737 320 -737Q390 -737 445 -712Q500 -687 531 -643Q563 -599 563 -542Q563 -484 528 -439Q493 -394 438 -381V-376Q480 -369 515 -343Q549 -317 570 -279Q590 -240 590 -195Q590 -136 555 -90Q521 -43 459 -17Q398 10 320 10ZM320 -91Q361 -91 391 -105Q421 -119 438 -145Q455 -170 455 -204Q455 -239 438 -266Q420 -292 389 -308Q359 -324 320 -324Q281 -324 250 -308Q219 -293 202 -266Q184 -239 184 -204Q184 -170 201 -145Q217 -120 248 -105Q279 -91 320 -91ZM320 -422Q354 -422 379 -436Q405 -450 420 -474Q436 -498 436 -530Q436 -562 421 -585Q406 -608 380 -622Q354 -635 320 -635Q285 -635 259 -622Q233 -608 219 -585Q204 -562 204 -530Q204 -498 219 -474Q233 -450 260 -436Q286 -422 320 -422Z' },
   { w: 640, l: 50, r: 589, d: 'M305 10Q237 10 184 -17Q131 -43 98 -90Q65 -137 57 -197H186Q196 -155 226 -129Q257 -103 305 -103Q356 -103 391 -132Q426 -162 445 -218Q463 -273 463 -351H458Q440 -320 413 -297Q385 -275 351 -263Q316 -250 276 -250Q213 -250 161 -281Q110 -312 80 -365Q50 -419 50 -487Q50 -559 83 -616Q117 -673 176 -706Q235 -739 313 -738Q365 -738 414 -720Q463 -702 503 -661Q542 -621 566 -553Q589 -485 589 -385Q589 -292 570 -218Q550 -145 512 -94Q475 -43 423 -16Q370 10 305 10ZM311 -351Q340 -351 365 -362Q391 -373 409 -393Q428 -412 438 -438Q449 -463 449 -492Q449 -529 431 -561Q414 -593 383 -612Q353 -631 313 -631Q274 -631 244 -613Q213 -594 195 -562Q177 -530 177 -490Q177 -451 195 -419Q212 -388 242 -369Q272 -351 311 -351Z' },
 ];
-const TOP = 742, BOTTOM = 14, H = TOP + BOTTOM; // 数字の上端と下端（ベースラインから）
+export const TOP = 742, BOTTOM = 14, H = TOP + BOTTOM; // 数字の上端と下端（ベースラインから）
 const TIGHT = 45; // 2文字の間をつめる量
 const MIN_W = 1040; // 「11」のように細い日も、数字が高くなりすぎないようにする最低の幅
+
+/** 2文字を並べた形。ink=数字の右端、W=全体の幅 */
+export function digitsOf(day: number) {
+  const A = DIGITS[Math.floor(day / 10)], B = DIGITS[day % 10];
+  const bx = A.w - TIGHT - A.l;
+  const ink = bx + B.r;
+  return { left: glyph(A.d, -A.l), right: glyph(B.d, bx), ink, W: Math.max(ink, MIN_W) };
+}
 
 /**
  * 画面の横幅いっぱいの日付。今日まだ撮っていなければ黒い数字、撮ると自分の写真が数字の中に入る。
@@ -29,11 +37,7 @@ const MIN_W = 1040; // 「11」のように細い日も、数字が高くなり�
  */
 export function DayNumber({ day, photo, hold, onPress, label }:
   { day: number; photo?: Photo; hold: boolean; onPress: () => void; label: string }) {
-  const [a, b] = [Math.floor(day / 10), day % 10];
-  const A = DIGITS[a], B = DIGITS[b];
-  const bx = A.w - TIGHT - A.l;
-  const ink = bx + B.r;
-  const W = Math.max(ink, MIN_W);
+  const { left, right, ink, W } = digitsOf(day);
 
   // 画面を開いた時にもう撮ってあれば、最初から写真を見せる
   const [shown, setShown] = useState<Photo | undefined>(photo);
@@ -49,7 +53,7 @@ export function DayNumber({ day, photo, hold, onPress, label }:
   }, [photo, shown, hold, black]);
 
   const hole = `M-20 ${-TOP - 20}H${W + 20}V${BOTTOM + 20}H-20Z`;
-  const digits = glyph(A.d, -A.l) + glyph(B.d, bx);
+  const digits = left + right;
   const box = `0 ${-TOP} ${W} ${H}`;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ width: '100%', aspectRatio: W / H }}>

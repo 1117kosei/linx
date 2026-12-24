@@ -14,10 +14,10 @@ const lift = (deg: number) => Math.sin((Math.abs(deg) / 180) * Math.PI);
  * 画面を1枚のカードのように裏返す。横に引っぱると指について回り、少し小さく浮いて、置くともとの大きさに戻る。
  * 表と裏は両方とも置いたままにして、止まっている間は向いているほうだけをふつうの画面として出す（回転をかけない）
  */
-export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, back, style }: {
+export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, back, backColor, style }: {
   ref?: React.Ref<FlipHandle>; side: Side; onSide: (s: Side) => void; enabled: boolean;
   /** 裏があることを知らせるために、1回だけ少し傾ける */
-  nudge?: boolean; onStart?: () => void; front: React.ReactNode; back: React.ReactNode; style?: object;
+  nudge?: boolean; onStart?: () => void; front: React.ReactNode; back: React.ReactNode; backColor: string; style?: object;
 }) {
   const deg = useRef(new Animated.Value(0)).current; // 今の面から何度回したか（-180〜180）
   const [turning, setTurning] = useState(false);
@@ -84,7 +84,7 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
       <Animated.View key={which} pointerEvents={on ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: on ? 1 : 0 },
         turning ? { backfaceVisibility: 'hidden', transform: [{ perspective: 1300 }, { scale: by((u) => 1 - 0.2 * u) }, { rotateY: deg.interpolate({ inputRange: [-180, 180], outputRange: turn }) }] } : { opacity: on ? 1 : 0 }]}>
         {turning && <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 26, boxShadow: '0 24px 48px rgba(0,0,0,.35)', opacity: by((u) => u) }]} />}
-        <Animated.View style={{ flex: 1, backgroundColor: C.bg, overflow: 'hidden', borderRadius: turning ? by((u) => 26 * u) : 0 }}>
+        <Animated.View style={{ flex: 1, backgroundColor: which === 'back' ? backColor : C.bg, overflow: 'hidden', borderRadius: turning ? by((u) => 26 * u) : 0 }}>
           <Hidden when={!on}>{body}</Hidden>
           {turning && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: by((u) => 0.22 * u) }]} />}
         </Animated.View>
@@ -92,7 +92,7 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     );
   };
   return (
-    <View style={[{ flex: 1, overflow: 'hidden', backgroundColor: turning ? C.surface2 : C.bg }, turning && noSelect, style]} onLayout={(e) => { width.current = e.nativeEvent.layout.width || 390; }} {...pan.panHandlers}>
+    <View style={[{ flex: 1, overflow: 'hidden', backgroundColor: side === 'back' ? (turning ? '#1A1626' : backColor) : turning ? C.surface2 : C.bg }, turning && noSelect, style]} onLayout={(e) => { width.current = e.nativeEvent.layout.width || 390; }} {...pan.panHandlers}>
       {face('front', front)}
       {enabled && face('back', back)}
     </View>

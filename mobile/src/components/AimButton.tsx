@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { useStore } from '../store';
-import { C } from '../theme';
 import { fx } from '../fx';
 import { Post, SHAPE_LABEL } from '../data';
+import { useLook } from '../look';
 import { ShapeIcon } from './ui';
 
 export const AIM_SIZE = 56;
@@ -15,6 +15,7 @@ const MAX = 70, FIRE = 30;
  */
 export function AimButton({ post, hint, onThrow, style }: { post: Post; hint: boolean; onThrow: (from: number) => void; style?: ViewStyle }) {
   const st = useStore();
+  const look = useLook();
   const mine = post.reactions.find((r) => r.who === 'me');
   const pull = useRef(new Animated.Value(0)).current;
   const nudge = useRef(new Animated.Value(0)).current;
@@ -81,13 +82,13 @@ export function AimButton({ post, hint, onThrow, style }: { post: Post; hint: bo
       accessibilityLabel={mine ? `${SHAPE_LABEL[mine.shape]}を送りました。長押しで取り消し` : `${SHAPE_LABEL[st.aim]}を送る。下に引っぱって離す。タップで切り替え`}
       style={[s.btn, style, { transform: [{ translateY: Animated.add(pull, nudge) }, { scale: pull.interpolate({ inputRange: [0, MAX], outputRange: [1, 0.8] }) }] }]}
     >
-      <ShapeIcon shape={mine ? mine.shape : st.aim} size={34} color={C.ink} stroke={8} fill={!!mine} />
-      {hint && <Text style={s.hint} numberOfLines={1}>下に引く</Text>}
+      <ShapeIcon shape={mine ? mine.shape : st.aim} size={34} color={look.ink} stroke={8} fill={!!mine} />
+      {hint && <Text style={[s.hint, { color: look.muted }]} numberOfLines={1}>下に引く</Text>}
     </Animated.View>
   );
 }
 
 const s = StyleSheet.create({
   btn: { width: AIM_SIZE, height: AIM_SIZE, alignItems: 'center', justifyContent: 'center', userSelect: 'none' },
-  hint: { position: 'absolute', bottom: -9, width: 70, textAlign: 'center', fontSize: 11, color: C.muted },
+  hint: { position: 'absolute', bottom: -9, width: 70, textAlign: 'center', fontSize: 11 },
 });

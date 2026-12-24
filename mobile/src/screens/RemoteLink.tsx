@@ -276,12 +276,12 @@ function Voice({ muted }: { muted: boolean }) {
 }
 
 /** 遠隔リンクの印: 点線の輪2つ（離れてつながっている） */
-export function RemoteMark({ size = 16, color = C.accent }: { size?: number; color?: string }) {
+export function RemoteMark({ size = 16, color = C.accent, ink = C.ink }: { size?: number; color?: string; ink?: string }) {
   const r = size * 0.72;
   const bw = Math.max(1.5, size * 0.13);
   return (
     <View style={{ width: size * 1.3, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', left: 0, width: r, height: r, borderRadius: r / 2, borderWidth: bw, borderColor: C.ink, borderStyle: 'dashed' }} />
+      <View style={{ position: 'absolute', left: 0, width: r, height: r, borderRadius: r / 2, borderWidth: bw, borderColor: ink, borderStyle: 'dashed' }} />
       <View style={{ position: 'absolute', right: 0, width: r, height: r, borderRadius: r / 2, borderWidth: bw, borderColor: color, borderStyle: 'dashed' }} />
     </View>
   );

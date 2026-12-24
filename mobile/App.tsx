@@ -11,6 +11,7 @@ import { LiveProvider } from './src/live/LiveProvider';
 import LiveLinkFlow from './src/screens/LiveLinkFlow';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
+import { NEON } from './src/look';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
@@ -31,7 +32,6 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <StatusBar style="dark" />
         <Root />
       </StoreProvider>
     </SafeAreaProvider>
@@ -52,11 +52,15 @@ function Root() {
     openLink: (code) => { setLinkCode(code); setLinkOpen(true); },
   };
   const page = pages[pages.length - 1];
+  // 「今日」の裏（ネオンの秘密基地）が見えている間は、下のボタンとタブもネオンにする
+  const [neon, setNeon] = useState(false);
+  const dark = neon && tab === 'today' && !page;
   return (
     <NavCtx.Provider value={nav}>
+      <StatusBar style={dark && !linkOpen && !shareId ? 'light' : 'dark'} />
       <View style={{ flex: 1, backgroundColor: C.bg }}>
         <View style={{ flex: 1 }}>
-          {tab === 'today' && <TodayScreen covered={linkOpen || !!shareId} />}
+          {tab === 'today' && <TodayScreen covered={linkOpen || !!shareId} onNeon={setNeon} />}
           {tab === 'chat' && <ChatListScreen />}
           {tab === 'me' && <ProfileScreen />}
           {page && (
@@ -75,9 +79,9 @@ function Root() {
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} neon={dark} />}
         {LIVE && <OpenedInvite />}
-        {toast && <Toast text={toast} />}
+        {toast && <Toast text={toast} neon={dark} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
         {LIVE ? <LiveLinkFlow code={linkCode} onClose={() => setLinkOpen(false)} /> : <LinkFlow onClose={() => setLinkOpen(false)} />}
@@ -97,22 +101,22 @@ function RemoteFromSky({ id }: { id: string }) {
   return f ? <RemoteLink fs={[f]} onClose={nav.back} /> : null;
 }
 
-/** 下のタブは文字だけの3つ。その上に、いつでも撮れる黒いボタン（shoot=タブの画面にいるとき） */
-function TabBar({ shoot }: { shoot: boolean }) {
+/** 下のタブは文字だけの3つ。その上に、いつでも撮れる黒いボタン（shoot=タブの画面にいるとき、neon=「今日」の裏が見えているとき） */
+function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
   const item = (t: Tab) => {
     const on = tab === t;
     return (
       <Pressable key={t} onPress={() => { fx.tap(); setTab(t); }} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={LABEL[t]}>
-        <Text style={[s.tabText, on && { color: C.ink, fontWeight: '800' }]}>{LABEL[t]}</Text>
+        <Text style={[s.tabText, neon && { color: NEON.muted }, on && { color: neon ? NEON.ink : C.ink, fontWeight: '800' }]}>{LABEL[t]}</Text>
       </Pressable>
     );
   };
   return (
-    <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={[s.bar, neon && { backgroundColor: NEON.wall }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {shoot && (
-        <Pressable onPress={() => { fx.tap(); openLink(); }} style={({ pressed }) => [s.shoot, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+        <Pressable onPress={() => { fx.tap(); openLink(); }} style={({ pressed }) => [s.shoot, neon && s.neonShoot, pressed && { opacity: 0.8 }]} accessibilityRole="button">
           <Text style={{ color: C.bg, fontSize: 16, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
         </Pressable>
       )}
@@ -128,6 +132,7 @@ function TabBar({ shoot }: { shoot: boolean }) {
 const s = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg },
   shoot: { height: 52, marginTop: 10, marginHorizontal: 20, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  neonShoot: { backgroundColor: '#1A0D2B', borderWidth: 2.5, borderColor: '#F1E4FF', boxShadow: `0 0 8px 1px ${NEON.purple}, 0 0 28px 3px ${NEON.purple}99, inset 0 0 18px ${NEON.purple}88` },
   tabs: { flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: 8 },
   tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
   tabText: { color: C.muted, fontSize: 13, fontWeight: '500' },
