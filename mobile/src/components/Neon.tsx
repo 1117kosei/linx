@@ -3,10 +3,10 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDi
 import Svg, { ClipPath, Defs, Ellipse, G, Image as SvgImage, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Photo } from '../data';
 import { useLook } from '../look';
-import { pale, PLAIN, Tubes } from '../seasons';
+import { pale, PLAIN, type Tube, Tubes } from '../seasons';
 import { sampleFace, samplePhoto } from '../samplePhotos';
 import { BOTTOM, digitsOf, H, TOP } from './DayNumber';
-import { PhotoView, rowsOf, SHOT } from './ui';
+import { Together } from './ui';
 
 /** 部品の id。画面に2つ以上あってもぶつからないようにする */
 const useKey = () => useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -137,57 +137,33 @@ export function NeonNumber({ day, photo, onPress, label }: { day: number; photo?
   );
 }
 
-const GAP = 16;
-
-/** いっしょに撮った写真を、1枚ずつネオン管の枠に入れて並べる。並び方は表の Together と同じで、写真は切らない */
+/** いっしょに撮った写真は1つの投稿なので、くっつけたまま（表の Together と同じ並び）1つのネオン管の枠に入れる。光は左右で色が違う */
 export function NeonTogether({ photo }: { photo: Photo }) {
   const { neon, bg } = useLook();
-  const season = neon?.season ?? PLAIN;
-  const parts = photo.kind === 'composite' ? photo.parts : [photo];
-  const cell = (i: number, fill?: boolean) => {
-    const first = i % 2 === 0;
-    const c = first ? season.left : season.right;
-    const o = first ? neon?.left : neon?.right;
-    return (
-      <View key={i} style={[{ flex: 1 }, !fill && { flex: undefined, flexGrow: 1, flexBasis: 0, aspectRatio: SHOT }]}>
-        <View style={{ flex: 1, borderRadius: 14, overflow: 'hidden' }}>
-          <PhotoView photo={parts[i]} />
-          {/* 明かりがつくまでは暗い */}
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: o?.interpolate({ inputRange: [0.13, 1], outputRange: [0.75, 0] }) }]} />
-        </View>
-        <Animated.View pointerEvents="none" style={[s.tube, { opacity: o, boxShadow: `0 0 6px ${c}, 0 0 22px ${c}, 0 0 54px ${c}99, inset 0 0 8px ${c}, inset 0 0 24px ${c}66` }]} />
-        {/* イベントの飾りは、上の段の2枚だけにつける */}
-        {season.tops && i < 2 && (
-          <Animated.View pointerEvents="none" style={[s.top, { opacity: o }]}>
-            <Svg width="100%" height="100%" viewBox="-56 -52 112 104"><Tubes of={season.tops[i]} /></Svg>
-          </Animated.View>
-        )}
-      </View>
-    );
-  };
-  if (parts.length === 3) {
-    // 左の大きい1枚も同じ形になるように、すき間の分だけ広くする
-    return (
-      <View style={[s.frames, { flexDirection: 'row' }]}>
-        <View style={{ flexGrow: 2, flexShrink: 0, flexBasis: GAP * SHOT }}>{cell(0, true)}</View>
-        <View style={{ flexGrow: 1, flexShrink: 0, flexBasis: 0, gap: GAP }}>{[1, 2].map((i) => <View key={i} style={{ flexDirection: 'row' }}>{cell(i)}</View>)}</View>
-      </View>
-    );
-  }
-  let at = 0;
+  const { left: a, right: b, tops } = neon?.season ?? PLAIN;
+  const light = (o: Animated.Value | undefined, c: string, dx: number) => (
+    <Animated.View pointerEvents="none" style={[s.tube, { opacity: o, boxShadow: `${dx}px 0 8px ${c}, ${dx * 2}px 0 24px ${c}, ${dx * 3}px 0 54px ${c}99, inset ${-dx}px 0 10px ${c}, inset ${-dx * 3}px 0 26px -6px ${c}` }]} />
+  );
+  const top = (o: Animated.Value | undefined, of: Tube[], side: object) => (
+    <Animated.View pointerEvents="none" style={[s.top, side, { opacity: o }]}><Svg width="100%" height="100%" viewBox="-56 -52 112 104"><Tubes of={of} /></Svg></Animated.View>
+  );
   return (
-    <View style={s.frames}>
-      {(parts.length === 4 ? [2, 2] : rowsOf(parts.length)).map((n, r) => {
-        const from = at;
-        at += n;
-        return <View key={r} style={{ flexDirection: 'row', gap: GAP }}>{Array.from({ length: n }, (_, j) => cell(from + j))}</View>;
-      })}
+    <View style={s.frame}>
+      <View style={{ borderRadius: 14, overflow: 'hidden' }}>
+        <Together photo={photo} />
+        {/* 明かりがつくまでは暗い */}
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: neon?.left.interpolate({ inputRange: [0.13, 1], outputRange: [0.75, 0] }) }]} />
+      </View>
+      {light(neon?.left, a, -4)}
+      {light(neon?.right, b, 4)}
+      {tops && top(neon?.left, tops[0], { left: -14 })}
+      {tops && top(neon?.right, tops[1], { right: -24 })}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  frames: { gap: GAP, marginHorizontal: GAP, marginVertical: 4 },
-  top: { position: 'absolute', right: -24, top: -56, width: 112, height: 104 },
+  frame: { marginHorizontal: 16, marginVertical: 4 },
+  top: { position: 'absolute', top: -56, width: 112, height: 104 },
   tube: { position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderRadius: 16, borderWidth: 3, borderColor: '#FFF4FC' },
 });

@@ -12,7 +12,7 @@ export type Season = {
   id: string;
   /** [月, 日] から [月, 日] まで（両方の日をふくむ。年はまたがない） */
   from?: [number, number]; to?: [number, number];
-  /** 日付の左右と、写真の枠（左から交互）の色 */
+  /** 日付の左右と、写真の枠の左右の光の色 */
   left: string; right: string;
   /** 撮るボタンの光 */
   button: string;
@@ -22,7 +22,7 @@ export type Season = {
   art?: Tube[];
   /** 光る電球（クリスマスだけ） */
   bulbs?: [number, number, string][];
-  /** 写真の枠の右上につく飾り（まん中が0,0。左の写真、右の写真） */
+  /** 写真の枠の角につく飾り（まん中が0,0。左上、右上） */
   tops?: [Tube[], Tube[]];
   /** 上からふってくるもの */
   fall?: { n: number; size: number; box: string; spin?: boolean; draw: (i: number) => React.ReactElement };
