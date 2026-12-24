@@ -133,7 +133,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const meReady = !!people.find((p) => p.id === live.myId)?.ready;
   const allReady = n >= 2 && people.every((p) => p.ready);
   // 遠隔の相手: calling=呼んでいる、declined=出られない、left=つながったあとに切った
-  const farStep = !ls || n >= 2 || ls.postId ? null : farCall?.status === 'answered' ? 'left' : farCall?.status ?? 'calling';
+  const farStep = !isFar || !ls || n >= 2 || ls.postId ? null : farCall?.status === 'answered' ? 'left' : farCall?.status ?? 'calling';
   const here = !isFar || !!farCall?.here;
   const step = !ls ? 'idle' : farStep ? 'far' : isFar ? 'shoot' : ls.take > 0 || meReady ? 'shoot' : n < 2 || adding ? 'search' : 'found';
   useEffect(() => { setAdding(false); }, [n]);
