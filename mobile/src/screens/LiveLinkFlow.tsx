@@ -1,0 +1,270 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useStore } from '../store';
+import { C } from '../theme';
+import { fx } from '../fx';
+import { Photo, shortDate } from '../data';
+import { Avatar, PhotoView, Sub } from '../components/ui';
+import { QR, ScanQR } from '../components/QR';
+import { Button } from '../components/nativecn/Button';
+import { Card } from '../components/nativecn/Card';
+import { Input } from '../components/nativecn/Input';
+import { Text as UIText } from '../components/nativecn/Text';
+import { call } from '../live/supabase';
+import { inviteUrl } from '../live/invite';
+import { loadUrls, upload, urlOf } from '../live/photos';
+import { askMotion, useShake } from '../live/useShake';
+import { Person, toFriend } from '../live/LiveProvider';
+import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
+
+type LinkState = {
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null;
+  people: (Person & { ready: boolean; shot: string | null })[];
+};
+const OFFLINE = 'サーバーにつながりませんでした。もう一度ためしてください';
+
+/**
+ * 本物のリンク: 全員のスマホが同じ「集まり」（サーバーの link_sessions）を見て動く。
+ * 振る・QR・番号でつながる → 全員が「○人で撮る」 → 誰か1人が押すと全員が同じ時刻にシャッター → 投稿（友達になる）
+ */
+export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; code?: string }) {
+  const st = useStore();
+  const live = st.live!;
+  const insets = useSafeAreaInsets();
+  const [ls, setLs] = useState<LinkState | null>(null);
+  const [adding, setAdding] = useState(false); // 「＋ほかの人も」で相手探しに戻っている
+  const [scan, setScan] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [msg, setMsg] = useState('');
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const shown = useRef(new Set<string>(['me'])).current;
+
+  // ---------- サーバーとのやりとり ----------
+  const offset = useRef({ ms: 0, rtt: Infinity }); // サーバーの時計とのずれ（いちばん速く返ってきたときの値を使う）
+  const order = useRef({ sent: 0, got: 0 });
+  const active = useRef(false);
+  const run = useCallback(async (fn: string, args?: Record<string, unknown>) => {
+    const n = ++order.current.sent, t0 = Date.now();
+    const r = await call<LinkState | null>(fn, args);
+    const t1 = Date.now();
+    if (r && t1 - t0 < offset.current.rtt) offset.current = { ms: Date.parse(r.now) - (t0 + t1) / 2, rtt: t1 - t0 };
+    if (r) await loadUrls([...r.people.map((p) => p.photo), ...r.people.map((p) => p.shot)]);
+    if (n > order.current.got && active.current) { order.current.got = n; setLs(r); }
+    return r;
+  }, []);
+  const poll = useCallback(() => { if (active.current) run('link_state').catch(() => {}); }, [run]);
+  const on = !!ls;
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(poll, 2000);
+    const off = live.onLink(poll);
+    return () => { clearInterval(t); off(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, poll]);
+  useEffect(() => () => { if (active.current) { active.current = false; call('link_leave').catch(() => {}); } }, []);
+  // だれかに外されたら、最初に戻る
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !ls) { active.current = false; setMsg('つながりが外れました。もう一度はじめてください'); }
+    was.current = !!ls;
+  }, [ls]);
+
+  const act = async (fn: string, args?: Record<string, unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      await run(fn, args);
+    } catch (e) {
+      const m = (e as Error).message;
+      setMsg(m === 'bad_code' ? 'その番号の集まりは見つかりませんでした' : m === 'not_ready' ? '全員の準備ができるまで待ってね' : m === 'one_shot' ? '4人以上は撮り直しなしの一発勝負です' : OFFLINE);
+    }
+    setBusy(false);
+  };
+  const start = async () => {
+    fx.tap();
+    askMotion(); // 押した瞬間に聞く（先に通信すると、iPhoneでは聞けなくなる）
+    active.current = true;
+    await act('link_start');
+    if (code) await act('link_join', { p_code: code });
+  };
+  const join = (c: string) => { setScan(false); setTyped(''); setAdding(false); act('link_join', { p_code: c }); };
+
+  // ---------- いまどの段階か ----------
+  const people = ls?.people ?? [];
+  const n = people.length;
+  const group = [...people.filter((p) => p.id === live.myId), ...people.filter((p) => p.id !== live.myId)]
+    .map((p) => (p.id === live.myId ? st.me : toFriend(p)));
+  const meReady = !!people.find((p) => p.id === live.myId)?.ready;
+  const allReady = n >= 2 && people.every((p) => p.ready);
+  const step = !ls ? 'idle' : ls.take > 0 || meReady ? 'shoot' : n < 2 || adding ? 'search' : 'found';
+  useEffect(() => { setAdding(false); }, [n]);
+
+  useShake(step === 'search', () => { fx.tap(); run('link_shake').catch(() => setMsg(OFFLINE)); });
+
+  // ---------- 同時シャッター ----------
+  const cam = useRef<CameraView>(null);
+  const camReady = useRef(false);
+  const [perm, askPerm] = useCameraPermissions();
+  const [count, setCount] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(0); // 自分の写真を送り終わった（または撮れなかった）回
+  const [, tick] = useState(0);
+  const take = ls?.take ?? 0;
+  const session = ls?.id;
+  useEffect(() => {
+    if (!take || !ls?.shootAt || !session) return;
+    const at = Date.parse(ls.shootAt) - offset.current.ms;
+    if (at < Date.now() - 1500) { setSent(take); return; }
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    [3, 2, 1].forEach((k) => timers.push(setTimeout(() => { setCount(k); fx.tap(); }, at - k * 1000 - Date.now())));
+    timers.push(setTimeout(async () => {
+      setCount(0);
+      setSending(true);
+      try {
+        if (!cam.current || !camReady.current) throw new Error('camera');
+        const pic = await cam.current.takePictureAsync({ quality: 0.8 });
+        fx.pop();
+        const path = await upload(`link/${session}/${live.myId}`, pic!.uri, 1080);
+        await run('link_photo', { p_take: take, p_path: path });
+      } catch (e) {
+        setMsg((e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
+      }
+      setSending(false);
+      setSent(take);
+    }, at - Date.now()));
+    // 10秒たってもそろわない人がいたら、いる分だけで投稿できる
+    timers.push(setTimeout(() => tick((x) => x + 1), at + 10500 - Date.now()));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [take, session]);
+
+  const shots = [...people.filter((p) => p.id === live.myId), ...people.filter((p) => p.id !== live.myId)].filter((p) => p.shot);
+  const missing = people.filter((p) => !p.shot);
+  const late = !!ls?.shootAt && Date.now() + offset.current.ms > Date.parse(ls.shootAt) + 10000;
+  const compose = take > 0 && sent === take;
+  const canPost = shots.length >= 2 && (!missing.length || late);
+  const canRetake = n <= 3 || (late && missing.length > 0);
+  const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
+
+  // だれかが投稿したら、全員の画面がここで閉じる
+  const postId = ls?.postId;
+  useEffect(() => {
+    if (!postId) return;
+    active.current = false;
+    (async () => {
+      await call('link_leave').catch(() => {});
+      await live.refresh();
+      onClose();
+      st.show(`${st.names(group.slice(1).map((g) => g.id)) || group.slice(1).map((g) => g.name).join('・')}と投稿しました！`);
+      setTimeout(() => st.setShareId(postId), Platform.OS === 'web' ? 50 : 450);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId]);
+
+  const others = group.slice(1).map((g) => g.name).join('・');
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+      <View style={s.head}>
+        <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: C.ink, fontSize: 26 }}>×</Text></Pressable>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>リンクして撮る</Text>
+        <View style={{ width: 26 }} />
+      </View>
+      {msg ? <Text accessibilityRole="alert" style={{ color: C.ink, backgroundColor: C.surface, padding: 12, marginHorizontal: 20, borderRadius: 12, textAlign: 'center' }}>{msg}</Text> : null}
+
+      {step !== 'shoot' && (
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          {step === 'idle' && (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
+              <BigRings joined={false} />
+              <Text style={s.big}>{code ? '友達が待っています' : '今日会った人と\nスマホを重ねて、軽く振ろう'}</Text>
+              <Sub style={{ textAlign: 'center', fontSize: 13 }}>何人でもいっしょにリンクできます。{'\n'}リンクしたら、全員のスマホで同時に撮ります</Sub>
+              <Button size="lg" className="self-stretch" disabled={busy} onPress={start}><UIText>{code ? '集まりに入る' : 'リンクをはじめる'}</UIText></Button>
+            </View>
+          )}
+
+          {step === 'search' && ls && (scan ? <ScanQR onClose={() => setScan(false)} onFound={(i) => { if (i.kind === 'link') join(i.value); else { setScan(false); setMsg('それは友達追加のQRコードです。相手に「リンクして撮る」を開いてもらってね'); } }} /> : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+              <Pulse />
+              <Text style={s.big}>重ねたまま、いっしょに振って…</Text>
+              <Sub style={{ textAlign: 'center' }}>うまくつながらないときは、QRコードか番号でも入れます</Sub>
+              <QR text={inviteUrl({ kind: 'link', value: ls.code })} size={150} />
+              <Text style={{ color: C.ink, fontSize: 28, fontWeight: '800', letterSpacing: 4 }} accessibilityLabel={`番号 ${ls.code}`}>{ls.code.slice(0, 3)} {ls.code.slice(3)}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+                <Input value={typed} onChangeText={(t) => setTyped(t.normalize('NFKC').replace(/\D/g, '').slice(0, 6))} placeholder="相手の番号を入れる" keyboardType="number-pad" className="flex-1" />
+                <Button disabled={typed.length !== 6 || busy} onPress={() => join(typed)}><UIText>入る</UIText></Button>
+              </View>
+              <Button variant="outline" className="self-stretch" onPress={() => setScan(true)}><UIText>相手のQRコードを読む</UIText></Button>
+              {adding && <Button variant="ghost" onPress={() => setAdding(false)}><UIText>もどる</UIText></Button>}
+            </View>
+          ))}
+
+          {step === 'found' && ls && (
+            <View style={{ flex: 1, gap: 18, justifyContent: 'center' }}>
+              <Text style={s.big}>{n}人がつながりました</Text>
+              <LinkChain people={group} shown={shown} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                {group.slice(1).map((f) => (
+                  <View key={f.id} style={s.chip}>
+                    <Avatar f={f} size={28} />
+                    <Text style={{ color: C.ink, fontWeight: '700' }}>{f.name}</Text>
+                    <Pressable hitSlop={8} onPress={() => act('link_remove', { p_id: f.id })} accessibilityLabel={`${f.name}を外す`}><Text style={{ color: C.muted, fontSize: 16 }}>×</Text></Pressable>
+                  </View>
+                ))}
+                <Pressable style={s.add} onPress={() => setAdding(true)}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>＋ ほかの人も追加</Text></Pressable>
+              </View>
+              <Button size="lg" disabled={busy} onPress={() => { fx.tap(); if (!perm?.granted) askPerm(); act('link_ready', { p_ids: people.map((p) => p.id) }); }}><UIText>{n}人で撮る</UIText></Button>
+              <Sub style={{ textAlign: 'center' }}>いっしょに撮ると友達になります。知らない人がいたら × で外してね</Sub>
+            </View>
+          )}
+        </ScrollView>
+      )}
+
+      {step === 'shoot' && ls && (
+        <View style={{ flex: 1 }}>
+          {/* 撮り直しですぐ使えるように、確認の画面の間もカメラはつけたまま */}
+          <View style={{ flex: 1, margin: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
+            {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="front" mirror onCameraReady={() => { camReady.current = true; }} /> : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+                <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
+                {(!perm || perm.canAskAgain) && <Button className="bg-white" onPress={askPerm}><UIText className="text-black">カメラを使う</UIText></Button>}
+              </View>
+            )}
+            {count > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 150, fontWeight: '900', textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 16 }}>{count}</Text></View>}
+          </View>
+          <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
+            {take > 0 ? <Sub style={{ fontSize: 14 }}>{sending ? '写真を送っています…' : 'みんなの画面も同じカウント中'}</Sub> : (
+              <>
+                <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
+                  {allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
+                </Sub>
+                <Pressable style={[s.shutter, !allReady && { opacity: 0.25 }]} disabled={!allReady || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
+              </>
+            )}
+          </View>
+
+          {compose && (
+            <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+              <View style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, overflow: 'hidden', backgroundColor: C.surface }}>
+                {shots.length > 0 && <PhotoView photo={photo} labels={shots.map((p) => p.name)} />}
+              </View>
+              {missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
+              <Card className="flex-row items-center gap-2.5 px-4 py-1">
+                <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
+                <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
+              </Card>
+              <Button size="lg" disabled={!canPost || busy} onPress={() => act('link_post', { p_title: title.trim() })}><UIText>{n}人の今日の投稿にする</UIText></Button>
+              {canRetake ? (
+                <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>みんなで撮り直す</UIText></Button>
+              ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
+              <Sub style={{ textAlign: 'center' }}>誰か1人が投稿すると、{others}と友達になり、みんなの友達に見えます</Sub>
+            </ScrollView>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}

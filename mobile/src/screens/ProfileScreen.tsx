@@ -93,7 +93,7 @@ export function Hero({ f, streak, bio }: { f: Friend; streak?: number; bio?: str
           <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{f.name}</Text>
           {streak !== undefined && <Text style={s.fire}>🔥{streak}</Text>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,.75)', marginTop: 2 }}>@{f.handle} ・ 🎂 {f.month}月{f.day}日</Text>
+        <Text style={{ color: 'rgba(255,255,255,.75)', marginTop: 2 }}>@{f.handle}{f.month ? ` ・ 🎂 ${f.month}月${f.day}日` : ''}</Text>
         {bio ? <Text style={{ color: '#fff', marginTop: 6, lineHeight: 20 }}>{bio}</Text> : null}
       </View>
     </View>
@@ -107,10 +107,15 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { all, mine } = usePins();
   const [picking, setPicking] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [detail, setDetail] = useState<Pin | null>(null);
   const [pw, setPw] = useState(330);
-  const streak = 5 + (st.postedToday ? 1 : 0);
-  const annCount = st.annivs.filter((a) => a.who === 'me').length + st.posts.filter((p) => p.from === 'me').length + 48;
+  // 続いている日数: 今日（まだなら昨日）からさかのぼって、毎日撮っている間だけ数える
+  const days = new Set(st.posts.filter((p) => p.from === 'me' && !p.remote).map((p) => p.dayOffset));
+  let run = 0;
+  for (let d = st.postedToday ? 0 : 1; days.has(d); d++) run++;
+  const streak = st.live ? run || undefined : 5 + (st.postedToday ? 1 : 0);
+  const annCount = st.annivs.filter((a) => a.who === 'me').length + st.posts.filter((p) => p.from === 'me').length + (st.live ? 0 : 48);
   const soon = () => st.show('この機能は準備中です');
 
   return (
@@ -127,7 +132,7 @@ export default function ProfileScreen() {
               <Rect x={3.5} y={5} width={17} height={15} rx={3} {...ICON} /><Path d="M8 3v4M16 3v4M3.5 10h17" {...ICON} />
               <Path d="M12 18.2s-3.2-1.9-3.2-3.9a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 2-3.2 3.9-3.2 3.9z" fill={C.ink} />
             </IconBtn>
-            <IconBtn label="設定" onPress={soon}>
+            <IconBtn label="設定" onPress={() => { if (st.live) setSettings(true); else soon(); }}>
               <Circle cx={12} cy={12} r={3} {...ICON} />
               <Path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" {...ICON} />
             </IconBtn>
@@ -144,7 +149,7 @@ export default function ProfileScreen() {
 
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={() => nav.open({ kind: 'editProfile' })}><UIText className="text-sm">プロフィールを編集</UIText></Button>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={soon}><UIText className="text-sm">🎁 欲しいものリスト 2</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl" onPress={soon}><UIText className="text-sm">🎁 欲しいものリスト{st.live ? '' : ' 2'}</UIText></Button>
         </View>
 
         {/* ピン留め */}
@@ -190,6 +195,11 @@ export default function ProfileScreen() {
             })}
           </ScrollView>
           <Button size="lg" onPress={() => setPicking(false)}><UIText>完了</UIText></Button>
+      </Sheet>
+
+      <Sheet open={settings} onClose={() => setSettings(false)}>
+        <SheetTitle>設定</SheetTitle>
+        <Button variant="outline" onPress={() => { setSettings(false); st.live?.signOut(); }}><UIText>ログアウト</UIText></Button>
       </Sheet>
 
       {/* ピンの詳細 */}

@@ -18,7 +18,7 @@ type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 /**
  * リンクして撮る:
  * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（1人では撮れない。撮り直しは3人までOK、4人以上は一発勝負） → タイトル（任意）→ 全員の今日の投稿に
- * いまはサーバーがないので、見つかる相手と相手側の写真はダミー
+ * これは見本データのとき用（相手と相手側の写真はダミー）。本物は LiveLinkFlow
  */
 export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const st = useStore();
@@ -197,7 +197,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 }
 
 /** 2つの輪。joined で重なる */
-function BigRings({ joined, anim }: { joined: boolean; anim?: Animated.Value }) {
+export function BigRings({ joined, anim }: { joined: boolean; anim?: Animated.Value }) {
   const v = anim ?? new Animated.Value(joined ? 1 : 0);
   const l = v.interpolate({ inputRange: [0, 1], outputRange: [-70, -26] });
   const r = v.interpolate({ inputRange: [0, 1], outputRange: [70, 26] });
@@ -210,7 +210,7 @@ function BigRings({ joined, anim }: { joined: boolean; anim?: Animated.Value }) 
 }
 
 /** 見つかった人の輪が横から飛んできて、鎖みたいにカチッとつながる。はまった瞬間に振動＋チャイム */
-function LinkChain({ people, shown }: { people: Friend[]; shown: Set<string> }) {
+export function LinkChain({ people, shown }: { people: Friend[]; shown: Set<string> }) {
   const n = people.length;
   const fresh = people.filter((f) => !shown.has(f.id)).map((f) => f.id);
   useEffect(() => { people.forEach((f) => shown.add(f.id)); });
@@ -263,7 +263,7 @@ function ChainLink({ f, D, first, wait, onSnap }: { f: Friend; D: number; first:
   );
 }
 
-function Pulse() {
+export function Pulse() {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1400, useNativeDriver: true }));
@@ -283,7 +283,7 @@ function Pulse() {
   );
 }
 
-const s = StyleSheet.create({
+export const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 48 },
   big: { color: C.ink, fontSize: 22, fontWeight: '800', textAlign: 'center', lineHeight: 32 },
   btn: { backgroundColor: C.accent, borderRadius: 999, paddingVertical: 15, paddingHorizontal: 28, alignItems: 'center', alignSelf: 'stretch' },

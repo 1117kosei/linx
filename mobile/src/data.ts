@@ -11,16 +11,20 @@ export type Friend = {
   /** プロフィール写真（なければ色＋頭文字） */
   photo?: string;
   bio?: string;
+  /** 友達になった時刻（本物のサーバーのときだけ） */
+  since?: number;
+  /** 本人がえらんだピン留め（本物のサーバーのときだけ） */
+  pins?: { id: string; title: string; dayOffset: number; photo: Photo }[];
 };
 
 export type Shape = 'heart' | 'star';
 
 /** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
-export type Wish = { id: string; from: string; stamp: string; text: string };
+export type Wish = { id: string; from: string; stamp: string; text: string; at?: number };
 export const SHAPE_LABEL: Record<Shape, string> = { heart: 'ハート', star: '星' };
 
-export type Reaction = { who: string; shape: Shape };
-export type Comment = { id: string; who: string; text: string };
+export type Reaction = { who: string; shape: Shape; at?: number };
+export type Comment = { id: string; who: string; text: string; at?: number };
 
 /** 写真: 自分で撮った写真（uri）以外はダミーの絵 */
 export type Photo =
@@ -99,6 +103,7 @@ export const longDate = (offset: number) => {
 };
 /** 次の誕生日まであと何日（今日なら0） */
 export function daysUntil(month: number, day: number) {
+  if (!month) return 365; // 誕生日がわからない人（友達の友達）
   const t = today();
   for (const y of [t.getFullYear(), t.getFullYear() + 1]) {
     const d = new Date(y, month - 1, day);

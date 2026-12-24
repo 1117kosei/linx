@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { LinkAvatar } from '../components/LinkAvatar';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ export function ChatListScreen() {
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 190, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
         <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800' }}>チャット</Text>
-        <Button variant="outline" size="sm" onPress={() => { fx.tap(); nav.open({ kind: 'pickMembers' }); }}><UIText>＋ グループを作る</UIText></Button>
+        <Button variant="outline" size="sm" onPress={() => { fx.tap(); if (st.live) st.show('グループは準備中です'); else nav.open({ kind: 'pickMembers' }); }}><UIText>＋ グループを作る</UIText></Button>
       </View>
       {st.groups.map((g) => {
         const last = st.chats[g.id]?.slice(-1)[0];
@@ -42,6 +42,7 @@ export function ChatListScreen() {
           </Pressable>
         );
       })}
+      {!ids.length && <Sub style={{ textAlign: 'center', marginTop: 30 }}>友達ができると、ここで話せます</Sub>}
       {ids.map((id) => {
         const f = st.friend(id);
         if (!f) return null;
@@ -51,7 +52,7 @@ export function ChatListScreen() {
             <LinkAvatar f={f} size={44} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
-              <Sub>{last ? last.text : 'メッセージを送ってみよう'}</Sub>
+              <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{last ? last.text : 'メッセージを送ってみよう'}</Text>
             </View>
           </Pressable>
         );
@@ -71,6 +72,7 @@ function FriendRoom({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [calling, setCalling] = useState(false);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const f = st.friend(id);
   if (!f) return null;
   const ms = st.chats[id] || [];
@@ -91,7 +93,7 @@ function FriendRoom({ id }: { id: string }) {
         <CallBtn why={st.remoteBlock(id)} onPress={() => setCalling(true)} label="遠隔リンク（電話しながら2人で撮る）" />
         </View>
       } />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>
+      <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>
         {ms.map((m) => (
           <View key={m.id} style={{ alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '78%',
             backgroundColor: m.from === 'me' ? C.accent : C.surface, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 14 }}>
@@ -101,7 +103,7 @@ function FriendRoom({ id }: { id: string }) {
       </ScrollView>
       <Separator />
       <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: insets.bottom + 12 }}>
-        <Input value={text} onChangeText={setText} placeholder="メッセージ" onSubmitEditing={send} className="flex-1 rounded-full" />
+        <Input value={text} onChangeText={setText} placeholder="メッセージ" maxLength={1000} onSubmitEditing={send} className="flex-1 rounded-full" />
         <Button onPress={send}><UIText>送信</UIText></Button>
       </View>
       {calling && <RemoteLink fs={[f]} onClose={() => setCalling(false)} />}

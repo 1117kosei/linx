@@ -10,6 +10,7 @@ import { Friend, shortDate } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
 import { Hero, Pin, PinTile } from './ProfileScreen';
+import { DAYS, HANDLE, HANDLE_HELP } from '../components/BirthdayPicker';
 import { BirthdayStory } from './BirthdayStory';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
@@ -17,7 +18,6 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Sheet, SheetDescription, SheetTitle } from '../components/nativecn/Sheet';
 
-const DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /** 自分のプロフィールを編集: 写真・名前・ID・紹介文・誕生日 */
 export function EditProfileScreen() {
@@ -25,7 +25,7 @@ export function EditProfileScreen() {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const [d, setD] = useState(st.me);
-  const idOk = /^[a-z0-9._]{3,20}$/.test(d.handle);
+  const idOk = HANDLE.test(d.handle);
   const ok = d.name.trim().length > 0 && idOk;
 
   const pick = async () => {
@@ -51,10 +51,18 @@ export function EditProfileScreen() {
       setD({ ...d, day: ((d.day - 1 + n + max) % max) + 1 });
     }
   };
-  const save = () => {
-    if (!ok) return;
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!ok || busy) return;
     fx.pop();
-    st.updateMe({ ...d, name: d.name.trim(), bio: (d.bio || '').trim() });
+    setBusy(true);
+    try {
+      await st.updateMe({ ...d, name: d.name.trim(), bio: (d.bio || '').trim() });
+    } catch (e) {
+      setBusy(false);
+      st.show((e as Error).message.includes('handle') ? 'そのIDはもう使われています' : '保存できませんでした。もう一度ためしてね');
+      return;
+    }
     st.show('プロフィールを保存しました');
     nav.back();
   };
@@ -85,7 +93,7 @@ export function EditProfileScreen() {
         <View style={{ gap: 6 }}>
           <UIText className="font-bold">ID</UIText>
           <Input value={d.handle} onChangeText={(t) => setD({ ...d, handle: t.toLowerCase().replace(/^@/, '') })} autoCapitalize="none" autoCorrect={false} maxLength={20} placeholder="your_id" />
-          <Sub style={{ color: idOk ? C.muted : '#ff6b7a', fontSize: 12 }}>{idOk ? '友達がIDでさがすときに使います' : '英小文字・数字・「.」「_」で3〜20文字'}</Sub>
+          <Sub style={{ color: idOk ? C.muted : '#ff6b7a', fontSize: 12 }}>{idOk ? '友達がIDでさがすときに使います' : HANDLE_HELP}</Sub>
         </View>
         <View style={{ gap: 6 }}>
           <UIText className="font-bold">紹介文</UIText>
@@ -101,7 +109,7 @@ export function EditProfileScreen() {
           <Sub style={{ fontSize: 12 }}>友達のカレンダーと「もうすぐ誕生日」に出ます</Sub>
         </View>
 
-        <Button size="lg" disabled={!ok} onPress={save}><UIText>保存する</UIText></Button>
+        <Button size="lg" disabled={!ok || busy} onPress={save}><UIText>{busy ? '保存しています…' : '保存する'}</UIText></Button>
       </ScrollView>
     </View>
   );
@@ -120,11 +128,23 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const f = st.friend(id);
   if (!f) return null;
   const all = st.history(id);
+  const isFriend = st.friends.some((x) => x.id === id);
   const bio = f.bio ?? BIOS[f.id.length % BIOS.length];
-  // 友達が自分でえらんだピン留め（いまはダミー: 一緒に撮った写真から数枚）
-  const pins: Pin[] = all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 6)
+  // 友達が自分でえらんだピン留め（見本データでは、一緒に撮った写真から数枚）
+  const pins: Pin[] = f.pins?.map((x) => ({ key: x.id, title: x.title || 'リンクして撮った写真', date: shortDate(x.dayOffset), photo: x.photo })) ?? all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 6)
     .map((x) => ({ key: `l:${x.id}`, title: x.title || 'リンクして撮った写真', date: shortDate(x.dayOffset), photo: x.photo }));
   const soon = () => st.show('この機能は準備中です');
+
+  const [sure, setSure] = useState('');
+  const live = st.live;
+  const act = (t: string) => {
+    if (!live || t === '制限する') { setMenu(false); st.show(`「${t}」は準備中です`); return; }
+    if (sure !== t) { setSure(t); return; }
+    setMenu(false);
+    nav.back();
+    if (t === 'ブロック') live.block(id); else live.unfriend(id);
+    st.show(t === 'ブロック' ? `${f.name}をブロックしました` : `${f.name}を友達から外しました`);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
@@ -139,6 +159,7 @@ export function FriendProfileScreen({ id }: { id: string }) {
           あなたとリンク <Text style={{ color: C.ink, fontWeight: '900' }}>{all.length}</Text> 回
         </Text>
 
+        {isFriend ? <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">✍️ 寄せ書き</UIText></Button>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={soon}><UIText className="text-sm">🎁 欲しいもの</UIText></Button>
@@ -152,6 +173,7 @@ export function FriendProfileScreen({ id }: { id: string }) {
             {pins.map((p) => <PinTile key={p.key} pin={p} onPress={() => { fx.tap(); setDetail(p); }} />)}
           </View>
         ) : <Sub>{f.name}はまだピン留めしていません</Sub>}
+        </> : <Sub style={{ textAlign: 'center' }}>まだ友達ではありません。会ったらリンクしてみよう</Sub>}
       </ScrollView>
 
       <Sheet open={!!detail} onClose={() => setDetail(null)}>
@@ -164,12 +186,12 @@ export function FriendProfileScreen({ id }: { id: string }) {
         )}
       </Sheet>
 
-      <Sheet open={menu} onClose={() => setMenu(false)}>
+      <Sheet open={menu} onClose={() => { setMenu(false); setSure(''); }}>
         <SheetTitle>{f.name}</SheetTitle>
         <SheetDescription>相手には通知されません</SheetDescription>
         {['制限する', '友達から削除', 'ブロック'].map((t) => (
-          <Button key={t} variant="outline" onPress={() => { setMenu(false); st.show(`「${t}」は準備中です`); }}>
-            <UIText className={t === 'ブロック' ? 'text-destructive' : ''}>{t}</UIText>
+          <Button key={t} variant="outline" onPress={() => act(t)}>
+            <UIText className={t === 'ブロック' ? 'text-destructive' : ''}>{sure === t ? `もう一度押すと${t === 'ブロック' ? 'ブロックします' : '友達から外します'}` : t}</UIText>
           </Button>
         ))}
       </Sheet>

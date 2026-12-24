@@ -32,6 +32,14 @@
           "photosPermission": "今日撮った写真を選ぶために使います"
         }
       ],
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るためと、QRコードを読むために使います",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-sharing",
       [
         "expo-media-library",

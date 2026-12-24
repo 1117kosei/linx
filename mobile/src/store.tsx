@@ -1,12 +1,16 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid } from './data';
+import type { LiveApi } from './live/LiveProvider';
 
-/** アプリ全体のデータ。今はダミーデータで、アプリを閉じると元に戻る（サーバーは次の段階） */
-type Store = {
+/** アプリ全体のデータ。サーバーにつながっていれば live/LiveProvider、なければ下の見本データ（アプリを閉じると元に戻る） */
+export type Store = {
+  /** 本物のサーバーにつながっているときだけある */
+  live?: LiveApi;
   friends: Friend[];
   /** 自分のプロフィール（編集できる） */
   me: Friend;
-  updateMe: (p: Partial<Friend>) => void;
+  /** 本物のサーバーでは、保存に失敗すると reject する */
+  updateMe: (p: Partial<Friend>) => void | Promise<void>;
   posts: Post[];
   links: LinkRecord[];
   annivs: Anniversary[];
@@ -66,9 +70,9 @@ type Store = {
 /** 会ってリンクした回数がこの数になると、その人と遠隔リンク（電話しながら撮る）ができるようになる */
 export const REMOTE_UNLOCK = 1;
 
-const Ctx = createContext<Store | null>(null);
+export const Ctx = createContext<Store | null>(null);
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function DemoProvider({ children }: { children: React.ReactNode }) {
   const seed = useMemo(makeSeed, []);
   const [friends, setFriends] = useState(seed.friends);
   const addFriend = useCallback((f: Friend) => setFriends((fs) => (fs.some((x) => x.id === f.id) ? fs : [...fs, f])), []);

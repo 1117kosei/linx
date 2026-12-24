@@ -1,0 +1,125 @@
+// 他人のデータが見えないか・勝手に変えられないかを、本物の通信で確かめる。
+// 使い方: cd mobile && SB_URL=... SB_KEY=... node ../supabase/tests/security.mjs （テスト用のアカウントができるので、テスト用サーバーで動かす）
+import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
+const { createClient } = createRequire(process.cwd() + '/')('@supabase/supabase-js');
+
+const { SB_URL, SB_KEY } = process.env;
+const run = randomBytes(3).toString('hex');
+let bad = 0;
+const check = (name, ok, got) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'NG  '} ${name}${ok ? '' : ` -> ${JSON.stringify(got)}`}`); };
+const client = () => createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+
+async function person(name) {
+  const c = client();
+  const { data, error } = await c.auth.signUp({ email: `${name}.${run}@${process.env.SB_MAIL || "example.com"}`, password: 'test-password-1' });
+  if (error) throw error;
+  const call = async (fn, args) => { const r = await c.rpc(fn, args); return r.error ? { error: r.error.message } : r.data; };
+  const made = await call('create_profile', { p_name: name, p_handle: `${name}_${run}`, p_month: 5, p_day: 3, p_color: '#12B886' });
+  if (made?.error) throw new Error(made.error);
+  return { c, call, id: data.user.id, st: () => call('linx_state') };
+}
+const [a, b, c, d] = await Promise.all(['aaa', 'bbb', 'ccc', 'ddd'].map(person));
+
+// ---------- 友達になる ----------
+const inviteA = (await a.st()).me.invite;
+check('友達でない人は state に出ない', (await c.st()).friends.length === 0);
+const found = await c.call('find_person', { p_handle: `aaa_${run}` });
+check('IDでさがすと、誕生日・紹介文・招待の合言葉は出ない', found.id === a.id && !('month' in found) && !('bio' in found) && !('invite' in found), found);
+check('友達になる前はチャットを送れない', !!(await c.call('send_message', { p_to: a.id, p_text: 'x' })).error);
+check('IDからは申請だけ', (await c.call('request_friend', { p_id: a.id })) === 'sent' && (await c.st()).friends.length === 0);
+check('申請が相手に届く', (await a.st()).requests[0]?.id === c.id);
+check('申請した側は、自分で承認できない', !((await c.call('answer_request', { p_from: a.id, p_ok: true }))?.error) && (await c.st()).friends.length === 0);
+await a.call('answer_request', { p_from: c.id, p_ok: false });
+check('ことわると友達にならない', (await a.st()).friends.length === 0 && (await a.st()).requests.length === 0);
+await b.call('accept_invite', { p_invite: inviteA });
+check('招待URLならすぐ友達', (await a.st()).friends[0]?.id === b.id);
+
+// ---------- リンクして撮る ----------
+let heard = 0, stolen = 0;
+const listen = async (who, topic, hit) => {
+  await who.c.realtime.setAuth();
+  return new Promise((ok) => who.c.channel(topic, { config: { private: true } }).on('broadcast', { event: 'changed' }, hit).subscribe((s) => { if (s === 'SUBSCRIBED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') ok(s); }));
+};
+const [own, spy] = await Promise.all([listen(b, `u:${b.id}`, () => heard++), listen(c, `u:${b.id}`, () => stolen++)]);
+check('自分への知らせは受け取れる', own === 'SUBSCRIBED', own);
+check('他人への知らせは受け取れない', spy !== 'SUBSCRIBED', spy);
+
+const sa = await a.call('link_start');
+await d.call('link_start');
+await d.call('link_shake');
+let s = await a.call('link_shake');
+check('同時に振るとつながる', s.people.length === 2, s);
+check('全員が押すまで撮れない', !!(await a.call('link_shoot')).error);
+await a.call('link_ready', { p_ids: [a.id, d.id] });
+await d.call('link_ready', { p_ids: [d.id] });
+check('顔ぶれが違うと準備完了にならない', !!(await a.call('link_shoot')).error);
+await b.call('link_start');
+s = await b.call('link_join', { p_code: s.code });
+check('番号で入れて、準備はやり直しになる', s.people.length === 3 && s.people.every((p) => !p.ready), s);
+const three = [a.id, b.id, d.id];
+await Promise.all([a, b, d].map((x) => x.call('link_ready', { p_ids: three })));
+s = await b.call('link_shoot');
+check('全員そろうと撮れる', s.take === 1 && !!s.shootAt, s);
+await c.call('link_start');
+check('撮りはじめたら入れない', !!(await c.call('link_join', { p_code: s.code })).error);
+const path = (x) => `link/${s.id}/${x.id}/1.jpg`;
+const put = (x, p) => x.c.storage.from('photos').upload(p, JPG, { contentType: 'image/jpeg' });
+check('他人の場所に写真を置けない', !!(await put(c, path(a))).error);
+check('部外者は集まりに写真を置けない', !!(await put(c, path(c))).error);
+for (const x of [a, b, d]) {
+  const r = await put(x, path(x));
+  if (r.error) check('自分の写真を置ける', false, r.error.message);
+  await x.call('link_photo', { p_take: 1, p_path: path(x) });
+}
+const look = async (x, p) => !(await x.c.storage.from('photos').createSignedUrl(p, 60)).error;
+check('いっしょに撮る人は写真が見える', await look(a, path(b)));
+check('部外者には見えない（投稿前）', !(await look(c, path(b))));
+s = await a.call('link_post', { p_title: 'テスト' });
+const again = await b.call('link_post', { p_title: '2回目' });
+check('投稿は1つだけできる', !!s.postId && again.postId === s.postId, again);
+check('いっしょに撮った人どうしは友達になる', (await d.st()).friends.length === 2);
+await a.call('link_leave');
+
+// ---------- 見える・見えない ----------
+check('友達でない人に投稿が見えない', (await c.st()).posts.length === 0);
+check('友達でない人に写真が見えない', !(await look(c, path(a))));
+check('写真の一覧も空', ((await c.c.storage.from('photos').list(`link/${sa.id}`)).data ?? []).length === 0);
+check('反応できない', !!(await c.call('react', { p_post: s.postId, p_shape: 'heart' })).error);
+check('コメントできない', !!(await c.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
+await c.call('accept_invite', { p_invite: inviteA });
+let sc = await c.st();
+check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))));
+check('友達の友達は名前だけ（誕生日は出ない）', sc.people.length === 2 && sc.people.every((p) => !('month' in p)), sc.people);
+await c.call('react', { p_post: s.postId, p_shape: 'star' });
+await a.call('add_comment', { p_post: s.postId, p_text: 'いいね' });
+check('だれの反応かは写っている人にだけ', (await b.st()).posts[0].reactions[0].who === c.id);
+await a.call('accept_invite', { p_invite: (await c.st()).me.invite });
+
+await a.call('send_message', { p_to: b.id, p_text: 'ひみつの話' });
+check('チャットが相手に届く', (await b.st()).messages.at(-1)?.text === 'ひみつの話');
+check('チャットはほかの友達に見えない', !JSON.stringify([await c.st(), await d.st()]).includes('ひみつの話'));
+await a.call('add_wish', { p_to: b.id, p_stamp: '🎂', p_text: 'おめでとう予約' });
+const early = JSON.stringify(await b.st()).includes('おめでとう予約');
+const bday = new Date(Date.now() + 9 * 36e5).toISOString().slice(5, 10) === '05-03';
+check('寄せ書きは誕生日まで本人に見えない', early === bday);
+
+// ---------- 直接さわれない ----------
+const anon = client();
+check('ログインしないと何も呼べない', !!(await anon.rpc('linx_state')).error && !!(await anon.rpc('find_person', { p_handle: `aaa_${run}` })).error);
+for (const t of ['profiles', 'messages', 'posts']) check(`表 ${t} は直接読めない`, !!(await c.c.from(t).select('*')).error && !!(await c.c.schema('app').from(t).select('*')).error);
+check('中の関数は直接呼べない', !!(await c.c.schema('app').rpc('befriend', { x: c.id, y: b.id })).error && !!(await c.c.rpc('befriend', { x: c.id, y: b.id })).error);
+
+// ---------- 削除・ブロック ----------
+await a.call('block_person', { p_id: c.id });
+sc = await c.st();
+check('ブロックすると投稿も友達も消える', sc.friends.length === 0 && sc.posts.length === 0, sc);
+check('ブロックした人をさがせない・招待でも戻れない', (await c.call('find_person', { p_handle: `aaa_${run}` })) === null && !!(await c.call('accept_invite', { p_invite: inviteA })).error);
+await b.call('unfriend', { p_id: a.id });
+check('友達から削除するとチャットを送れない', !!(await a.call('send_message', { p_to: b.id, p_text: 'x' })).error);
+
+await new Promise((r) => setTimeout(r, 500));
+check('知らせが本人に届いた', heard > 0 && stolen === 0, { heard, stolen });
+console.log(bad ? `\n${bad}件 失敗` : '\n全部OK');
+process.exit(bad ? 1 : 0);
