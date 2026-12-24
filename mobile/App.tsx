@@ -5,7 +5,11 @@ import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StoreProvider, useStore } from './src/store';
+import { DemoProvider, useStore } from './src/store';
+import { LIVE } from './src/live/supabase';
+import { LiveProvider } from './src/live/LiveProvider';
+import LiveLinkFlow from './src/screens/LiveLinkFlow';
+import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
@@ -19,6 +23,9 @@ import { PickMembersScreen } from './src/screens/GroupScreens';
 import ProfileScreen, { FriendListScreen, MyAnnivsScreen } from './src/screens/ProfileScreen';
 import LinkFlow from './src/screens/LinkFlow';
 import { ShareStory } from './src/screens/ShareStory';
+
+/** サーバーの場所が書いてあれば本物のデータ、なければ見本データ（src/config.ts） */
+const StoreProvider = LIVE ? LiveProvider : DemoProvider;
 
 export default function App() {
   return (
@@ -35,13 +42,14 @@ function Root() {
   const [tab, setTab] = useState<Tab>('today');
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [linkCode, setLinkCode] = useState<string>();
   const { toast, posts, shareId, setShareId } = useStore();
   const nav: Nav = {
     tab,
     setTab: (t) => { setPages([]); setTab(t); },
     open: (p) => setPages((ps) => [...ps, p]),
     back: () => setPages((ps) => ps.slice(0, -1)),
-    openLink: () => setLinkOpen(true),
+    openLink: (code) => { setLinkCode(code); setLinkOpen(true); },
   };
   const page = pages[pages.length - 1];
   return (
@@ -59,7 +67,7 @@ function Root() {
               {page.kind === 'pickMembers' && <PickMembersScreen addTo={page.addTo} />}
               {page.kind === 'annivs' && <MyAnnivsScreen />}
               {page.kind === 'friends' && <FriendListScreen />}
-              {page.kind === 'addFriend' && <AddFriendScreen />}
+              {page.kind === 'addFriend' && (LIVE ? <LiveAddFriendScreen /> : <AddFriendScreen />)}
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
@@ -68,10 +76,11 @@ function Root() {
           )}
         </View>
         {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} />}
+        {LIVE && <OpenedInvite />}
         {toast && <Toast text={toast} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
-        <LinkFlow onClose={() => setLinkOpen(false)} />
+        {LIVE ? <LiveLinkFlow code={linkCode} onClose={() => setLinkOpen(false)} /> : <LinkFlow onClose={() => setLinkOpen(false)} />}
       </Modal>
       {shareId && <ShareStory post={posts.find((p) => p.id === shareId) ?? null} onClose={() => setShareId(null)} />}
     </NavCtx.Provider>

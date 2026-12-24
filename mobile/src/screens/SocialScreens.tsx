@@ -6,7 +6,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { daysUntil, Friend, ME, SHAPE_LABEL } from '../data';
+import { agoText, daysUntil, Friend, ME, SHAPE_LABEL } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
 import { Button } from '../components/nativecn/Button';
@@ -65,7 +65,7 @@ export function AddFriendScreen() {
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title="友達を追加" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={nav.openLink} className="gap-1 rounded-[22px] border border-primary bg-primary/10 p-4 active:opacity-80">
+        <Pressable onPress={() => nav.openLink()} className="gap-1 rounded-[22px] border border-primary bg-primary/10 p-4 active:opacity-80">
           <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>会ったら、リンクして友達になる</Text>
           <Sub>スマホを重ねて振るだけ。その場で友達になれて、一緒に写真も撮れます</Sub>
         </Pressable>
@@ -91,7 +91,11 @@ export function AddFriendScreen() {
   );
 }
 
-type Notif = { key: string; who: Friend; text: string; when: string; go?: () => void };
+type Notif = { key: string; who: Friend; text: string; when: string; at?: number; go?: () => void };
+const ago = (at?: number) => {
+  const m = at ? Math.floor((Date.now() - at) / 6e4) : 0;
+  return m >= 1440 ? `${Math.floor(m / 1440)}日前` : agoText(m);
+};
 
 /** お知らせ: 自分の投稿への反応・コメント、誕生日、リンク記念日、つつかれた、友達追加 */
 export function NotifsScreen() {
@@ -104,15 +108,26 @@ export function NotifsScreen() {
     st.posts.filter((p) => p.from === 'me' || p.with.includes('me')).forEach((p) => {
       p.reactions.filter((r) => r.who !== 'me').forEach((r, i) => {
         const f = st.friend(r.who);
-        if (f) out.push({ key: `r${p.id}${i}`, who: f, text: `があなたの「${p.title || 'きょうの投稿'}」に${SHAPE_LABEL[r.shape]}を投げました`, when: 'たった今' });
+        if (f) out.push({ key: `r${p.id}${i}`, who: f, text: `があなたの「${p.title || 'きょうの投稿'}」に${SHAPE_LABEL[r.shape]}を投げました`, when: ago(r.at), at: r.at });
       });
       (p.comments || []).filter((c) => c.who !== 'me').forEach((c) => {
         const f = st.friend(c.who);
-        if (f) out.push({ key: `c${c.id}`, who: f, text: `がコメントしました:「${c.text}」`, when: 'たった今' });
+        if (f) out.push({ key: `c${c.id}`, who: f, text: `がコメントしました:「${c.text}」`, when: ago(c.at), at: c.at });
       });
     });
     st.friends.filter((f) => daysUntil(f.month, f.day) === 0).forEach((f) =>
       out.push({ key: `b${f.id}`, who: f, text: 'の誕生日！寄せ書きを送ろう', when: '今日', go: mem(f.id) }));
+    if (st.live) {
+      const add = () => nav.open({ kind: 'addFriend' });
+      st.live.requests.forEach((f) => out.push({ key: `q${f.id}`, who: f, text: 'から友達申請が届いています', when: ago(f.at), at: f.at, go: add }));
+      st.friends.forEach((f) => out.push({ key: `n${f.id}`, who: f, text: 'と友達になりました', when: ago(f.since), at: f.since }));
+      (st.wishes.me ?? []).forEach((w) => {
+        const f = st.friend(w.from);
+        if (f) out.push({ key: `w${w.id}`, who: f, text: `から誕生日の寄せ書き: ${w.stamp} ${w.text}`, when: ago(w.at), at: w.at });
+      });
+      // 時刻のないもの（今日の誕生日）をいちばん上に、あとは新しい順
+      return out.sort((a, b) => (b.at ?? Infinity) - (a.at ?? Infinity) || 0);
+    }
     const F = (id: string) => st.friend(id);
     const fixed: [string, string, string][] = [
       ['ren_r', 'とリンクしてちょうど1年。思い出を見てみよう', '今日'],
@@ -127,6 +142,7 @@ export function NotifsScreen() {
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title="お知らせ" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 8 }}>
+        {!list.length && <Sub style={{ textAlign: 'center', marginTop: 30 }}>まだお知らせはありません</Sub>}
         {list.map((n) => (
           <Pressable key={n.key} onPress={() => { fx.tap(); (n.go ?? (() => nav.open({ kind: 'profile', id: n.who.id })))(); }}
             className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">

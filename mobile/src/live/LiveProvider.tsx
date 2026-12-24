@@ -1,0 +1,255 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import type { Session } from '@supabase/supabase-js';
+import { Ctx, Store } from '../store';
+import type { Anniversary, ChatMessage, Friend, LinkRecord, Photo, Post, Shape, Wish } from '../data';
+import { uid } from '../data';
+import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
+import { call, sb } from './supabase';
+import { loadUrls, upload, urlOf } from './photos';
+
+// ---------- サーバーから届く形（supabase/migrations の linx_state） ----------
+export type Person = { id: string; name: string; handle: string; color: string; photo: string | null };
+type Full = Person & { month: number; day: number; bio: string };
+type State = {
+  me: Full & { invite: string; pins: string[] };
+  friends: (Full & { since: string; pins: { id: string; title: string; at: string; photos: string[] | null }[] })[];
+  people: Person[];
+  requests: (Person & { at: string })[];
+  posts: { id: string; title: string; at: string; people: { id: string; photo: string | null }[];
+    reactions: { who: string | null; shape: Shape; at: string }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
+  messages: { id: string; from: string; to: string; text: string; at: string }[];
+  wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
+  annivs: (Omit<Anniversary, 'who'> & { who: string })[];
+};
+export type Found = Person & { status: 'me' | 'friend' | 'sent' | 'received' | 'none' };
+
+/** 本物のサーバーにつながっているときだけある機能 */
+export type LiveApi = {
+  myId: string;
+  invite: string;
+  requests: (Friend & { at: number })[];
+  answer: (id: string, ok: boolean) => Promise<void>;
+  find: (handle: string) => Promise<Found | null>;
+  findInvite: (token: string) => Promise<Found | null>;
+  accept: (token: string) => Promise<void>;
+  request: (id: string) => Promise<'friend' | 'sent'>;
+  unfriend: (id: string) => Promise<void>;
+  block: (id: string) => Promise<void>;
+  refresh: () => Promise<void>;
+  /** リンク中の集まりに変化があったときに呼ばれる */
+  onLink: (f: () => void) => () => void;
+  signOut: () => void;
+};
+
+export const toFriend = (p: Person & Partial<Full>): Friend => ({
+  id: p.id, name: p.name, handle: p.handle, color: p.color, photo: urlOf(p.photo),
+  // 友達でない人の誕生日は届かない（0 = わからない）
+  month: p.month ?? 0, day: p.day ?? 0, bio: p.bio ?? '', close: true,
+});
+const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+const dayOffset = (at: string) => Math.max(0, Math.round((midnight(Date.now()) - midnight(Date.parse(at))) / 864e5));
+const toPhoto = (paths: (string | null)[]): Photo => {
+  const parts = paths.filter((p) => !!p).map((p): Photo => ({ kind: 'uri', uri: urlOf(p) ?? '' }));
+  return parts.length === 1 ? parts[0] : { kind: 'composite', parts };
+};
+const FAIL = 'うまく送れませんでした。電波のいいところでもう一度ためしてね';
+const notYet = (): never => { throw new Error('この機能は、まだサーバーにつながっていません'); };
+
+export function LiveProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  useEffect(() => {
+    sb.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = sb.auth.onAuthStateChange((_, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (session === undefined) return <WaitScreen />;
+  if (!session) return <AuthScreen />;
+  return <Signed key={session.user.id} myId={session.user.id}>{children}</Signed>;
+}
+
+function Signed({ myId, children }: { myId: string; children: React.ReactNode }) {
+  // undefined=まだ届いていない、null=プロフィールをまだ作っていない
+  const [state, setState] = useState<State | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const linkSubs = useRef(new Set<() => void>()).current;
+
+  // 取り直しは1つずつ。取っている間に変わったら、終わったあとにもう1回だけ取る
+  const job = useRef<Promise<void> | null>(null);
+  const next = useRef<Promise<void> | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const s = await call<State | null>('linx_state');
+      if (s) {
+        await loadUrls([s.me.photo, ...s.friends.flatMap((f) => [f.photo, ...f.pins.flatMap((p) => p.photos ?? [])]), ...s.people.map((p) => p.photo),
+          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => p.people.map((x) => x.photo))]);
+      }
+      setState(s);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  const refresh = useCallback((): Promise<void> => {
+    if (!job.current) {
+      job.current = load().finally(() => { job.current = null; });
+      return job.current;
+    }
+    next.current ??= job.current.then(() => { next.current = null; return refresh(); });
+    return next.current;
+  }, [load]);
+
+  useEffect(() => {
+    refresh();
+    let ch: ReturnType<typeof sb.channel> | null = null;
+    let off = false;
+    sb.realtime.setAuth().then(() => {
+      if (off) return;
+      ch = sb.channel(`u:${myId}`, { config: { private: true } })
+        .on('broadcast', { event: 'changed' }, (m) => { if (m.payload?.kind === 'link') linkSubs.forEach((f) => f()); else refresh(); })
+        .subscribe((s) => { if (s === 'SUBSCRIBED') refresh(); });
+    });
+    // 知らせが届かなかったときの保険と、日付が変わったときのため
+    const t = setInterval(() => { if (AppState.currentState === 'active') refresh(); }, 60e3);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { refresh(); linkSubs.forEach((f) => f()); } });
+    return () => { off = true; clearInterval(t); sub.remove(); if (ch) sb.removeChannel(ch); };
+  }, [myId, refresh, linkSubs]);
+
+  if (state === undefined) return <WaitScreen failed={failed} onRetry={refresh} />;
+  if (state === null) return <ProfileSetup onDone={refresh} />;
+  return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} linkSubs={linkSubs}>{children}</Ready>;
+}
+
+type Ready = { myId: string; state: State; setState: React.Dispatch<React.SetStateAction<State>>; refresh: () => Promise<void>; linkSubs: Set<() => void>; children: React.ReactNode };
+
+function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
+  const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = useCallback((text: string) => {
+    setToast(text);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 2200);
+  }, []);
+  const [aim, setAim] = useState<Shape>('heart');
+  const [aimTaught, setTaught] = useState(() => localStorage.getItem('linx.aimTaught') === '1');
+  const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem('linx.seenAt')) || 0);
+  const [shareId, setShareId] = useState<string | null>(null);
+  const [skyBg, setSkyBg] = useState<string | null>(null);
+
+  const data = useMemo(() => {
+    const id = (x: string) => (x === myId ? 'me' : x);
+    const friends = state.friends.map((f): Friend => ({
+      ...toFriend(f), since: Date.parse(f.since),
+      pins: f.pins.map((p) => ({ id: p.id, title: p.title, dayOffset: dayOffset(p.at), photo: toPhoto(p.photos ?? []) })),
+    }));
+    const isFriend = new Set(friends.map((f) => f.id));
+    const posts = state.posts.map((p): Post => {
+      const mine = p.people.some((x) => x.id === myId);
+      // 自分が写っていれば自分を、そうでなければ友達を先頭にする
+      const first = p.people.find((x) => (mine ? x.id === myId : isFriend.has(x.id))) ?? p.people[0];
+      const people = [first, ...p.people.filter((x) => x !== first)];
+      return {
+        id: p.id, title: p.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
+        dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)),
+        reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),
+        comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
+      };
+    });
+    const links = posts.filter((p) => p.from === 'me').flatMap((p) => p.with.map((w, i): LinkRecord => ({
+      id: i ? `${p.id}:${w}` : p.id, with: w, dayOffset: p.dayOffset, title: p.title, group: p.with.length > 1 ? p.id : undefined, photo: p.photo,
+    })));
+    // 最近話した人が上に来るように、新しいほうから並べる
+    const chats: Record<string, ChatMessage[]> = {};
+    [...state.messages].reverse().forEach((m) => {
+      (chats[m.from === myId ? m.to : m.from] ??= []).unshift({ id: m.id, from: id(m.from), text: m.text });
+    });
+    const wishes: Record<string, Wish[]> = {};
+    state.wishes.forEach((w) => (wishes[id(w.to)] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at) }));
+    const requests = state.requests.map((r) => ({ ...toFriend(r), at: Date.parse(r.at) }));
+    const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0),
+      ...posts.filter((p) => p.from === 'me').flatMap((p) => [...p.reactions, ...(p.comments ?? [])].filter((x) => x.who !== 'me').map((x) => x.at ?? 0)));
+    return {
+      me: { ...toFriend(state.me), id: 'me' }, friends, people: state.people.map(toFriend), posts, links, chats, wishes, requests, newest,
+      annivs: state.annivs.map((a) => ({ ...a, who: id(a.who) })), pins: state.me.pins.map((p) => `l:${p}`),
+    };
+  }, [state, myId]);
+
+  /** 画面を先に変えてから送る。失敗したら取り直して元に戻す */
+  const send = useCallback(async (fn: string, args: Record<string, unknown>, ahead?: (s: State) => State) => {
+    if (ahead) setState(ahead);
+    try {
+      await call(fn, args);
+    } catch {
+      show(FAIL);
+    }
+    await refresh();
+  }, [setState, refresh, show]);
+
+  const friend = useCallback((id: string) => (id === 'me' ? data.me : data.friends.find((f) => f.id === id) ?? data.people.find((f) => f.id === id)), [data]);
+  const names = useCallback((ids: string[]) => {
+    const fs = ids.map(friend).filter((f): f is Friend => !!f);
+    if (fs.length <= 3) return fs.map((f) => f.name).join('・');
+    return `${fs.slice(0, 2).map((f) => f.name).join('・')}ほか${fs.length - 2}人`;
+  }, [friend]);
+  const soon = '遠隔リンクは準備中です';
+  const now = () => new Date().toISOString();
+
+  const live: LiveApi = {
+    myId, invite: state.me.invite, requests: data.requests, refresh,
+    answer: async (id, ok) => {
+      setState((s) => ({ ...s, requests: s.requests.filter((r) => r.id !== id) }));
+      await send('answer_request', { p_from: id, p_ok: ok });
+    },
+    find: (h) => call<Found | null>('find_person', { p_handle: h }),
+    findInvite: (t) => call<Found | null>('find_invite', { p_invite: t }),
+    accept: async (t) => { await call('accept_invite', { p_invite: t }); await refresh(); },
+    request: async (id) => { const r = await call<'friend' | 'sent'>('request_friend', { p_id: id }); await refresh(); return r; },
+    unfriend: (id) => send('unfriend', { p_id: id }),
+    block: (id) => send('block_person', { p_id: id }),
+    onLink: (f) => { linkSubs.add(f); return () => { linkSubs.delete(f); }; },
+    signOut: () => { sb.auth.signOut({ scope: 'local' }); },
+  };
+
+  const value: Store = {
+    ...data, live, friend, names, show, toast, aim, setAim, aimTaught, shareId, setShareId, skyBg, setSkyBg,
+    setAimTaught: (v) => { localStorage.setItem('linx.aimTaught', v ? '1' : ''); setTaught(v); },
+    history: (id) => data.links.filter((l) => l.with === id).sort((a, b) => a.dayOffset - b.dayOffset),
+    postedToday: data.posts.some((p) => p.from === 'me' && p.dayOffset === 0),
+    updateMe: async (p) => {
+      const m = { ...data.me, ...p };
+      let photo = m.photo === data.me.photo ? state.me.photo : null;
+      if (m.photo && m.photo !== data.me.photo) photo = await upload(`avatar/${myId}`, m.photo, 600);
+      await call('update_profile', { p_name: m.name, p_handle: m.handle, p_bio: m.bio ?? '', p_month: m.month, p_day: m.day, p_photo: photo });
+      await refresh();
+    },
+    togglePin: (key) => {
+      const id = key.slice(2), on = state.me.pins.includes(id);
+      if (!on && state.me.pins.length >= 6) return false;
+      const pins = on ? state.me.pins.filter((x) => x !== id) : [...state.me.pins, id];
+      send('set_pins', { p_pins: pins }, (s) => ({ ...s, me: { ...s.me, pins } }));
+      return true;
+    },
+    react: (postId, shape) => {
+      send('react', { p_post: postId, p_shape: shape }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId
+        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== myId), { who: myId, shape, at: now() }] } : p)) }));
+      return data.posts.find((p) => p.id === postId)?.reactions.find((r) => r.who === 'me')?.shape;
+    },
+    cancelReaction: (postId) => {
+      send('react', { p_post: postId, p_shape: null }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== myId) } : p)) }));
+    },
+    addComment: (postId, text) => {
+      send('add_comment', { p_post: postId, p_text: text }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId
+        ? { ...p, comments: [...p.comments, { id: uid(), who: myId, text, at: now() }] } : p)) }));
+    },
+    send: (to, text) => { send('send_message', { p_to: to, p_text: text }, (s) => ({ ...s, messages: [...s.messages, { id: uid(), from: myId, to, text, at: now() }] })); },
+    addWish: (to, stamp, text) => { send('add_wish', { p_to: to, p_stamp: stamp, p_text: text }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now() }, ...s.wishes] })); },
+    addAnniversary: (a) => { send('add_anniv', { p_title: a.title, p_month: a.month, p_day: a.day, p_emoji: a.emoji }, (s) => ({ ...s, annivs: [...s.annivs, { ...a, id: uid(), who: myId }] })); },
+    notifSeen: data.newest <= seenAt,
+    setNotifSeen: () => { localStorage.setItem('linx.seenAt', String(Date.now())); setSeenAt(Math.max(Date.now(), data.newest)); },
+    // グループと遠隔リンクは次の段階
+    groups: [], group: () => undefined, addGroup: notYet, renameGroup: notYet, addMembers: notYet, leaveGroup: notYet,
+    remoteToday: () => false, remoteLeft: () => 0, remoteBlock: () => soon, groupRemoteBlock: () => soon,
+    addLinkPost: notYet, addRemotePost: notYet, addFriend: notYet,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

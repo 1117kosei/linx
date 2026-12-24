@@ -53,7 +53,7 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
   const pull = useRef(new Animated.Value(0)).current;
   const open = useRef(new Animated.Value(0)).current;
   const busy = useRef(false);
-  const show = st.show;
+  const show = st.show, refresh = st.live?.refresh;
   const pr = useMemo(() => {
     const back = () => Animated.spring(pull, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(() => { busy.current = false; });
     return PanResponder.create({
@@ -71,13 +71,14 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
         Animated.timing(open, { toValue: 0, duration: 260, delay: 120, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
           fx.snap();
           chime(1);
+          refresh?.();
           show('今日を更新しました');
           setTimeout(back, 450);
         });
       },
       onPanResponderTerminate: () => { open.setValue(0); back(); },
     });
-  }, [open, pull, show]);
+  }, [open, pull, show, refresh]);
   const ring = (dir: 1 | -1) => (
     <Animated.View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 4, borderColor: C.ink,
       transform: [{ translateX: open.interpolate({ inputRange: [0, 1], outputRange: [-5 * dir, 14 * dir] }) }] }} />
@@ -166,7 +167,7 @@ function FeedPhoto({ photo }: { photo: Photo }) {
 function PostCard({ post, hint }: { post: Post; hint: boolean }) {
   const st = useStore();
   const nav = useNav();
-  const u = st.friend(post.from) as Friend;
+  const u = st.friend(post.from);
   const own = isMine(post);
   const [size, setSize] = useState({ w: 393, h: 300 });
 
@@ -201,7 +202,7 @@ function PostCard({ post, hint }: { post: Post; hint: boolean }) {
         <FeedPhoto photo={post.photo} />
       </Animated.View>
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
-        <Pressable onPress={() => { if (u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u.name}のプロフィール`}
+        <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={[s.sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...post.with])}</Text>
           {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} /><Text style={s.sub}>とおくから</Text></View>}

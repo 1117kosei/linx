@@ -86,7 +86,7 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
   if (photo.kind === 'uri') {
     return (
       <View style={[{ width: '100%', height: '100%' }, style]}>
-        <Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        {photo.uri ? <Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, backgroundColor: C.surface2 }} />}
       </View>
     );
   }
