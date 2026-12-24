@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
@@ -8,7 +8,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { dateOf, Friend, Post } from '../data';
+import { dateOf, Friend, Photo, Post } from '../data';
 import { Together, togetherRatio } from '../components/ui';
 import { FlipMovieView } from '../components/FlipMovieView';
 import { Button } from '../components/nativecn/Button';
@@ -37,6 +37,26 @@ function Mark({ color = '#fff', size = 14 }: { color?: string; size?: number }) 
   );
 }
 
+/** Web版: 見えているカードを 1080×1920 の画像にする */
+async function stillOf(card: HTMLElement, photo: Photo): Promise<File> {
+  const { default: draw } = await import('html2canvas-pro');
+  // 写真が出る前に撮ると、そこだけ白くなるので、全部出るまで待つ（react-native-web の Image は、読みこめてから背景として出る）
+  const want = (photo.kind === 'composite' ? photo.parts : [photo]).filter((p) => p.kind !== 'uri' || p.uri).length;
+  const shown = () => [...card.querySelectorAll('div')].filter((e) => e.style.backgroundImage.includes('url(')).length;
+  for (let i = 0; shown() < want; i++) { if (i > 200) throw new Error('photo'); await new Promise((ok) => setTimeout(ok, 50)); }
+  await Promise.all([...card.querySelectorAll('img')].map((i) => i.decode()));
+  const { width, height } = card.getBoundingClientRect();
+  const big = await draw(card, { useCORS: true, scale: 1080 / width, width, height, logging: false, backgroundColor: null,
+    onclone: (_, el) => { el.style.borderRadius = '0'; } });
+  // 端数で1〜2ピクセルずれるので、ちょうどの大きさに直す
+  const out = document.createElement('canvas');
+  out.width = 1080;
+  out.height = 1920;
+  out.getContext('2d')!.drawImage(big, 0, 0, 1080, 1920);
+  const blob = await new Promise<Blob>((ok, no) => out.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/jpeg', 0.95));
+  return new File([blob], 'linx.jpg', { type: 'image/jpeg' });
+}
+
 /** 撮った写真を、インスタのストーリーに合う縦長（9:16）の1枚にしてシェアする */
 export function ShareStory({ post, onClose }: { post: Post | null; onClose: () => void }) {
   const st = useStore();
@@ -46,7 +66,20 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
   const [count, setCount] = useState(false); // 回数は2人だけの情報なので、入れるのは自分でオンにしたときだけ
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [movie, setMovie] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null); // Web版で共有・保存するもの（動画か画像）
+  const postId = post?.id;
+  const latest = useRef(post);
+  latest.current = post;
+  // Web版の画像は、デザインを選んだときに作っておく
+  useEffect(() => {
+    if (Platform.OS !== 'web' || frame === 'flip' || !postId || !latest.current) return;
+    let over = false;
+    setFile(null);
+    stillOf(shot.current as unknown as HTMLElement, latest.current.photo)
+      .then((f) => { if (!over) setFile(f); })
+      .catch(() => { if (!over) setNote('画像を作れませんでした。もう一度デザインを選んでね'); });
+    return () => { over = true; };
+  }, [frame, count, postId]);
   if (!post) return null;
   const tell = (t: string) => { setNote(t); st.show(t); };
 
@@ -65,7 +98,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     setBusy(true);
     try {
       const uri = await capture();
-      if (Platform.OS !== 'web' && (await Sharing.isAvailableAsync())) {
+      if (await Sharing.isAvailableAsync()) {
         fx.tap();
         await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '共有' });
       } else {
@@ -79,7 +112,6 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     if (busy) return;
     setBusy(true);
     try {
-      if (Platform.OS === 'web') throw new Error('web');
       const perm = await requestPermissionsAsync(true);
       if (!perm.granted) { tell('写真への保存が許可されていません'); return; }
       await Asset.create(await capture());
@@ -90,19 +122,20 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     } finally { setBusy(false); }
   };
 
-  // 動画: 共有のボタンを押したときに、もうできているファイルを渡す（作りながらだと、スマホが共有を止めてしまう）
-  const saveMovie = (f: File) => {
+  // Web版: 共有のボタンを押したときに、もうできているファイルを渡す（作りながらだと、スマホが共有を止めてしまう）
+  const kind = frame === 'flip' ? '動画' : '画像';
+  const saveFile = (f: File) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(f);
     a.download = f.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    tell('動画を保存しました');
+    tell(`${kind}を保存しました`);
   };
-  const shareMovie = async (f: File) => {
+  const shareFile = async (f: File) => {
     fx.tap();
-    if (!navigator.canShare?.({ files: [f] })) { saveMovie(f); return; }
-    try { await navigator.share({ files: [f] }); } catch (e) { if ((e as Error).name !== 'AbortError') tell('共有できませんでした。「動画を保存」から試してね'); }
+    if (!navigator.canShare?.({ files: [f] })) { saveFile(f); return; }
+    try { await navigator.share({ files: [f] }); } catch (e) { if ((e as Error).name !== 'AbortError') tell(`共有できませんでした。「${kind}を保存」から試してね`); }
   };
 
   // 縦に長いときは、カードからはみ出さない幅まで小さくする（ratio=いちばん縦長にしてよい形）
@@ -112,7 +145,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
 
   let body: React.ReactNode;
   if (frame === 'flip') {
-    body = <FlipMovieView key={post.id} post={post} names={[st.me.name, ...names.slice(1)].join('・')} onFile={setMovie} onFail={() => tell('このスマホでは動画を作れませんでした')} />;
+    body = <FlipMovieView key={post.id} post={post} names={[st.me.name, ...names.slice(1)].join('・')} onFile={setFile} onFail={() => tell('このスマホでは動画を作れませんでした')} />;
   } else if (frame === 'film') {
     const holes = (k: string) => (
       <View style={s.holes}>{Array.from({ length: 9 }, (_, i) => <View key={k + i} style={s.hole} />)}</View>
@@ -151,8 +184,8 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
             <View style={[s.notch, { right: -26 }]} />
           </View>
           <View style={{ flexDirection: 'row', gap: 14 }}>
-            <View style={{ flex: 1 }}><Text style={s.tkL}>DATE</Text><Text style={s.tkV}>{y}.{m}.{dd}</Text></View>
-            <View style={{ flex: 2 }}><Text style={s.tkL}>WITH</Text><Text style={s.tkV} numberOfLines={1}>{names.join('・')}</Text></View>
+            <View><Text style={s.tkL}>DATE</Text><Text style={s.tkV}>{y}.{m}.{dd}</Text></View>
+            <View style={{ flex: 1 }}><Text style={s.tkL}>WITH</Text><Text style={s.tkV} numberOfLines={1}>{names.join('・')}</Text></View>
           </View>
           <View><Text style={s.tkL}>TITLE</Text><Text style={[s.tkV, { fontSize: 15 }]} numberOfLines={1}>{title}</Text></View>
           {count && !solo && <View><Text style={s.tkL}>LINK</Text><Text style={s.tkV}>{countText}</Text></View>}
@@ -192,7 +225,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             {FRAMES.map((f) => (
-              <Pressable key={f.id} onPress={() => { fx.tap(); if (f.id === frame) return; setFrame(f.id); setNote(null); setMovie(null); }} accessibilityState={{ selected: frame === f.id }}
+              <Pressable key={f.id} onPress={() => { fx.tap(); if (f.id === frame) return; setFrame(f.id); setNote(null); setFile(null); }} accessibilityState={{ selected: frame === f.id }}
                 className={frame === f.id ? 'rounded-full bg-primary px-4 py-2' : 'rounded-full border border-border bg-card px-4 py-2'}>
                 <UIText className={frame === f.id ? 'text-sm font-bold text-primary-foreground' : 'text-sm font-bold'}>{f.label}</UIText>
               </Pressable>
@@ -207,9 +240,9 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
             </Pressable>
           )}
           <View style={{ width: '100%', gap: 8 }}>
-            {frame === 'flip' ? <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button variant="outline" size="lg" className="flex-1" onPress={() => movie && saveMovie(movie)} disabled={!movie}><UIText>動画を保存</UIText></Button>
-              <Button size="lg" className="flex-1" onPress={() => movie && shareMovie(movie)} disabled={!movie}><UIText>{movie ? '共有' : '動画を作っています…'}</UIText></Button>
+            {Platform.OS === 'web' ? <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button variant="outline" size="lg" className="flex-1" onPress={() => file && saveFile(file)} disabled={!file}><UIText>{kind}を保存</UIText></Button>
+              <Button size="lg" className="flex-1" onPress={() => file && shareFile(file)} disabled={!file}><UIText>{file ? '共有' : `${kind}を作っています…`}</UIText></Button>
             </View> : <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
               <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>共有</UIText></Button>
