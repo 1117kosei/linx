@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fx } from '../fx';
 import { C } from '../theme';
 
-/** 外カメのあとに内カメでも撮るかの切りかえ。1人ずつ選べて、最初はいつもオフ */
-export function SelfieSwitch({ on, onChange, label = '内カメも撮る' }: { on: boolean; onChange: (on: boolean) => void; label?: string }) {
+/** 外カメのあとに内カメでも撮るかの切りかえ。全員で1つなので、だれかが変えると全員の画面が変わる。最初はいつもオフ */
+export function SelfieSwitch({ on, onChange, label = 'みんなで内カメも撮る' }: { on: boolean; onChange: (on: boolean) => void; label?: string }) {
   return (
     <Pressable onPress={() => { fx.tap(); onChange(!on); }} hitSlop={8} style={s.row} accessibilityRole="switch" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label}>
       <Text style={s.text}>{label}</Text>
