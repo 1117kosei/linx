@@ -79,8 +79,19 @@ check('部外者には見えない（投稿前）', !(await look(c, path(b))));
 s = await a.call('link_post', { p_title: 'テスト' });
 const again = await b.call('link_post', { p_title: '2回目' });
 check('投稿は1つだけできる', !!s.postId && again.postId === s.postId, again);
+const titles = async (x) => Object.fromEntries((await x.st()).posts.find((p) => p.id === s.postId).people.map((p) => [p.id, p.title]));
+let tt = await titles(a);
+check('タイトルは1人ずつ別。付けていない人は空', tt[a.id] === 'テスト' && tt[b.id] === '2回目' && tt[d.id] === '', tt);
 check('いっしょに撮った人どうしは友達になる', (await d.st()).friends.length === 2);
 await a.call('link_leave');
+const late = await d.call('link_state');
+check('先に閉じた人がいても、残った人には全員の写真が見える', late.people.length === 3 && late.people.every((p) => p.shot), late);
+await d.call('link_post', { p_title: 'あとから' });
+tt = await titles(b);
+check('あとからでも自分のタイトルだけ変わる', tt[a.id] === 'テスト' && tt[b.id] === '2回目' && tt[d.id] === 'あとから', tt);
+await c.call('link_post', { p_title: 'いたずら' });
+check('写っていない人はタイトルを変えられない', JSON.stringify(await titles(a)) === JSON.stringify(tt));
+check('長すぎるタイトルは付けられない', !!(await d.call('link_post', { p_title: 'あ'.repeat(31) })).error);
 
 // ---------- 見える・見えない ----------
 check('友達でない人に投稿が見えない', (await c.st()).posts.length === 0);
