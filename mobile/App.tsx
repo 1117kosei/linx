@@ -9,6 +9,7 @@ import { DemoProvider, useStore } from './src/store';
 import { LIVE } from './src/live/supabase';
 import { LiveProvider } from './src/live/LiveProvider';
 import LiveLinkFlow from './src/screens/LiveLinkFlow';
+import { IncomingCall } from './src/screens/LiveCall';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
 import { NEON } from './src/look';
@@ -45,13 +46,16 @@ function Root() {
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkCode, setLinkCode] = useState<string>();
+  const [far, setFar] = useState<{ id: string; call?: string }>();
+  const [opened, setOpened] = useState(0); // 閉じる動きの途中で開き直しても、最初から始める
   const { toast, posts, shareId, setShareId } = useStore();
   const nav: Nav = {
     tab,
     setTab: (t) => { setPages([]); setTab(t); },
     open: (p) => setPages((ps) => [...ps, p]),
     back: () => setPages((ps) => ps.slice(0, -1)),
-    openLink: (code) => { setLinkCode(code); setLinkOpen(true); },
+    openLink: (code) => { setFar(undefined); setLinkCode(code); setOpened((n) => n + 1); setLinkOpen(true); },
+    openRemote: (id, call) => { setFar({ id, call }); setOpened((n) => n + 1); setLinkOpen(true); },
   };
   const page = pages[pages.length - 1];
   // 「今日」の裏（ネオンの秘密基地）が見えている間は、下のボタンとタブもネオンにする
@@ -83,10 +87,11 @@ function Root() {
         </View>
         {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} neon={dark} />}
         {LIVE && <OpenedInvite />}
+        {LIVE && !linkOpen && !shareId && <IncomingCall />}
         {toast && <Toast text={toast} neon={dark} />}
       </View>
       <Modal visible={linkOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setLinkOpen(false)}>
-        {LIVE ? <LiveLinkFlow code={linkCode} onClose={() => setLinkOpen(false)} /> : <LinkFlow onClose={() => setLinkOpen(false)} />}
+        {LIVE ? <LiveLinkFlow key={opened} code={linkCode} far={far} onClose={() => setLinkOpen(false)} /> : <LinkFlow onClose={() => setLinkOpen(false)} />}
       </Modal>
       {shareId && <ShareStory post={posts.find((p) => p.id === shareId) ?? null} onClose={() => setShareId(null)} />}
     </NavCtx.Provider>

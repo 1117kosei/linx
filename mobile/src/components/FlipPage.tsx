@@ -29,6 +29,19 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     return () => sub.remove();
   }, []);
 
+  // パソコンのマウスだと、引っぱって離したところのボタンまで押されてしまうので、そのクリックは止める
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const pulled = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !box.current) return;
+    const el = box.current as unknown as HTMLElement;
+    const down = () => { pulled.current = false; };
+    const click = (e: MouseEvent) => { if (pulled.current) { pulled.current = false; e.stopPropagation(); e.preventDefault(); } };
+    el.addEventListener('pointerdown', down, true);
+    el.addEventListener('click', click, true);
+    return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('click', click, true); };
+  }, []);
+
   const live = useRef({ side, onSide, enabled, onStart, busy: false });
   Object.assign(live.current, { side, onSide, enabled, onStart });
 
@@ -48,7 +61,7 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     const pan = PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => live.current.enabled && !live.current.busy && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: begin,
+      onPanResponderGrant: () => { pulled.current = true; begin(); },
       onPanResponderMove: (_, g) => { if (!calm.current) deg.setValue(angle(g.dx)); },
       onPanResponderRelease: (_, g) => {
         const a = angle(g.dx);
@@ -92,7 +105,7 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     );
   };
   return (
-    <View style={[{ flex: 1, overflow: 'hidden', backgroundColor: side === 'back' ? (turning ? '#1A1626' : backColor) : turning ? C.surface2 : C.bg }, turning && noSelect, style]} onLayout={(e) => { width.current = e.nativeEvent.layout.width || 390; }} {...pan.panHandlers}>
+    <View ref={box} style={[{ flex: 1, overflow: 'hidden', backgroundColor: side === 'back' ? (turning ? '#1A1626' : backColor) : turning ? C.surface2 : C.bg }, turning && noSelect, style]} onLayout={(e) => { width.current = e.nativeEvent.layout.width || 390; }} {...pan.panHandlers}>
       {face('front', front)}
       {enabled && face('back', back)}
     </View>

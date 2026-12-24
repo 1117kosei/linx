@@ -77,6 +77,8 @@ export type LinkRecord = {
   photo?: Photo;
   /** この写真の投稿（消すときに使う） */
   postId?: string;
+  /** 遠隔リンクで撮ったもの（思い出の画面だけに入る。リンク回数には数えない） */
+  remote?: boolean;
 };
 
 export type Anniversary = { id: string; who: string; title: string; month: number; day: number; emoji: string };

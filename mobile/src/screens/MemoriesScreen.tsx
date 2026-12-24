@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { daysUntil, LinkRecord, longDate, shortDate } from '../data';
 import { BirthdayStory } from './BirthdayStory';
+import { RemoteMark } from './RemoteLink';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { fx } from '../fx';
@@ -37,7 +38,10 @@ export default function MemoriesScreen({ id }: { id: string }) {
   const tw = (gw - 4) / 3;
   const f = st.friend(id);
   if (!f) return null;
-  const h = st.history(id).filter((x) => x.photo);
+  // 遠隔リンクで撮った写真も、思い出には残す（リンク回数には数えない）
+  const far = st.posts.filter((p) => p.remote && p.from === 'me' && p.with.includes(id))
+    .map((p): LinkRecord => ({ id: p.id, with: id, dayOffset: p.dayOffset, title: p.title, photo: p.photo, postId: p.id, remote: true }));
+  const h = [...far, ...st.history(id)].filter((x) => x.photo).sort((a, b) => a.dayOffset - b.dayOffset);
   const first = h[h.length - 1];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
@@ -61,6 +65,7 @@ export default function MemoriesScreen({ id }: { id: string }) {
                 accessibilityLabel={`${shortDate(x.dayOffset)} ${x.title || 'きょうの投稿'}。押すと拡大`}>
                 {x.photo && <PhotoView photo={x.photo} emojiSize={40} />}
                 <Text style={s.date}>{shortDate(x.dayOffset)}</Text>
+                {x.remote && <View style={s.far}><RemoteMark size={13} color="#fff" ink="#fff" /></View>}
               </Pressable>
             ))}
           </View>
@@ -133,7 +138,7 @@ function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: 
             {x.title || 'きょうの投稿'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <Sub style={{ color: 'rgba(255,255,255,.65)', flex: 1 }}>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
+            <Sub style={{ color: 'rgba(255,255,255,.65)', flex: 1 }}>{longDate(x.dayOffset)} ・ あなたと{names}{x.remote ? ' ・ とおくから' : ''}</Sub>
             {x.postId && <DeletePost id={x.postId} color="rgba(255,255,255,.65)" onDone={() => onIndex(null)} />}
           </View>
         </View>
@@ -147,5 +152,6 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   tile: { aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: C.surface },
   date: { position: 'absolute', left: 6, bottom: 5, color: '#fff', fontSize: 11, fontWeight: '800', textShadowColor: '#000', textShadowRadius: 4 },
+  far: { position: 'absolute', right: 6, bottom: 6 },
   back: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
 });
