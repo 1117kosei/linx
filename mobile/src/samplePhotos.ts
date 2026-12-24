@@ -18,3 +18,10 @@ export const SCENES = [
 
 /** seed の十の位が場面、一の位が角度 */
 export const samplePhoto = (seed: number) => SCENES[Math.floor(seed / 10) % SCENES.length][seed % 10 % 4];
+
+/** お試し用の顔（内カメで撮った写真のかわりの絵）。人ごとにいつも同じ顔 */
+const FACES = [
+  require('../assets/photos/face_0.jpg'), require('../assets/photos/face_1.jpg'), require('../assets/photos/face_2.jpg'),
+  require('../assets/photos/face_3.jpg'), require('../assets/photos/face_4.jpg'), require('../assets/photos/face_5.jpg'),
+];
+export const sampleFace = (i: number) => FACES[i % FACES.length];

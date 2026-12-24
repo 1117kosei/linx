@@ -9,6 +9,7 @@ import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate,
 import { Avatar, Logo, ShapeIcon, Sub, Together } from '../components/ui';
 import { AIM_SIZE, AimButton } from '../components/AimButton';
 import { DayNumber } from '../components/DayNumber';
+import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
 import { DeletePost } from '../components/DeletePost';
 import { AddFriendGlyph, BellGlyph } from '../components/IconBtn';
 import { useNav } from '../nav';
@@ -21,8 +22,10 @@ import { RemoteMark } from './RemoteLink';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const PULL = 70;
+/** 下の黒いボタンとタブの高さ（App.tsx の TabBar）。裏返るのはその上だけ */
+const BAR = 10 + 52 + 52;
 
-/** 日めくりのホーム: 今日の日付がいちばん大きく、その下に今日の写真が続く。covered=リンクやシェアの画面が前にある */
+/** 日めくりのホーム: 今日の日付がいちばん大きく、その下に今日の写真が続く。横に引っぱると裏返って、同じ並びのまま内カメの写真になる。covered=リンクやシェアの画面が前にある */
 export default function TodayScreen({ covered }: { covered: boolean }) {
   const st = useStore();
   const nav = useNav();
@@ -44,6 +47,14 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
   // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
   const mine = posts.find((p) => p.from === 'me');
   const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
+  // 裏: 1つでも内カメの写真があれば裏返せる
+  const canFlip = posts.some((p) => p.back);
+  const [turned, setTurned] = useState<Side>('front');
+  const side: Side = canFlip ? turned : 'front';
+  const ownBack = mine?.back && (mine.back.kind === 'composite' ? mine.back.parts[0] : mine.back);
+  const flip = useRef<FlipHandle>(null);
+  const [knows, setKnows] = useState(() => localStorage.getItem('linx.flipped') === '1'); // 1回でも裏返したことがある
+  const lists = { front: useRef<React.ComponentRef<typeof ScrollView>>(null), back: useRef<React.ComponentRef<typeof ScrollView>>(null) };
   const [ownOpen, setOwnOpen] = useState(false);
   // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
   const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
@@ -86,8 +97,8 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
   );
   const past = scroll.interpolate({ inputRange: [180, 230], outputRange: [0, 1], extrapolate: 'clamp' });
 
-  return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} {...pr.panHandlers}>
+  const page = (on: Side) => (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       {/* ヘッダー: 大きな日付が上に隠れたら、まん中に小さな日付が出る */}
       <View style={s.header}>
         <Animated.View pointerEvents="none" style={[s.miniWrap, { opacity: past }]}><Text style={s.mini}>{shortDate(0)}</Text></Animated.View>
@@ -106,15 +117,22 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
         {ring(-1)}{ring(1)}
       </Animated.View>
       <Animated.View style={{ flex: 1, transform: [{ translateY: pull }] }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 190 }} scrollEventThrottle={16}
+        <ScrollView ref={lists[on]} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 66 }} scrollEventThrottle={16}
           onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; scroll.setValue(scrollY.current); }}>
           <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-            <DayNumber day={t.getDate()} photo={own} hold={covered}
+            <DayNumber day={t.getDate()} photo={on === 'back' ? ownBack ?? own : own} hold={covered}
               onPress={() => { fx.tap(); if (own) setOwnOpen(true); else nav.openLink(); }}
               label={`${date}。押すと${own ? '今日の自分の写真を見る' : '今日を撮る'}`} />
             {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
             <View style={{ paddingTop: 20, paddingBottom: 22 }}>
-              <View style={s.row}><Text style={s.b}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text></View>
+              <View style={s.row}>
+                <Text style={[s.b, { flex: 1 }]}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text>
+                {canFlip && (
+                  <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、内カメの写真を見る' : '表に戻して、外カメの写真を見る'}>
+                    <Text style={s.b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
+                  </Pressable>
+                )}
+              </View>
               {stars.length > 0 && (
                 <BirthdayRow names={st.names(stars.map((f) => f.id))} when="今日" action="寄せ書き" onPress={() => setStory(0)} />
               )}
@@ -123,7 +141,7 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
               ))}
             </View>
           </View>
-          {posts.map((p) => <PostCard key={p.id} post={p} hint={p.id === hintId} />)}
+          {posts.map((p) => <PostCard key={p.id} post={p} photo={on === 'back' ? p.back ?? p.photo : p.photo} hint={p.id === hintId} />)}
           {!posts.length && (
             <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 6 }}>
               <Text style={s.title}>まだ、まっさら</Text>
@@ -132,11 +150,19 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
           )}
         </ScrollView>
       </Animated.View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
+      <FlipPage ref={flip} side={side} enabled={canFlip} nudge={!knows && !covered} front={page('front')} back={page('back')}
+        onSide={(x) => { setTurned(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
+        onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
-        {own && <Together photo={own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
+        {own && <Together photo={side === 'back' ? ownBack ?? own : own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
         <Button size="lg" onPress={() => setOwnOpen(false)}><UIText>とじる</UIText></Button>
       </Sheet>
     </View>
@@ -156,7 +182,8 @@ function BirthdayRow({ names, when, action, onPress }: { names: string; when: st
 
 const isMine = (p: Post) => p.from === 'me' || p.with.includes('me');
 
-function PostCard({ post, hint }: { post: Post; hint: boolean }) {
+/** photo は今見えている面の写真（裏なら内カメ） */
+function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boolean }) {
   const st = useStore();
   const nav = useNav();
   const u = st.friend(post.from);
@@ -191,7 +218,7 @@ function PostCard({ post, hint }: { post: Post; hint: boolean }) {
       <Animated.View style={{ width: '100%', overflow: 'hidden',
         transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [1, 0.96, 1.01, 1] }) }] }}
         onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        <Together photo={post.photo} />
+        <Together photo={photo} />
       </Animated.View>
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}

@@ -21,7 +21,7 @@ import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
   now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null;
-  people: (Person & { ready: boolean; shot: string | null })[];
+  people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
 };
 const OFFLINE = 'サーバーにつながりませんでした。もう一度ためしてください';
 
@@ -52,7 +52,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
     const r = await call<LinkState | null>(fn, args);
     const t1 = Date.now();
     if (r && t1 - t0 < offset.current.rtt) offset.current = { ms: Date.parse(r.now) - (t0 + t1) / 2, rtt: t1 - t0 };
-    if (r) await loadUrls([...r.people.map((p) => p.photo), ...r.people.map((p) => p.shot)]);
+    if (r) await loadUrls([...r.people.map((p) => p.photo), ...r.people.flatMap((p) => [p.shot, p.back])]);
     if (n > order.current.got && active.current) { order.current.got = n; setLs(r); }
     return r;
   }, []);
@@ -112,10 +112,19 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   // ---------- 同時シャッター ----------
   const cam = useRef<CameraView>(null);
   const camReady = useRef(false);
+  // 表は外カメ、そのすぐあとに裏の内カメ。多くのスマホのブラウザは2つを同時に使えないので、切りかえて続けて撮る
+  const [lens, setLens] = useState<'back' | 'front'>('back');
+  const onReady = useRef<(() => void) | null>(null);
+  const toFront = () => new Promise<void>((ok) => {
+    const giveUp = setTimeout(ok, 3500); // カメラが1つしかないと、切りかわった合図が来ない
+    onReady.current = () => { clearTimeout(giveUp); onReady.current = null; setTimeout(ok, 400); }; // 明るさが合うまで少し待つ
+    setLens('front');
+  });
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const [perm, askPerm] = useCameraPermissions();
   const [count, setCount] = useState(0);
   const [sending, setSending] = useState(false);
+  const [facing, setFacing] = useState(false); // 表を撮り終えて、内カメに切りかえているところ
   const [sent, setSent] = useState(0); // 自分の写真を送り終わった（または撮れなかった）回
   const [, tick] = useState(0);
   const take = ls?.take ?? 0;
@@ -129,31 +138,48 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
     timers.push(setTimeout(async () => {
       setCount(0);
       setSending(true);
+      setFacing(true);
       try {
         if (!cam.current || !camReady.current) throw new Error('camera');
-        const pic = await cam.current.takePictureAsync({ quality: 0.8, isImageMirror: true });
+        const folder = `link/${session}/${live.myId}`;
+        const pic = await cam.current.takePictureAsync({ quality: 0.8, isImageMirror: false });
         fx.pop();
-        const path = await upload(`link/${session}/${live.myId}`, pic!.uri, 1080, SHOT);
-        await run('link_photo', { p_take: take, p_path: path });
+        const front = upload(folder, pic!.uri, 1080, SHOT);
+        front.catch(() => {}); // 失敗は下の await で受け取る
+        let back: string | null = null;
+        try {
+          await toFront();
+          const face = await cam.current!.takePictureAsync({ quality: 0.8, isImageMirror: true });
+          fx.pop();
+          setFacing(false);
+          back = await upload(folder, face!.uri, 1080, SHOT);
+        } catch {
+          setMsg('内カメで撮れなかったので、あなたの写真は表だけです');
+        }
+        await run('link_photo', { p_take: take, p_path: await front, p_back: back });
       } catch (e) {
         setMsg((e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
       }
+      setLens('back');
+      setFacing(false);
       setSending(false);
       setSent(take);
     }, at - Date.now()));
-    // 10秒たってもそろわない人がいたら、いる分だけで投稿できる
-    timers.push(setTimeout(() => tick((x) => x + 1), at + 10500 - Date.now()));
+    // 15秒たってもそろわない人がいたら、いる分だけで投稿できる
+    timers.push(setTimeout(() => tick((x) => x + 1), at + 15500 - Date.now()));
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [take, session]);
 
   const shots = [...people.filter((p) => p.id === live.myId), ...people.filter((p) => p.id !== live.myId)].filter((p) => p.shot);
   const missing = people.filter((p) => !p.shot);
-  const late = !!ls?.shootAt && Date.now() + offset.current.ms > Date.parse(ls.shootAt) + 10000;
+  const late = !!ls?.shootAt && Date.now() + offset.current.ms > Date.parse(ls.shootAt) + 15000;
   const compose = take > 0 && sent === take;
   const canPost = shots.length >= 2 && (!missing.length || late);
   const canRetake = n <= 3 || (late && missing.length > 0);
   const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
+  // 裏がない人（内カメが使えなかった）は、表の写真で埋める
+  const backs: Photo | null = shots.some((p) => p.back) ? { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.back ?? p.shot) ?? '' })) } : null;
 
   // だれかが投稿しても、自分のタイトルを決めるまでは閉じない
   const postId = ls?.postId;
@@ -234,20 +260,25 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
           <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setRoom(e.nativeEvent.layout)}>
             {/* 枠は写真と同じ形にして、見えたとおりに写るようにする */}
             <View style={{ width: Math.min(room.width, room.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
-              {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="front" mirror onCameraReady={() => { camReady.current = true; }} /> : (
+              {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing={lens} mirror={lens === 'front'} onCameraReady={() => { camReady.current = true; onReady.current?.(); }} /> : (
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
                   <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
                   {(!perm || perm.canAskAgain) && <Button className="bg-white" onPress={askPerm}><UIText className="text-black">カメラを使う</UIText></Button>}
                 </View>
               )}
-              {count > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 150, fontWeight: '900', textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 16 }}>{count}</Text></View>}
+              {facing && (
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.35)' }]}>
+                <Text accessibilityLiveRegion="polite" style={{ color: '#fff', fontSize: 28, lineHeight: 40, fontWeight: '900', textAlign: 'center' }}>そのまま！{'\n'}つぎは内カメ</Text>
+              </View>
+            )}
+            {count > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 150, fontWeight: '900', textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 16 }}>{count}</Text></View>}
             </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
-            {take > 0 ? <Sub style={{ fontSize: 14 }}>{sending ? '写真を送っています…' : 'みんなの画面も同じカウント中'}</Sub> : (
+            {take > 0 ? <Sub style={{ fontSize: 14 }}>{facing ? '裏に入る、あなたの顔を撮ります' : sending ? '写真を送っています…' : 'みんなの画面も同じカウント中'}</Sub> : (
               <>
                 <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
-                  {allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
+                  {allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}\n外カメのすぐあとに、内カメであなたの顔も撮ります` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
                 </Sub>
                 <Pressable style={[s.shutter, !allReady && { opacity: 0.25 }]} disabled={!allReady || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
@@ -257,6 +288,12 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
           {compose && (
             <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
               {shots.length > 0 && <Together photo={photo} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />}
+              {backs && (
+                <View style={{ gap: 8 }}>
+                  <Sub>裏（内カメ）。「今日」を裏返すと見えます</Sub>
+                  <Together photo={backs} style={{ borderRadius: 16 }} />
+                </View>
+              )}
               {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
               <Card className="flex-row items-center gap-2.5 px-4 py-1">
                 <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
