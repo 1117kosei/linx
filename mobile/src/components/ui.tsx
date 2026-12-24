@@ -141,7 +141,7 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
 export const SHOT = 3 / 4;
 
 /** いっしょに撮った写真の並べ方。1段ごとの枚数（3人だけは、左に大きく1枚＋右に2枚） */
-function rowsOf(n: number) {
+export function rowsOf(n: number) {
   const rows = Math.ceil(n / 4);
   return Array.from({ length: rows }, (_, i) => Math.floor((n + i) / rows));
 }
