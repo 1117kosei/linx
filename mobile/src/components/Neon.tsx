@@ -6,7 +6,7 @@ import { useLook } from '../look';
 import { pale, PLAIN, type Tube, Tubes } from '../seasons';
 import { sampleFace, samplePhoto } from '../samplePhotos';
 import { BOTTOM, digitsOf, H, TOP } from './DayNumber';
-import { Together } from './ui';
+import { rowsOf, Together } from './ui';
 
 /** 部品の id。画面に2つ以上あってもぶつからないようにする */
 const useKey = () => useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -137,6 +137,23 @@ export function NeonNumber({ day, photo, onPress, label }: { day: number; photo?
   );
 }
 
+/** 写真と写真の境目（枠の中の割合。横線は y だけ、縦線は x） */
+function seams(n: number) {
+  if (n === 3) return [{ x: 2 / 3, from: 0, to: 1 }, { y: 1 / 2, from: 2 / 3, to: 1 }];
+  const rows = n === 4 ? [2, 2] : rowsOf(n);
+  const all = rows.reduce((h, k) => h + 1 / k, 0); // 1人ずつが同じ形なので、段の高さは人数に反比例する
+  const out: { x?: number; y?: number; from: number; to: number }[] = [];
+  let top = 0;
+  rows.forEach((k, r) => {
+    const bottom = top + 1 / k / all;
+    if (r) out.push({ y: top, from: 0, to: 1 });
+    for (let i = 1; i < k; i++) out.push({ x: i / k, from: top, to: bottom });
+    top = bottom;
+  });
+  return out;
+}
+const pct = (v: number) => `${v * 100}%` as const;
+
 /** いっしょに撮った写真は1つの投稿なので、くっつけたまま（表の Together と同じ並び）1つのネオン管の枠に入れる。光は左右で色が違う */
 export function NeonTogether({ photo }: { photo: Photo }) {
   const { neon, bg } = useLook();
@@ -154,6 +171,11 @@ export function NeonTogether({ photo }: { photo: Photo }) {
         {/* 明かりがつくまでは暗い */}
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: neon?.left.interpolate({ inputRange: [0.13, 1], outputRange: [0.75, 0] }) }]} />
       </View>
+      {/* 境目にも細い管。すき間は広げずに、上から重ねる */}
+      {seams(photo.kind === 'composite' ? photo.parts.length : 1).map((m, i) => (
+        <Animated.View key={i} pointerEvents="none" style={[s.seam, { opacity: neon?.left, boxShadow: m.x === undefined ? `0 0 5px ${a}, 0 -3px 14px ${a}, 0 3px 14px ${b}` : `-1px 0 5px ${a}, 1px 0 5px ${b}, -4px 0 14px ${a}, 4px 0 14px ${b}` },
+          m.x === undefined ? { top: pct(m.y ?? 0), left: pct(m.from), right: pct(1 - m.to), height: 3, marginTop: -1.5 } : { left: pct(m.x), top: pct(m.from), bottom: pct(1 - m.to), width: 3, marginLeft: -1.5 }]} />
+      ))}
       {light(neon?.left, a, -4)}
       {light(neon?.right, b, 4)}
       {tops && top(neon?.left, tops[0], { left: -14 })}
@@ -165,5 +187,6 @@ export function NeonTogether({ photo }: { photo: Photo }) {
 const s = StyleSheet.create({
   frame: { marginHorizontal: 16, marginVertical: 4 },
   top: { position: 'absolute', top: -56, width: 112, height: 104 },
+  seam: { position: 'absolute', backgroundColor: '#FFF4FC' },
   tube: { position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderRadius: 16, borderWidth: 3, borderColor: '#FFF4FC' },
 });
