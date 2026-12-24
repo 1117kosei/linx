@@ -28,9 +28,13 @@ export type Comment = { id: string; who: string; text: string; at?: number };
 
 /** 写真: 自分で撮った写真（uri）以外はダミーの絵 */
 export type Photo =
-  | { kind: 'placeholder'; seed: number }
+  | { kind: 'placeholder'; seed: number; face?: boolean }
   | { kind: 'uri'; uri: string }
   | { kind: 'composite'; parts: Photo[]; labels?: string[]; side?: boolean };
+
+/** 見本データの裏（内カメ）: 写っている人の順に、その人の顔を並べる */
+const FACE_OF: Record<string, number> = { me: 0, yui_yui: 1, 'haruto.k': 2, 'mio.mio': 3, ren_r: 4, sakura_0412: 5, sota88: 0, 'hinata.h': 3, kaito_k: 2, 'aoi.a': 5, itsuki_i: 4, riku_r: 0 };
+export const sampleBack = (ids: string[]): Photo => ({ kind: 'composite', parts: ids.map((id) => ({ kind: 'placeholder', seed: FACE_OF[id] ?? 1, face: true })) });
 
 export type Post = {
   id: string;
@@ -41,6 +45,8 @@ export type Post = {
   dayOffset: number;
   minutesAgo: number;
   photo: Photo;
+  /** 裏（外カメのすぐあとに内カメで撮った写真）。「今日」を裏返すと見える。並びは photo と同じ */
+  back?: Photo;
   reactions: Reaction[];
   comments?: Comment[];
   /** 遠隔リンク（会わずに電話みたいに呼んで同時に撮った）。リンク回数・Skyの星には数えない */
@@ -175,6 +181,8 @@ export function makeSeed() {
     { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(8, 4),
       reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'mio.mio', shape: 'heart' }, { who: 'aoi.a', shape: 'heart' }] },
   ];
+
+  posts.forEach((p) => { p.back = sampleBack([p.from, ...p.with]); });
 
   const annivs: Anniversary[] = [
     { id: uid(), who: 'me', title: 'れんと付き合った日', month: 6, day: 14, emoji: '🎡' },

@@ -3,7 +3,8 @@ import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { Friend, Photo, Shape } from '../data';
 import { C, PALETTE } from '../theme';
-import { samplePhoto } from '../samplePhotos';
+import { useLook } from '../look';
+import { sampleFace, samplePhoto } from '../samplePhotos';
 import { Avatar as UIAvatar, AvatarFallback, AvatarImage } from './nativecn/Avatar';
 
 /** 友達の丸いアイコン（NativeCN の Avatar。写真がなければ色＋頭文字） */
@@ -51,10 +52,11 @@ export function RingsMark({ size = 24, left = C.ink, right = C.accent, gap = 0.5
 const WORD = 'M0 -770H229V0H0ZM277 -584 392 -560 506 -584V0H277ZM392 -622Q334 -622 298 -651Q262 -680 262 -729Q262 -779 298 -808Q334 -837 392 -837Q452 -837 487 -808Q523 -779 523 -729Q523 -680 487 -651Q452 -622 392 -622ZM527 -573H756L795 -336V0H566V-371ZM999 -590Q1083 -590 1141 -557Q1199 -524 1230 -464Q1262 -403 1262 -322V0H1032V-289Q1032 -345 1002 -375Q973 -405 919 -405Q881 -405 853 -389Q825 -373 810 -344Q795 -315 795 -274L726 -310Q739 -403 778 -465Q818 -527 875 -558Q932 -590 999 -590ZM1236 0 1498 -319V-261L1251 -573H1503L1654 -386H1592L1742 -573H1993L1736 -258L1723 -341L2008 0H1748L1586 -199H1652L1491 0Z';
 
 export function Logo() {
+  const { ink } = useLook();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }} accessible accessibilityRole="image" accessibilityLabel="linx">
-      <RingsMark size={24} />
-      <Svg width={42.2} height={17.7} viewBox="0 -840 2009 844"><Path d={WORD} fill={C.ink} /></Svg>
+      <RingsMark size={24} left={ink} right={ink} />
+      <Svg width={42.2} height={17.7} viewBox="0 -840 2009 844"><Path d={WORD} fill={ink} /></Svg>
     </View>
   );
 }
@@ -93,7 +95,7 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
   if (photo.kind === 'placeholder') {
     return (
       <View style={[{ width: '100%', height: '100%', backgroundColor: C.surface }, style]}>
-        <Image source={samplePhoto(photo.seed)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={photo.face ? sampleFace(photo.seed) : samplePhoto(photo.seed)} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       </View>
     );
   }
@@ -179,10 +181,11 @@ export function Together({ photo, labels, style }: { photo: Photo; labels?: stri
   );
 }
 
-export function Toast({ text }: { text: string }) {
+/** neon=暗い裏の上に出すときは、白黒を入れかえる */
+export function Toast({ text, neon }: { text: string; neon?: boolean }) {
   return (
     <View pointerEvents="none" style={s.toastWrap}>
-      <Text style={s.toast}>{text}</Text>
+      <Text style={[s.toast, neon && { backgroundColor: C.bg, color: C.ink }]}>{text}</Text>
     </View>
   );
 }

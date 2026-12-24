@@ -19,9 +19,9 @@ export function IconBtn({ label, onPress, children, dot }: { label: string; onPr
   );
 }
 
-export const AddFriendGlyph = () => (
-  <><Circle cx={10} cy={8} r={3.5} {...ICON} /><Path d="M3.5 19c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M18.5 8v6M15.5 11h6" {...ICON} /></>
+export const AddFriendGlyph = ({ color = C.ink }: { color?: string }) => (
+  <><Circle cx={10} cy={8} r={3.5} {...ICON} stroke={color} /><Path d="M3.5 19c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M18.5 8v6M15.5 11h6" {...ICON} stroke={color} /></>
 );
-export const BellGlyph = () => (
-  <><Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" {...ICON} /><Path d="M10 20.5a2 2 0 0 0 4 0" {...ICON} /></>
+export const BellGlyph = ({ color = C.ink }: { color?: string }) => (
+  <><Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" {...ICON} stroke={color} /><Path d="M10 20.5a2 2 0 0 0 4 0" {...ICON} stroke={color} /></>
 );

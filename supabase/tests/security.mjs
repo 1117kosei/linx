@@ -65,14 +65,20 @@ check('全員そろうと撮れる', s.take === 1 && !!s.shootAt, s);
 await c.call('link_start');
 check('撮りはじめたら入れない', !!(await c.call('link_join', { p_code: s.code })).error);
 const path = (x) => `link/${s.id}/${x.id}/1.jpg`;
+const back = (x) => `link/${s.id}/${x.id}/back.jpg`;
 const put = (x, p) => x.c.storage.from('photos').upload(p, JPG, { contentType: 'image/jpeg' });
 check('他人の場所に写真を置けない', !!(await put(c, path(a))).error);
 check('部外者は集まりに写真を置けない', !!(await put(c, path(c))).error);
 for (const x of [a, b, d]) {
   const r = await put(x, path(x));
   if (r.error) check('自分の写真を置ける', false, r.error.message);
-  await x.call('link_photo', { p_take: 1, p_path: path(x) });
+  // a は裏（内カメ）も送る。b は前の版のアプリのまま（裏なし）、d は裏が撮れなかった
+  if (x === a) await put(a, back(a));
+  await x.call('link_photo', { p_take: 1, p_path: path(x), ...(x === a ? { p_back: back(a) } : x === d ? { p_back: null } : {}) });
 }
+check('他人の写真を自分の裏にできない', !!(await d.call('link_photo', { p_take: 1, p_path: path(d), p_back: back(a) })).error);
+s = await b.call('link_state');
+check('投稿する前から、いっしょに撮る人には裏も届く', s.people.find((p) => p.id === a.id)?.back === back(a) && s.people.filter((p) => p.back).length === 1, s.people);
 const look = async (x, p) => !(await x.c.storage.from('photos').createSignedUrl(p, 60)).error;
 check('いっしょに撮る人は写真が見える', await look(a, path(b)));
 check('部外者には見えない（投稿前）', !(await look(c, path(b))));
@@ -80,6 +86,8 @@ s = await a.call('link_post', { p_title: 'テスト' });
 const again = await b.call('link_post', { p_title: '2回目' });
 check('投稿は1つだけできる', !!s.postId && again.postId === s.postId, again);
 const titles = async (x) => Object.fromEntries((await x.st()).posts.find((p) => p.id === s.postId).people.map((p) => [p.id, p.title]));
+const backs = async (x) => (await x.st()).posts.find((p) => p.id === s.postId).people.filter((p) => p.back).map((p) => p.back).join();
+check('投稿に裏が入る。裏がない人がいてもよい', (await backs(b)) === back(a) && (await look(b, back(a))), await backs(b));
 let tt = await titles(a);
 check('タイトルは1人ずつ別。付けていない人は空', tt[a.id] === 'テスト' && tt[b.id] === '2回目' && tt[d.id] === '', tt);
 check('いっしょに撮った人どうしは友達になる', (await d.st()).friends.length === 2);
@@ -95,13 +103,13 @@ check('長すぎるタイトルは付けられない', !!(await d.call('link_pos
 
 // ---------- 見える・見えない ----------
 check('友達でない人に投稿が見えない', (await c.st()).posts.length === 0);
-check('友達でない人に写真が見えない', !(await look(c, path(a))));
+check('友達でない人に写真が見えない（裏も）', !(await look(c, path(a))) && !(await look(c, back(a))));
 check('写真の一覧も空', ((await c.c.storage.from('photos').list(`link/${sa.id}`)).data ?? []).length === 0);
 check('反応できない', !!(await c.call('react', { p_post: s.postId, p_shape: 'heart' })).error);
 check('コメントできない', !!(await c.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
 await c.call('accept_invite', { p_invite: inviteA });
 let sc = await c.st();
-check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))));
+check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))) && (await look(c, back(a))));
 check('友達の友達は名前だけ（誕生日は出ない）', sc.people.length === 2 && sc.people.every((p) => !('month' in p)), sc.people);
 await c.call('react', { p_post: s.postId, p_shape: 'star' });
 await a.call('add_comment', { p_post: s.postId, p_text: 'いいね' });
@@ -146,14 +154,14 @@ check('残った人には、消した人の写真が見える。タイトルは�
 check('消した人とその人だけの友達は、ほかの人の写真を見られない', !(await look(a, path(b))) && !(await look(e, path(b))));
 check('消した人は、もう反応もコメントもできない', !!(await a.call('react', { p_post: s.postId, p_shape: 'heart' })).error && !!(await a.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
 check('2回は消せない', !!(await drop(a))?.error);
-check('だれかの投稿が残っているうちは、写真のファイルを消せない', !(await a.c.storage.from('photos').remove([path(a), path(b)])).data?.length && (await files(a)) === 1);
+check('だれかの投稿が残っているうちは、写真のファイルを消せない', !(await a.c.storage.from('photos').remove([path(a), path(b)])).data?.length && (await files(a)) === 2);
 await drop(b);
 check('まだ1人残っている', (await count(a, b, d)) === '001' && (await b.call('photo_trash')).length === 0);
 await drop(d);
 const trash = await d.call('photo_trash');
-check('全員が消したら、写真も消す。ほかの人にはできない', trash.length === 3 && (await a.call('photo_trash')).length === 0 && !(await a.c.storage.from('photos').remove(trash)).data?.length, trash);
+check('全員が消したら、写真も消す。ほかの人にはできない', trash.length === 4 && (await a.call('photo_trash')).length === 0 && !(await a.c.storage.from('photos').remove(trash)).data?.length, trash);
 await d.c.storage.from('photos').remove(trash);
-check('写真そのものも全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
+check('写真そのものも、裏もふくめて全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
 check('友達のままでいる', (await d.st()).friends.length === 2);
 
 await new Promise((r) => setTimeout(r, 500));

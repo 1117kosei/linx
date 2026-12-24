@@ -16,7 +16,7 @@ type State = {
   friends: (Full & { since: string; pins: { id: string; title: string; at: string; photos: string[] | null }[] })[];
   people: Person[];
   requests: (Person & { at: string })[];
-  posts: { id: string; at: string; people: { id: string; photo: string | null; title: string; gone: boolean }[];
+  posts: { id: string; at: string; people: { id: string; photo: string | null; back: string | null; title: string; gone: boolean }[];
     reactions: { who: string | null; shape: Shape; at: string }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
   wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
@@ -82,7 +82,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
       const s = await call<State | null>('linx_state');
       if (s) {
         await loadUrls([s.me.photo, ...s.friends.flatMap((f) => [f.photo, ...f.pins.flatMap((p) => p.photos ?? [])]), ...s.people.map((p) => p.photo),
-          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => p.people.map((x) => x.photo))]);
+          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => p.people.flatMap((x) => [x.photo, x.back]))]);
       }
       setState(s);
       setFailed(false);
@@ -154,6 +154,8 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
       return {
         id: p.id, title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
         dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)),
+        // 裏がない人は、裏でも表の写真を出す（並びがずれないように）
+        back: people.some((x) => x.photo && x.back) ? toPhoto(people.map((x) => x.photo && (x.back ?? x.photo))) : undefined,
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),
         comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
       };

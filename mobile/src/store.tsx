@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleBack } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** アプリ全体のデータ。サーバーにつながっていれば live/LiveProvider、なければ下の見本データ（アプリを閉じると元に戻る） */
@@ -125,7 +125,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const group = ids.length > 1 ? uid() : undefined;
     const postId = uid();
     setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo, postId }))]);
-    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] };
+    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back: sampleBack(['me', ...ids]), reactions: [] };
     setPosts((ps) => [post, ...ps]);
     // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
     const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);
