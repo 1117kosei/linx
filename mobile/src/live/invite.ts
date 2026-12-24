@@ -5,7 +5,8 @@ import { WEB_URL } from '../config';
 export type Invite = { kind: 'add' | 'link'; value: string };
 
 const base = () => (Platform.OS === 'web' ? location.origin + location.pathname : WEB_URL);
-export const inviteUrl = (i: Invite) => `${base()}?${i.kind}=${i.value}`;
+/** openExternalBrowser=1: LINEで開いたときに、LINEの中ではなくSafariやChromeで開く（LINEの中ではGoogleログインやカメラが使えないことがある） */
+export const inviteUrl = (i: Invite) => `${base()}?${i.kind}=${i.value}&openExternalBrowser=1`;
 
 /** 読み取ったQRコードや貼りつけた文字から招待を取り出す（文章の中のURLでもよい） */
 export function parseInvite(text: string): Invite | null {
@@ -31,5 +32,10 @@ export function takeInvite(): Invite | null {
   const { at, ...i } = JSON.parse(s) as Invite & { at: number };
   // 集まりの番号はその場かぎり
   return i.kind === 'link' && Date.now() - at > 30 * 60e3 ? null : i;
+}
+/** 今の画面をいつものブラウザで開き直すためのURL。覚えている招待も持っていく */
+export function outsideUrl() {
+  const s = localStorage.getItem(KEY);
+  return s ? inviteUrl(JSON.parse(s) as Invite) : `${base()}?openExternalBrowser=1`;
 }
 export const invited = () => !!localStorage.getItem(KEY);

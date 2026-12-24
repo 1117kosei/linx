@@ -8,7 +8,9 @@ export const LIVE = !!(SERVER_URL && SERVER_KEY);
 
 /** LIVE のときだけ使う */
 export const sb = LIVE
-  ? createClient(SERVER_URL, SERVER_KEY, { auth: { storage: localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  ? createClient(SERVER_URL, SERVER_KEY, { auth: { storage: localStorage, persistSession: true, autoRefreshToken: true,
+    // Web版では、Googleから戻ってきたときにURLの合図を受け取ってログインを終わらせる
+    flowType: 'pkce', detectSessionInUrl: Platform.OS === 'web' } })
   : (null as never);
 
 if (LIVE && Platform.OS !== 'web') {
