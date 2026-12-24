@@ -182,8 +182,8 @@ export function NeonTogether({ photo, onLocked }: { photo: Photo; onLocked: () =
       {tops && top(neon?.left, tops[0], { left: -14 })}
       {tops && top(neon?.right, tops[1], { right: -24 })}
       {locked && (
-        <Pressable onPress={onLocked} style={s.lockRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="自分も内カメで撮ると、今日は友達の裏が見られます。押すと撮りに行く">
-          <Text style={s.lock}>自分も内カメで撮ると、明かりがつく</Text>
+        <Pressable onPress={onLocked} style={s.lockRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="内カメでいっしょに撮った友達の裏が見られます。押すと撮りに行く">
+          <Text style={s.lock}>いっしょに内カメで撮ると、明かりがつく</Text>
         </Pressable>
       )}
     </View>

@@ -155,7 +155,7 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
       return {
         id: p.id, title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
         dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)),
-        // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=今日まだ自分が内カメで撮っていないので見られない
+        // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=まだ内カメでいっしょに撮っていない人
         back: people.some((x) => x.photo && (x.back || x.locked)) ? toPhoto(people.map((x) => x.photo && (x.locked ? LOCKED : x.back ?? x.photo))) : undefined,
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),
         comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
