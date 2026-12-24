@@ -30,11 +30,20 @@ export type Comment = { id: string; who: string; text: string; at?: number };
 export type Photo =
   | { kind: 'placeholder'; seed: number; face?: boolean }
   | { kind: 'uri'; uri: string }
+  /** 友達の裏。今日まだ自分が内カメで撮っていないので見られない */
+  | { kind: 'locked' }
   | { kind: 'composite'; parts: Photo[]; labels?: string[]; side?: boolean };
 
 /** 見本データの裏（内カメ）: 写っている人の順に、その人の顔を並べる */
 const FACE_OF: Record<string, number> = { me: 0, yui_yui: 1, 'haruto.k': 2, 'mio.mio': 3, ren_r: 4, sakura_0412: 5, sota88: 0, 'hinata.h': 3, kaito_k: 2, 'aoi.a': 5, itsuki_i: 4, riku_r: 0 };
 export const sampleBack = (ids: string[]): Photo => ({ kind: 'composite', parts: ids.map((id) => ({ kind: 'placeholder', seed: FACE_OF[id] ?? 1, face: true })) });
+
+/** 裏のうち、今日まだ見られない分だけを暗くする（デモ用。本物はサーバーが写真を渡さない） */
+export const lockBacks = (posts: Post[]): Post[] => {
+  const mine = (p: Post) => p.from === 'me' || p.with.includes('me');
+  if (posts.some((p) => p.dayOffset === 0 && mine(p) && p.back)) return posts;
+  return posts.map((p) => (p.back && !mine(p) ? { ...p, back: { kind: 'composite', parts: [p.from, ...p.with].map(() => ({ kind: 'locked' })) } } : p));
+};
 
 export type Post = {
   id: string;

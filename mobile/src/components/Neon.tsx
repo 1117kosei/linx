@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { ClipPath, Defs, Ellipse, G, Image as SvgImage, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Photo } from '../data';
 import { useLook } from '../look';
@@ -155,9 +155,10 @@ function seams(n: number) {
 const pct = (v: number) => `${v * 100}%` as const;
 
 /** いっしょに撮った写真は1つの投稿なので、くっつけたまま（表の Together と同じ並び）1つのネオン管の枠に入れる。光は左右で色が違う */
-export function NeonTogether({ photo }: { photo: Photo }) {
+export function NeonTogether({ photo, onLocked }: { photo: Photo; onLocked: () => void }) {
   const { neon, bg } = useLook();
   const { left: a, right: b, tops } = neon?.season ?? PLAIN;
+  const locked = photo.kind === 'locked' || (photo.kind === 'composite' && photo.parts.some((p) => p.kind === 'locked'));
   const light = (o: Animated.Value | undefined, c: string, dx: number) => (
     <Animated.View pointerEvents="none" style={[s.tube, { opacity: o, boxShadow: `${dx}px 0 8px ${c}, ${dx * 2}px 0 24px ${c}, ${dx * 3}px 0 54px ${c}99, inset ${-dx}px 0 10px ${c}, inset ${-dx * 3}px 0 26px -6px ${c}` }]} />
   );
@@ -180,12 +181,19 @@ export function NeonTogether({ photo }: { photo: Photo }) {
       {light(neon?.right, b, 4)}
       {tops && top(neon?.left, tops[0], { left: -14 })}
       {tops && top(neon?.right, tops[1], { right: -24 })}
+      {locked && (
+        <Pressable onPress={onLocked} style={s.lockRow} hitSlop={8} accessibilityRole="button" accessibilityLabel="自分も内カメで撮ると、今日は友達の裏が見られます。押すと撮りに行く">
+          <Text style={s.lock}>自分も内カメで撮ると、明かりがつく</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   frame: { marginHorizontal: 16, marginVertical: 4 },
+  lockRow: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
+  lock: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.7)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
   top: { position: 'absolute', top: -56, width: 112, height: 104 },
   seam: { position: 'absolute', backgroundColor: '#FFF4FC' },
   tube: { position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderRadius: 16, borderWidth: 3, borderColor: '#FFF4FC' },

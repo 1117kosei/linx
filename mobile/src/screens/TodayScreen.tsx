@@ -233,7 +233,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
       <Animated.View style={{ width: '100%', overflow: look.neon ? 'visible' : 'hidden',
         transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [1, 0.96, 1.01, 1] }) }] }}
         onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        {look.neon ? <NeonTogether photo={photo} /> : <Together photo={photo} />}
+        {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <Together photo={photo} />}
       </Animated.View>
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}

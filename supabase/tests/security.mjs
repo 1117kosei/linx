@@ -115,7 +115,12 @@ check('反応できない', !!(await c.call('react', { p_post: s.postId, p_shape
 check('コメントできない', !!(await c.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
 await c.call('accept_invite', { p_invite: inviteA });
 let sc = await c.st();
-check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))) && (await look(c, back(a))));
+check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))));
+const theirs = async () => (await c.st()).posts.find((p) => p.id === s.postId).people.find((p) => p.id === a.id);
+let t = await theirs();
+check('今日、内カメで撮っていない人には、友達の裏が届かないし開けない', t.back === null && t.locked === true && !(await look(c, back(a))), t);
+check('裏がない人は「見られない裏がある」とは出ない', sc.posts[0].people.filter((p) => p.locked).length === 1);
+check('いっしょに写っている人は、自分が内カメで撮っていなくても見られる', (await backs(b)) === back(a) && (await look(b, back(a))));
 check('友達の友達は名前だけ（誕生日は出ない）', sc.people.length === 2 && sc.people.every((p) => !('month' in p)), sc.people);
 await c.call('react', { p_post: s.postId, p_shape: 'star' });
 await a.call('add_comment', { p_post: s.postId, p_text: 'いいね' });
@@ -169,6 +174,30 @@ check('全員が消したら、写真も消す。ほかの人にはできない'
 await d.c.storage.from('photos').remove(trash);
 check('写真そのものも、裏もふくめて全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
 check('友達のままでいる', (await d.st()).friends.length === 2);
+
+// ---------- 裏は、自分も内カメで撮った日だけ ----------
+// x と y の2人で撮る。内カメは x だけ
+const duo = async (x, y) => {
+  await Promise.all([x.call('link_leave'), y.call('link_leave')]);
+  const l = await x.call('link_start');
+  await y.call('link_start');
+  await y.call('link_join', { p_code: l.code });
+  await Promise.all([x, y].map((z) => z.call('link_ready', { p_ids: [x.id, y.id] })));
+  const { take } = await x.call('link_shoot');
+  const at = (z, n) => `link/${l.id}/${z.id}/${n}.jpg`;
+  await Promise.all([put(x, at(x, 1)), put(x, at(x, 'back')), put(y, at(y, 1))]);
+  await x.call('link_photo', { p_take: take, p_path: at(x, 1), p_back: at(x, 'back') });
+  await y.call('link_photo', { p_take: take, p_path: at(y, 1) });
+  return { post: (await x.call('link_post', { p_title: '' })).postId, back: at(x, 'back') };
+};
+const one = await duo(d, e);
+const seesD = async () => { const p = (await a.st()).posts.find((q) => q.id === one.post)?.people.find((q) => q.id === d.id); return `${p?.back === one.back} ${p?.locked} ${await look(a, one.back)}`; };
+check('撮る前は、友達の裏が見られない', (await seesD()) === 'false true false', await seesD());
+const two = await duo(a, e);
+check('自分も内カメで撮ると、友達の裏が見られる', (await seesD()) === 'true false true', await seesD());
+check('内カメなしで撮った人は、見られないまま', (await e.st()).posts.length === 2 && !(await b.st()).posts.find((q) => q.id === one.post)?.people.some((q) => q.back));
+await a.call('delete_post', { p_post: two.post });
+check('その投稿を消すと、また見られなくなる', (await seesD()) === 'false true false', await seesD());
 
 await new Promise((r) => setTimeout(r, 500));
 check('知らせが本人に届いた', heard > 0 && stolen === 0, { heard, stolen });

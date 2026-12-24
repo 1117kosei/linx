@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import type { Friend, Photo, Shape } from '../data';
 import { C, PALETTE } from '../theme';
 import { useLook } from '../look';
@@ -84,6 +84,21 @@ export function ShapeIcon({ shape, size = 20, color = '#fff', fill = false, stro
 /** ダミー写真の絵柄 */
 const EMOJI = ['🐈', '🎧', '🍰', '🌿', '🌊', '🎹', '☕', '📚', '🍜', '🎸', '🌙', '🌅', '⚽', '🎞️', '🍣', '🛼'];
 
+/** まだ見られない友達の裏: 明かりの消えたネオン管の顔 */
+function DarkFace({ style }: { style?: ViewStyle }) {
+  return (
+    <View accessibilityLabel="まだ見られない裏" style={[{ width: '100%', height: '100%', backgroundColor: '#0C0A14' }, style]}>
+      <Svg width="100%" height="100%" viewBox="0 0 120 160">
+        {(['#1D1A2A', '#575169'] as const).map((c, i) => (
+          <G key={c} fill="none" stroke={c} strokeWidth={i ? 2.5 : 8} strokeLinecap="round">
+            <Circle cx={60} cy={64} r={24} /><Path d="M16 136C20 110 38 100 60 100C82 100 100 110 104 136" />
+          </G>
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
 export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Photo; style?: ViewStyle; labels?: string[]; emojiSize?: number }) {
   if (photo.kind === 'uri') {
     return (
@@ -99,6 +114,7 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
       </View>
     );
   }
+  if (photo.kind === 'locked') return <DarkFace style={style} />;
   // いっしょに撮った写真: 2人は上下、3人以上は2列（奇数は1枚目が横いっぱい）
   const parts = photo.parts;
   const lab = labels ?? photo.labels;
