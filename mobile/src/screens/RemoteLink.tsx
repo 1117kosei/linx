@@ -6,7 +6,7 @@ import { REMOTE_UNLOCK, useStore } from '../store';
 import { C } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, Group, Photo, shortDate } from '../data';
-import { Avatar, AvatarPile, PhotoView, Sub } from '../components/ui';
+import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { PickRow } from '../components/PickRow';
@@ -188,8 +188,8 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
 
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
-            <View style={{ width: '100%', aspectRatio: shotWith.length > 1 ? 3 / 4 : 4 / 3, borderRadius: 16, overflow: 'hidden' }}>
-              <PhotoView photo={photo} labels={['あなた', ...shotWith.map((f) => f.name)]} />
+            <View style={{ width: '100%', borderRadius: 16, overflow: 'hidden' }}>
+              <Together photo={photo} labels={['あなた', ...shotWith.map((f) => f.name)]} />
               <View pointerEvents="none" style={s.farTag}><RemoteMark size={14} /><Text style={s.farText}>とおくから</Text></View>
             </View>
             <Card className="flex-row items-center gap-2.5 px-4 py-1">

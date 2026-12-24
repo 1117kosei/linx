@@ -29,8 +29,15 @@ export async function emptyTrash(force = false) {
 }
 
 /** 小さくしてから送る（1枚200KBくらい） */
-export async function upload(folder: string, uri: string, width: number) {
-  const image = await ImageManipulator.manipulate(uri).renderAsync();
+export async function upload(folder: string, uri: string, width: number, ratio?: number) {
+  let image = await ImageManipulator.manipulate(uri).renderAsync();
+  if (ratio) {
+    // 撮る画面の枠（まん中を ratio の形で見せている）からはみ出た部分は、写真にも入れない
+    const w = Math.min(image.width, Math.round(image.height * ratio)), h = Math.min(image.height, Math.round(image.width / ratio));
+    if (w < image.width || h < image.height) {
+      image = await ImageManipulator.manipulate(image).crop({ originX: Math.floor((image.width - w) / 2), originY: Math.floor((image.height - h) / 2), width: w, height: h }).renderAsync();
+    }
+  }
   const small = image.width > width ? await ImageManipulator.manipulate(image).resize({ width }).renderAsync() : image;
   const out = await small.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
   const path = `${folder}/${uid()}.jpg`;

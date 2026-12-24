@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { dateOf, Friend, Post } from '../data';
-import { PhotoView } from '../components/ui';
+import { Together, togetherRatio } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Badge } from '../components/nativecn/Badge';
 import { Text as UIText } from '../components/nativecn/Text';
@@ -86,10 +86,9 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     } finally { setBusy(false); }
   };
 
+  // 縦に長いときは、カードからはみ出さない幅まで小さくする（ratio=いちばん縦長にしてよい形）
   const photo = (ratio: number) => (
-    <View style={{ width: '100%', aspectRatio: ratio, overflow: 'hidden' }}>
-      <PhotoView photo={post.photo} labels={labels} />
-    </View>
+    <Together photo={post.photo} labels={labels} style={{ width: `${Math.min(1, togetherRatio(post.photo) / ratio) * 100}%`, alignSelf: 'center' }} />
   );
 
   let body: React.ReactNode;
@@ -124,7 +123,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
             <Text style={s.tkHead}>LINK TICKET</Text>
             <Mark color="#1b2140" size={12} />
           </View>
-          <View style={{ borderRadius: 10, overflow: 'hidden' }}>{photo(post.photo.kind === 'composite' ? 4 / 5 : 4 / 3)}</View>
+          <View style={{ borderRadius: 10, overflow: 'hidden' }}>{photo(4 / 5)}</View>
           <View style={s.perf}>
             <View style={[s.notch, { left: -26 }]} />
             <View style={{ flex: 1, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: '#c9c2b0' }} />
@@ -149,7 +148,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.25 }]} />
         <View style={{ position: 'absolute', top: 22, left: 0, right: 0, alignItems: 'center' }}><Mark /></View>
         <View style={s.pola}>
-          <View style={{ borderRadius: 2, overflow: 'hidden' }}>{photo(post.photo.kind === 'composite' ? 4 / 5 : 1)}</View>
+          <View style={{ borderRadius: 2, overflow: 'hidden' }}>{photo(4 / 5)}</View>
           <View style={{ paddingTop: 12, paddingHorizontal: 4, gap: 2 }}>
             <Text style={{ color: '#222', fontSize: 18, fontWeight: '800', fontStyle: 'italic' }}>{title}</Text>
             <Text style={{ color: '#777', fontSize: 11 }}>{y}.{m}.{dd} ・ {names.join(' & ')}</Text>

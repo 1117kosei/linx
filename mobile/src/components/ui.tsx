@@ -135,6 +135,50 @@ export function PhotoView({ photo, style, labels, emojiSize = 64 }: { photo: Pho
   );
 }
 
+/** 撮る画面の枠と、撮った1枚の形。どの画面でもこの形のまま見せて、写る範囲を変えない */
+export const SHOT = 3 / 4;
+
+/** いっしょに撮った写真の並べ方。1段ごとの枚数（3人だけは、左に大きく1枚＋右に2枚） */
+function rowsOf(n: number) {
+  const rows = Math.ceil(n / 4);
+  return Array.from({ length: rows }, (_, i) => Math.floor((n + i) / rows));
+}
+
+/** 並べた全体の横÷縦 */
+export function togetherRatio(photo: Photo) {
+  const n = photo.kind === 'composite' ? photo.parts.length : 1;
+  if (n === 3) return SHOT * 1.5;
+  if (n === 4) return SHOT;
+  return 1 / rowsOf(n).reduce((h, k) => h + 1 / (SHOT * k), 0);
+}
+
+/** 写真を切らずに見せる（撮ったときに枠の中に見えた範囲のまま）。幅いっぱいで、高さは人数で決まる */
+export function Together({ photo, labels, style }: { photo: Photo; labels?: string[]; style?: ViewStyle }) {
+  const parts = photo.kind === 'composite' ? photo.parts : [photo];
+  const lab = labels ?? (photo.kind === 'composite' ? photo.labels : undefined);
+  const cell = (i: number) => (
+    <View key={i} style={{ flex: 1, overflow: 'hidden' }}>
+      <PhotoView photo={parts[i]} />
+      {lab?.[i] ? <Text style={s.plabel}>{lab[i]}</Text> : null}
+    </View>
+  );
+  const box: ViewStyle = { width: '100%', aspectRatio: togetherRatio(photo), gap: 2, backgroundColor: C.bg, overflow: 'hidden' };
+  if (parts.length === 3) {
+    return <View style={[box, { flexDirection: 'row' }, style]}><View style={{ flex: 2 }}>{cell(0)}</View><View style={{ flex: 1, gap: 2 }}>{cell(1)}{cell(2)}</View></View>;
+  }
+  const rows = parts.length === 4 ? [2, 2] : rowsOf(parts.length);
+  let at = 0;
+  return (
+    <View style={[box, style]}>
+      {rows.map((k, r) => {
+        const from = at;
+        at += k;
+        return <View key={r} style={{ flex: 12 / k, flexDirection: 'row', gap: 2 }}>{Array.from({ length: k }, (_, j) => cell(from + j))}</View>;
+      })}
+    </View>
+  );
+}
+
 export function Toast({ text }: { text: string }) {
   return (
     <View pointerEvents="none" style={s.toastWrap}>
