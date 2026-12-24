@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleBack } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleSelfie } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** アプリ全体のデータ。サーバーにつながっていれば live/LiveProvider、なければ下の見本データ（アプリを閉じると元に戻る） */
@@ -36,7 +36,7 @@ export type Store = {
   names: (ids: string[]) => string;
   postedToday: boolean;
   show: (text: string) => void;
-  addLinkPost: (ids: string[], title: string, photo: Photo) => Post;
+  addLinkPost: (ids: string[], title: string, photo: Photo, selfie?: boolean) => Post;
   /** 遠隔リンク: 投稿だけ作る（links には入れない＝リンク回数・Skyに数えない） */
   addRemotePost: (ids: string[], title: string, photo: Photo, groupId?: string) => Post;
   /** 今日この人ともう遠隔リンクしたか（同じ人とは1日1回まで） */
@@ -121,11 +121,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     timer.current = setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const addLinkPost = useCallback((ids: string[], title: string, photo: Photo) => {
+  const addLinkPost = useCallback((ids: string[], title: string, photo: Photo, selfie = false) => {
     const group = ids.length > 1 ? uid() : undefined;
     const postId = uid();
     setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo, postId }))]);
-    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back: sampleBack(['me', ...ids]), reactions: [] };
+    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back: selfie && photo.kind === 'composite' ? { kind: 'composite', parts: photo.parts.map((p, i) => (i ? p : sampleSelfie('me'))) } : undefined, reactions: [] };
     setPosts((ps) => [post, ...ps]);
     // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
     const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);

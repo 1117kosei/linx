@@ -50,10 +50,8 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
   const mine = posts.find((p) => p.from === 'me');
   const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
-  // 裏: 1つでも内カメの写真があれば裏返せる
-  const canFlip = posts.some((p) => p.back);
-  const [turned, setTurned] = useState<Side>('front');
-  const side: Side = canFlip ? turned : 'front';
+  // 裏はいつでも見られる。内カメで撮っていない写真は、裏でも外カメの写真を出す
+  const [side, setSide] = useState<Side>('front');
   const neonLook = useNeonLook(side === 'back', seasonOf(t));
   useEffect(() => { onNeon(side === 'back'); return () => onNeon(false); }, [side, onNeon]);
   const ownBack = mine?.back && (mine.back.kind === 'composite' ? mine.back.parts[0] : mine.back);
@@ -139,11 +137,9 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
             <View style={{ paddingTop: 20, paddingBottom: look.neon?.season.tops ? 38 : 22 }}>
               <View style={s.row}>
                 <Text style={[b, { flex: 1 }]}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text>
-                {canFlip && (
-                  <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、内カメの写真を見る' : '表に戻して、外カメの写真を見る'}>
-                    <Text style={b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
-                  </Pressable>
-                )}
+                <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、秘密基地を見る' : '表に戻す'}>
+                  <Text style={b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
+                </Pressable>
               </View>
               {stars.length > 0 && (
                 <BirthdayRow names={st.names(stars.map((f) => f.id))} when="今日" action="寄せ書き" onPress={() => setStory(0)} />
@@ -170,8 +166,8 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
 
   return (
     <View style={{ flex: 1, backgroundColor: side === 'back' ? neonLook.bg : C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
-      <FlipPage ref={flip} side={side} enabled={canFlip} nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={neonLook.bg}
-        onSide={(x) => { setTurned(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
+      <FlipPage ref={flip} side={side} enabled nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={neonLook.bg}
+        onSide={(x) => { setSide(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
