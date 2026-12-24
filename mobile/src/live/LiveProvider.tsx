@@ -65,10 +65,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   }, []);
   if (session === undefined) return <WaitScreen />;
   if (!session) return <AuthScreen />;
-  return <Signed key={session.user.id} myId={session.user.id}>{children}</Signed>;
+  return <Signed key={session.user.id} myId={session.user.id} name={session.user.user_metadata?.name}>{children}</Signed>;
 }
 
-function Signed({ myId, children }: { myId: string; children: React.ReactNode }) {
+function Signed({ myId, name, children }: { myId: string; name?: string; children: React.ReactNode }) {
   // undefined=まだ届いていない、null=プロフィールをまだ作っていない
   const [state, setState] = useState<State | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -116,7 +116,7 @@ function Signed({ myId, children }: { myId: string; children: React.ReactNode })
   }, [myId, refresh, linkSubs]);
 
   if (state === undefined) return <WaitScreen failed={failed} onRetry={refresh} />;
-  if (state === null) return <ProfileSetup onDone={refresh} />;
+  if (state === null) return <ProfileSetup onDone={refresh} name={name} />;
   return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} linkSubs={linkSubs}>{children}</Ready>;
 }
 
