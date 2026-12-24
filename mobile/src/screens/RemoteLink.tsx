@@ -190,7 +190,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
           <View style={{ gap: 14 }}>
             <View style={{ width: '100%', borderRadius: 16, overflow: 'hidden' }}>
               <Together photo={photo} labels={['あなた', ...shotWith.map((f) => f.name)]} />
-              <View pointerEvents="none" style={s.farTag}><RemoteMark size={14} /><Text style={s.farText}>とおくから</Text></View>
+              <FarTag />
             </View>
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
@@ -287,6 +287,9 @@ export function RemoteMark({ size = 16, color = C.accent, ink = C.ink }: { size?
   );
 }
 
+/** 写真の上に付ける「とおくから」の印 */
+export const FarTag = () => <View pointerEvents="none" style={s.farTag}><RemoteMark size={14} color="#fff" ink="#fff" /><Text style={s.farText}>とおくから</Text></View>;
+
 /** グループ遠隔リンクの最初の画面: 今日呼ぶ人をえらぶ。会ってリンクした回数が足りない人は、あと何回かを出す */
 function PickCallees({ name, fs, on, setOn, onCall, onClose }:
   { name: string; fs: Friend[]; on: Friend[]; setOn: (f: Friend[]) => void; onCall: () => void; onClose: () => void }) {
@@ -342,7 +345,7 @@ function GroupRing({ f, D, on, intro }: { f: Friend; D: number; on: boolean; int
 }
 
 /** 呼び出し中: 相手のアイコンのまわりに点線の輪が広がる */
-function Calling({ fs }: { fs: Friend[] }) {
+export function Calling({ fs }: { fs: Friend[] }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: true }));
@@ -368,7 +371,7 @@ function Calling({ fs }: { fs: Friend[] }) {
 }
 
 /** つながった: 点線の輪が左右から寄ってきて、触れずにカチッと止まる（振動＋チャイム） */
-function DashedLink({ a, b, intro = true }: { a: Friend; b: Friend; intro?: boolean }) {
+export function DashedLink({ a, b, intro = true }: { a: Friend; b: Friend; intro?: boolean }) {
   const v = useRef(new Animated.Value(intro ? 0 : 1)).current;
   const flash = useRef(new Animated.Value(0)).current;
   useEffect(() => {

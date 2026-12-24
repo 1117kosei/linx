@@ -8,6 +8,9 @@ const base = () => (Platform.OS === 'web' ? location.origin + location.pathname 
 /** openExternalBrowser=1: LINEで開いたときに、LINEの中ではなくSafariやChromeで開く（LINEの中ではGoogleログインやカメラが使えないことがある） */
 export const inviteUrl = (i: Invite) => `${base()}?${i.kind}=${i.value}&openExternalBrowser=1`;
 
+/** Linxを開くだけのURL */
+export const homeUrl = () => `${base()}?openExternalBrowser=1`;
+
 /** 読み取ったQRコードや貼りつけた文字から招待を取り出す（文章の中のURLでもよい） */
 export function parseInvite(text: string): Invite | null {
   const add = text.match(/[?&]add=([0-9a-f]{32})\b/);
@@ -36,6 +39,6 @@ export function takeInvite(): Invite | null {
 /** 今の画面をいつものブラウザで開き直すためのURL。覚えている招待も持っていく */
 export function outsideUrl() {
   const s = localStorage.getItem(KEY);
-  return s ? inviteUrl(JSON.parse(s) as Invite) : `${base()}?openExternalBrowser=1`;
+  return s ? inviteUrl(JSON.parse(s) as Invite) : homeUrl();
 }
 export const invited = () => !!localStorage.getItem(KEY);

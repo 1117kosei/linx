@@ -90,7 +90,7 @@ function FriendRoom({ id }: { id: string }) {
             <Path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" stroke={C.ink} strokeWidth={1.9} fill="none" strokeLinejoin="round" />
           </Svg>
         </Pressable>
-        <CallBtn why={st.remoteBlock(id)} onPress={() => setCalling(true)} label="遠隔リンク（電話しながら2人で撮る）" />
+        <CallBtn why={st.remoteBlock(id)} onPress={() => (st.live ? nav.openRemote(id) : setCalling(true))} label={st.live ? '遠隔リンク（離れたまま2人で撮る）' : '遠隔リンク（電話しながら2人で撮る）'} />
         </View>
       } />
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ padding: 16, gap: 8 }} style={{ flex: 1 }}>

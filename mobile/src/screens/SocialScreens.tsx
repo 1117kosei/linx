@@ -120,6 +120,7 @@ export function NotifsScreen() {
     if (st.live) {
       const add = () => nav.open({ kind: 'addFriend' });
       st.live.requests.forEach((f) => out.push({ key: `q${f.id}`, who: f, text: 'から友達申請が届いています', when: ago(f.at), at: f.at, go: add }));
+      st.live.missed.forEach((c) => out.push({ key: `m${c.id}`, who: c.from, text: 'が遠隔リンクに呼んでいました。チャットから呼び返せます', when: ago(c.at), at: c.at, go: () => nav.open({ kind: 'chat', id: c.from.id }) }));
       st.friends.forEach((f) => out.push({ key: `n${f.id}`, who: f, text: 'と友達になりました', when: ago(f.since), at: f.since }));
       (st.wishes.me ?? []).forEach((w) => {
         const f = st.friend(w.from);

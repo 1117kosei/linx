@@ -52,7 +52,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
   const d = dateOf(post.dayOffset);
   const y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
   const title = post.title || 'きょうの投稿';
-  const countText = others.map((f) => `${f.name}と${Math.max(1, st.history(f.id).length)}回目`).join('・');
+  const countText = post.remote ? 'とおくから' : others.map((f) => `${f.name}と${Math.max(1, st.history(f.id).length)}回目`).join('・');
   const solo = others.length === 0;
 
   const capture = async () => captureRef(shot, { format: 'png', quality: 1, width: 1080, height: 1920, result: 'tmpfile' });
