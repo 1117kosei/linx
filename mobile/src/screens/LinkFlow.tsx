@@ -7,7 +7,7 @@ import { useStore } from '../store';
 import { C, card } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, ME, Photo, shortDate } from '../data';
-import { Avatar, PhotoView, Sub } from '../components/ui';
+import { Avatar, Sub, Together } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -166,9 +166,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
-            <View style={{ width: '100%', aspectRatio: photo.kind === 'composite' ? 3 / 4 : 4 / 3, borderRadius: 16, overflow: 'hidden' }}>
-              <PhotoView photo={photo} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} />
-            </View>
+            <Together photo={photo} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input

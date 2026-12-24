@@ -6,7 +6,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { chime, fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate, today } from '../data';
-import { Avatar, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
+import { Avatar, Logo, ShapeIcon, Sub, Together } from '../components/ui';
 import { AIM_SIZE, AimButton } from '../components/AimButton';
 import { DayNumber } from '../components/DayNumber';
 import { DeletePost } from '../components/DeletePost';
@@ -136,7 +136,7 @@ export default function TodayScreen({ covered }: { covered: boolean }) {
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
-        <View style={{ height: 420, borderRadius: 14, overflow: 'hidden' }}>{own && <PhotoView photo={own} />}</View>
+        {own && <Together photo={own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
         <Button size="lg" onPress={() => setOwnOpen(false)}><UIText>とじる</UIText></Button>
       </Sheet>
     </View>
@@ -155,15 +155,6 @@ function BirthdayRow({ names, when, action, onPress }: { names: string; when: st
 }
 
 const isMine = (p: Post) => p.from === 'me' || p.with.includes('me');
-
-/** 一緒に撮った写真を横に並べる: 2人は左右、3人は左1枚＋右2枚、4人は2×2。5人以上はいつもの並べ方 */
-function FeedPhoto({ photo }: { photo: Photo }) {
-  if (photo.kind !== 'composite' || photo.parts.length < 2 || photo.parts.length > 4) return <PhotoView photo={photo} />;
-  const [a, b, c, d] = photo.parts;
-  const cell = (p: Photo) => <View style={s.cell}><PhotoView photo={p} /></View>;
-  const col = (x: Photo, y?: Photo) => <View style={[s.cell, { gap: 2 }]}>{cell(x)}{y && cell(y)}</View>;
-  return <View style={s.pair}>{d ? <>{col(a, c)}{col(b, d)}</> : <>{col(a)}{col(b, c)}</>}</View>;
-}
 
 function PostCard({ post, hint }: { post: Post; hint: boolean }) {
   const st = useStore();
@@ -197,10 +188,10 @@ function PostCard({ post, hint }: { post: Post; hint: boolean }) {
 
   return (
     <View style={{ marginBottom: 34 }}>
-      <Animated.View style={{ width: '100%', aspectRatio: post.photo.kind === 'composite' && post.photo.parts.length > 4 ? 3 / 4 : 393 / 300, overflow: 'hidden',
+      <Animated.View style={{ width: '100%', overflow: 'hidden',
         transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [1, 0.96, 1.01, 1] }) }] }}
         onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        <FeedPhoto photo={post.photo} />
+        <Together photo={post.photo} />
       </Animated.View>
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
@@ -342,6 +333,4 @@ const s = StyleSheet.create({
   sub: { color: C.muted, fontSize: 13 },
   title: { color: C.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.5 },
   body: { color: C.ink, fontSize: 15, lineHeight: 24 },
-  pair: { flex: 1, flexDirection: 'row', gap: 2 },
-  cell: { flex: 1, overflow: 'hidden' },
 });

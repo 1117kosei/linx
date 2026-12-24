@@ -13,7 +13,7 @@ import { Card } from '../components/nativecn/Card';
 import { fx } from '../fx';
 import { Badge } from '../components/nativecn/Badge';
 import { Text as UIText } from '../components/nativecn/Text';
-import { Avatar, PhotoView, Sub } from '../components/ui';
+import { Avatar, PhotoView, Sub, Together } from '../components/ui';
 import { useNav } from '../nav';
 
 export function PageHead({ title, right }: { title: string; right?: React.ReactNode }) {
@@ -120,9 +120,7 @@ function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: 
           <Pressable onPress={() => onIndex(null)} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: '#fff', fontSize: 26 }}>×</Text></Pressable>
         </View>
         <View style={{ flex: 1, justifyContent: 'center' }}>
-          <View style={{ width: '100%', aspectRatio: x.photo?.kind === 'composite' ? 3 / 4 : 4 / 5, maxHeight: '100%', alignSelf: 'center' }}>
-            {x.photo && <PhotoView photo={x.photo} />}
-          </View>
+          {x.photo && <Together photo={x.photo} />}
           <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <Pressable style={{ flex: 1 }} onPress={() => go(-1)} accessibilityLabel="前の写真" />
             <Pressable style={{ flex: 1 }} onPress={() => go(1)} accessibilityLabel="次の写真" />

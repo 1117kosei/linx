@@ -6,7 +6,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { Photo, shortDate } from '../data';
-import { Avatar, PhotoView, Sub } from '../components/ui';
+import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
@@ -112,6 +112,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   // ---------- 同時シャッター ----------
   const cam = useRef<CameraView>(null);
   const camReady = useRef(false);
+  const [room, setRoom] = useState({ width: 0, height: 0 });
   const [perm, askPerm] = useCameraPermissions();
   const [count, setCount] = useState(0);
   const [sending, setSending] = useState(false);
@@ -130,9 +131,9 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
       setSending(true);
       try {
         if (!cam.current || !camReady.current) throw new Error('camera');
-        const pic = await cam.current.takePictureAsync({ quality: 0.8 });
+        const pic = await cam.current.takePictureAsync({ quality: 0.8, isImageMirror: true });
         fx.pop();
-        const path = await upload(`link/${session}/${live.myId}`, pic!.uri, 1080);
+        const path = await upload(`link/${session}/${live.myId}`, pic!.uri, 1080, SHOT);
         await run('link_photo', { p_take: take, p_path: path });
       } catch (e) {
         setMsg((e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
@@ -230,14 +231,17 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
       {step === 'shoot' && ls && (
         <View style={{ flex: 1 }}>
           {/* 撮り直しですぐ使えるように、確認の画面の間もカメラはつけたまま */}
-          <View style={{ flex: 1, margin: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
-            {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="front" mirror onCameraReady={() => { camReady.current = true; }} /> : (
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
-                <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
-                {(!perm || perm.canAskAgain) && <Button className="bg-white" onPress={askPerm}><UIText className="text-black">カメラを使う</UIText></Button>}
-              </View>
-            )}
-            {count > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 150, fontWeight: '900', textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 16 }}>{count}</Text></View>}
+          <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setRoom(e.nativeEvent.layout)}>
+            {/* 枠は写真と同じ形にして、見えたとおりに写るようにする */}
+            <View style={{ width: Math.min(room.width, room.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
+              {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing="front" mirror onCameraReady={() => { camReady.current = true; }} /> : (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+                  <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
+                  {(!perm || perm.canAskAgain) && <Button className="bg-white" onPress={askPerm}><UIText className="text-black">カメラを使う</UIText></Button>}
+                </View>
+              )}
+              {count > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 150, fontWeight: '900', textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 16 }}>{count}</Text></View>}
+            </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
             {take > 0 ? <Sub style={{ fontSize: 14 }}>{sending ? '写真を送っています…' : 'みんなの画面も同じカウント中'}</Sub> : (
@@ -252,9 +256,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
 
           {compose && (
             <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-              <View style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, overflow: 'hidden', backgroundColor: C.surface }}>
-                {shots.length > 0 && <PhotoView photo={photo} labels={shots.map((p) => p.name)} />}
-              </View>
+              {shots.length > 0 && <Together photo={photo} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />}
               {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
               <Card className="flex-row items-center gap-2.5 px-4 py-1">
                 <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
