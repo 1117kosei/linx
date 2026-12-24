@@ -16,7 +16,7 @@ export async function loadUrls(paths: (string | null | undefined)[]) {
 export const urlOf = (path: string | null | undefined) => (path ? urls.get(path)?.url : undefined);
 
 const TRASH = 'linx.trash';
-/** 消した投稿の写真を、置き場所からも消す。途中で切れたら、次に開いたときに続きをやる */
+/** 写っている全員が消した投稿の写真を、置き場所からも消す。途中で切れたら、次に開いたときに続きをやる */
 export async function emptyTrash(force = false) {
   if (!force && !localStorage.getItem(TRASH)) return;
   localStorage.setItem(TRASH, '1');

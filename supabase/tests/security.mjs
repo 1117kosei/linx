@@ -130,18 +130,31 @@ check('ブロックした人をさがせない・招待でも戻れない', (awa
 await b.call('unfriend', { p_id: a.id });
 check('友達から削除するとチャットを送れない', !!(await a.call('send_message', { p_to: b.id, p_text: 'x' })).error);
 
-// ---------- 投稿を消す ----------
+// ---------- 投稿を消す（消した人の分だけなくなる） ----------
+// ここまでで a と b は友達でなくなっている。d は両方の友達、e は a だけの友達
+const e = await person('eee');
+await e.call('accept_invite', { p_invite: inviteA });
 const files = async (x) => ((await x.c.storage.from('photos').list(`link/${sa.id}/${x.id}`)).data ?? []).length;
-check('写っていない人は投稿を消せない', !!(await c.call('delete_post', { p_post: s.postId })).error && (await a.st()).posts.length === 1);
-check('投稿があるうちは写真を消せない', !(await a.c.storage.from('photos').remove([path(a)])).data?.length && (await files(a)) === 1);
+const drop = (x) => x.call('delete_post', { p_post: s.postId });
+const count = async (...xs) => (await Promise.all(xs.map((x) => x.st()))).map((x) => x.posts.length).join('');
+check('写っていない人は投稿を消せない', !!(await drop(e))?.error && !!(await drop(c))?.error && (await count(a, b, d, e)) === '1111');
 await a.call('set_pins', { p_pins: [s.postId] });
-check('写っている人なら、投稿した本人でなくても消せる', !(await d.call('delete_post', { p_post: s.postId }))?.error);
-const gone = await Promise.all([a, b, d].map((x) => x.st()));
-check('全員の画面から消えて、友達のままでいる', gone.every((x) => x.posts.length === 0) && gone[0].me.pins.length === 0 && gone[2].friends.length === 2, gone.map((x) => x.posts.length));
+check('自分の投稿を消せる', !(await drop(a))?.error);
+check('消した人と、その人だけの友達から消えて、ほかの人のは残る', (await count(a, b, d, e)) === '0110', await count(a, b, d, e));
+check('ピン留めからも外れて、もう付けられない', (await a.st()).me.pins.length === 0 && !!(await a.call('set_pins', { p_pins: [s.postId] })).error);
+check('残った人には、消した人の写真が見える。タイトルは消える', (await look(b, path(a))) && (await titles(b))[a.id] === '' && (await titles(b))[d.id] === 'あとから');
+check('消した人とその人だけの友達は、ほかの人の写真を見られない', !(await look(a, path(b))) && !(await look(e, path(b))));
+check('消した人は、もう反応もコメントもできない', !!(await a.call('react', { p_post: s.postId, p_shape: 'heart' })).error && !!(await a.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
+check('2回は消せない', !!(await drop(a))?.error);
+check('だれかの投稿が残っているうちは、写真のファイルを消せない', !(await a.c.storage.from('photos').remove([path(a), path(b)])).data?.length && (await files(a)) === 1);
+await drop(b);
+check('まだ1人残っている', (await count(a, b, d)) === '001' && (await b.call('photo_trash')).length === 0);
+await drop(d);
 const trash = await d.call('photo_trash');
-check('ほかの人は、消す写真の一覧を見られず、消すこともできない', trash.length === 3 && (await c.call('photo_trash')).length === 0 && !(await c.c.storage.from('photos').remove(trash)).data?.length, trash);
+check('全員が消したら、写真も消す。ほかの人にはできない', trash.length === 3 && (await a.call('photo_trash')).length === 0 && !(await a.c.storage.from('photos').remove(trash)).data?.length, trash);
 await d.c.storage.from('photos').remove(trash);
 check('写真そのものも全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
+check('友達のままでいる', (await d.st()).friends.length === 2);
 
 await new Promise((r) => setTimeout(r, 500));
 check('知らせが本人に届いた', heard > 0 && stolen === 0, { heard, stolen });

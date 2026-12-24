@@ -16,7 +16,7 @@ type State = {
   friends: (Full & { since: string; pins: { id: string; title: string; at: string; photos: string[] | null }[] })[];
   people: Person[];
   requests: (Person & { at: string })[];
-  posts: { id: string; at: string; people: { id: string; photo: string | null; title: string }[];
+  posts: { id: string; at: string; people: { id: string; photo: string | null; title: string; gone: boolean }[];
     reactions: { who: string | null; shape: Shape; at: string }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
   wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
@@ -146,8 +146,9 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
     const isFriend = new Set(friends.map((f) => f.id));
     const posts = state.posts.map((p): Post => {
       const mine = p.people.some((x) => x.id === myId);
-      // 自分が写っていれば自分を、そうでなければ友達（タイトルを付けた人が優先）を先頭にして、その人のタイトルを出す
-      const lead = p.people.filter((x) => (mine ? x.id === myId : isFriend.has(x.id)));
+      // 自分が写っていれば自分を、そうでなければ友達（タイトルを付けた人が優先）を先頭にして、その人のタイトルを出す。
+      // 自分の投稿を消した人（gone）は、写真には残るが先頭にはしない
+      const lead = p.people.filter((x) => (mine ? x.id === myId : isFriend.has(x.id) && !x.gone));
       const first = lead.find((x) => x.title) ?? lead[0] ?? p.people[0];
       const people = [first, ...p.people.filter((x) => x !== first)];
       return {
@@ -247,7 +248,7 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
       try {
         await call('delete_post', { p_post: postId });
       } catch (e) {
-        // ほかの人が先に消していたら、それでよい
+        // もう消えていたら（別のスマホで消したなど）、それでよい
         if ((e as Error).message !== 'not_found') { show('削除できませんでした。電波のいいところでもう一度ためしてね'); return false; }
       }
       emptyTrash(true).catch(() => {});

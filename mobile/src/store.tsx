@@ -57,7 +57,7 @@ export type Store = {
   notifSeen: boolean;
   setNotifSeen: (v: boolean) => void;
   addComment: (postId: string, text: string) => void;
-  /** 自分が写っている投稿を消す。消せたら true */
+  /** 自分の投稿を消す（いっしょに撮った人の投稿は残る）。消せたら true */
   deletePost: (postId: string) => Promise<boolean>;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;

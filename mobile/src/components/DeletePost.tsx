@@ -31,7 +31,7 @@ export function DeletePost({ id, color = C.muted, onDone }: { id: string; color?
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <SheetTitle>この投稿を削除しますか？</SheetTitle>
-        <Sub style={{ fontSize: 14, lineHeight: 21 }}>写真もコメントも、いっしょに撮った人をふくめて全員の画面からなくなります。元には戻せません</Sub>
+        <Sub style={{ fontSize: 14, lineHeight: 21 }}>消えるのはあなたの投稿だけです。いっしょに撮った人の投稿は残り、あなたの写真も入ったままです。元には戻せません</Sub>
         <Button size="lg" variant="destructive" disabled={busy} onPress={remove}><UIText>{busy ? '少し待ってね…' : '削除する'}</UIText></Button>
         <Button size="lg" variant="outline" onPress={() => setOpen(false)}><UIText>やめる</UIText></Button>
       </Sheet>
