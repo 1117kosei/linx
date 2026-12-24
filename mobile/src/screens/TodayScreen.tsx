@@ -9,6 +9,7 @@ import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate,
 import { Avatar, Logo, PhotoView, ShapeIcon, Sub } from '../components/ui';
 import { AIM_SIZE, AimButton } from '../components/AimButton';
 import { DayNumber } from '../components/DayNumber';
+import { DeletePost } from '../components/DeletePost';
 import { AddFriendGlyph, BellGlyph } from '../components/IconBtn';
 import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
@@ -214,9 +215,12 @@ function PostCard({ post, hint }: { post: Post; hint: boolean }) {
           <ReactionChain post={post} />
           <Comments post={post} />
           {own && (
-            <Pressable onPress={() => { fx.tap(); st.setShareId(post.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="シェア" style={{ marginLeft: 'auto' }}>
-              <Text style={s.b}>シェア</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
+              <DeletePost id={post.id} />
+              <Pressable onPress={() => { fx.tap(); st.setShareId(post.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="シェア">
+                <Text style={s.b}>シェア</Text>
+              </Pressable>
+            </View>
           )}
         </View>
         {!own && <AimButton post={post} hint={hint} onThrow={toss} style={{ position: 'absolute', right: 10, top: 14 }} />}

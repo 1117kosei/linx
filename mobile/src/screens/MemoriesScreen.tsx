@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DeletePost } from '../components/DeletePost';
 import { LinkAvatar } from '../components/LinkAvatar';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -133,7 +134,10 @@ function Viewer({ items, index, names, onIndex }: { items: LinkRecord[]; index: 
             <Text style={{ color: 'rgba(255,255,255,.5)' }}>  |  </Text>
             {x.title || 'きょうの投稿'}
           </Text>
-          <Sub style={{ color: 'rgba(255,255,255,.65)' }}>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            <Sub style={{ color: 'rgba(255,255,255,.65)', flex: 1 }}>{longDate(x.dayOffset)} ・ あなたと{names}</Sub>
+            {x.postId && <DeletePost id={x.postId} color="rgba(255,255,255,.65)" onDone={() => onIndex(null)} />}
+          </View>
         </View>
       </View>
     </Modal>
