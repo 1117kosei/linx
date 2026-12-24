@@ -12,6 +12,8 @@ import LiveLinkFlow from './src/screens/LiveLinkFlow';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
 import { NEON } from './src/look';
+import { pale, seasonOf } from './src/seasons';
+import { today } from './src/data';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
@@ -105,6 +107,7 @@ function RemoteFromSky({ id }: { id: string }) {
 function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
+  const { wall, button } = seasonOf(today());
   const item = (t: Tab) => {
     const on = tab === t;
     return (
@@ -114,9 +117,9 @@ function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
     );
   };
   return (
-    <View style={[s.bar, neon && { backgroundColor: NEON.wall }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+    <View style={[s.bar, neon && { backgroundColor: wall }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {shoot && (
-        <Pressable onPress={() => { fx.tap(); openLink(); }} style={({ pressed }) => [s.shoot, neon && s.neonShoot, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+        <Pressable onPress={() => { fx.tap(); openLink(); }} style={({ pressed }) => [s.shoot, neon && { backgroundColor: `${button}22`, borderWidth: 2.5, borderColor: pale(button, 0.8), boxShadow: `0 0 8px 1px ${button}, 0 0 28px 3px ${button}99, inset 0 0 18px ${button}88` }, pressed && { opacity: 0.8 }]} accessibilityRole="button">
           <Text style={{ color: C.bg, fontSize: 16, fontWeight: '800' }}>今日会った人とリンクして撮る</Text>
         </Pressable>
       )}
@@ -132,7 +135,6 @@ function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
 const s = StyleSheet.create({
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg },
   shoot: { height: 52, marginTop: 10, marginHorizontal: 20, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  neonShoot: { backgroundColor: '#1A0D2B', borderWidth: 2.5, borderColor: '#F1E4FF', boxShadow: `0 0 8px 1px ${NEON.purple}, 0 0 28px 3px ${NEON.purple}99, inset 0 0 18px ${NEON.purple}88` },
   tabs: { flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: 8 },
   tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
   tabText: { color: C.muted, fontSize: 13, fontWeight: '500' },

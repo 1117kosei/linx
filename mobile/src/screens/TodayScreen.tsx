@@ -12,8 +12,9 @@ import { DayNumber } from '../components/DayNumber';
 import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
 import { DeletePost } from '../components/DeletePost';
 import { AddFriendGlyph, BellGlyph } from '../components/IconBtn';
-import { BrickWall, NeonNumber, NeonTogether } from '../components/Neon';
-import { LookProvider, NEON, PAPER, useLook, useNeonLook } from '../look';
+import { NeonNumber, NeonTogether, NeonWall, SeasonArt, SeasonFall } from '../components/Neon';
+import { seasonOf } from '../seasons';
+import { LookProvider, PAPER, useLook, useNeonLook } from '../look';
 import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
 import { Input } from '../components/nativecn/Input';
@@ -53,7 +54,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const canFlip = posts.some((p) => p.back);
   const [turned, setTurned] = useState<Side>('front');
   const side: Side = canFlip ? turned : 'front';
-  const neonLook = useNeonLook(side === 'back');
+  const neonLook = useNeonLook(side === 'back', seasonOf(t));
   useEffect(() => { onNeon(side === 'back'); return () => onNeon(false); }, [side, onNeon]);
   const ownBack = mine?.back && (mine.back.kind === 'composite' ? mine.back.parts[0] : mine.back);
   const flip = useRef<FlipHandle>(null);
@@ -109,7 +110,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
     return (
     <LookProvider value={look}>
     <View style={{ flex: 1, backgroundColor: look.bg, paddingTop: insets.top }}>
-      {on === 'back' && <BrickWall />}
+      {on === 'back' && <NeonWall />}
       {/* ヘッダー: 大きな日付が上に隠れたら、まん中に小さな日付が出る */}
       <View style={s.header}>
         <Animated.View pointerEvents="none" style={[s.miniWrap, { opacity: past }]}><Text style={[s.mini, { color: look.ink }]}>{shortDate(0)}</Text></Animated.View>
@@ -130,11 +131,12 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
       <Animated.View style={{ flex: 1, transform: [{ translateY: pull }] }}>
         <ScrollView ref={lists[on]} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 66 }} scrollEventThrottle={16}
           onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; scroll.setValue(scrollY.current); }}>
+          {on === 'back' && <SeasonArt top={46} />}
           <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
             {on === 'back' ? <NeonNumber day={t.getDate()} photo={ownBack ?? own} onPress={pressDay} label={label} />
               : <DayNumber day={t.getDate()} photo={own} hold={covered} onPress={pressDay} label={label} />}
             {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
-            <View style={{ paddingTop: 20, paddingBottom: 22 }}>
+            <View style={{ paddingTop: 20, paddingBottom: look.neon?.season.tops ? 38 : 22 }}>
               <View style={s.row}>
                 <Text style={[b, { flex: 1 }]}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text>
                 {canFlip && (
@@ -160,14 +162,15 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
           )}
         </ScrollView>
       </Animated.View>
+      {on === 'back' && <SeasonFall on={side === 'back' && !covered} />}
     </View>
     </LookProvider>
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: side === 'back' ? NEON.wall : C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
-      <FlipPage ref={flip} side={side} enabled={canFlip} nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={NEON.wall}
+    <View style={{ flex: 1, backgroundColor: side === 'back' ? neonLook.bg : C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
+      <FlipPage ref={flip} side={side} enabled={canFlip} nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={neonLook.bg}
         onSide={(x) => { setTurned(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
@@ -243,7 +246,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
           {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
           <Text style={sub}>{agoText(post.minutesAgo)}</Text>
         </Pressable>
-        <Text style={[s.title, { color: look.ink }, look.neon && s.glow]}>{post.title || 'きょうの投稿'}</Text>
+        <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>
         {post.text ? <Text style={[s.body, { color: look.ink }]}>{post.text}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
           <ReactionChain post={post} />
@@ -377,6 +380,6 @@ const s = StyleSheet.create({
   b: { color: C.ink, fontSize: 15, fontWeight: '700' },
   sub: { color: C.muted, fontSize: 13 },
   title: { color: C.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.5 },
-  glow: { textShadowColor: NEON.pink, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } },
+  glow: { textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } },
   body: { color: C.ink, fontSize: 15, lineHeight: 24 },
 });
