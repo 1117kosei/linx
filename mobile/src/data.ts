@@ -30,12 +30,22 @@ export type Comment = { id: string; who: string; text: string; at?: number };
 export type Photo =
   | { kind: 'placeholder'; seed: number; face?: boolean }
   | { kind: 'uri'; uri: string }
+  /** 友達の裏。まだ内カメでいっしょに撮っていないので見られない */
+  | { kind: 'locked' }
   | { kind: 'composite'; parts: Photo[]; labels?: string[]; side?: boolean };
 
 /** 見本データの裏（内カメ）: 写っている人の順に、その人の顔を並べる */
 const FACE_OF: Record<string, number> = { me: 0, yui_yui: 1, 'haruto.k': 2, 'mio.mio': 3, ren_r: 4, sakura_0412: 5, sota88: 0, 'hinata.h': 3, kaito_k: 2, 'aoi.a': 5, itsuki_i: 4, riku_r: 0 };
-export const sampleSelfie = (id: string): Photo => ({ kind: 'placeholder', seed: FACE_OF[id] ?? 1, face: true });
-export const sampleBack = (ids: string[]): Photo => ({ kind: 'composite', parts: ids.map(sampleSelfie) });
+export const sampleBack = (ids: string[]): Photo => ({ kind: 'composite', parts: ids.map((id) => ({ kind: 'placeholder', seed: FACE_OF[id] ?? 1, face: true })) });
+
+/** 裏のうち、まだ見られない人の分だけを暗くする（デモ用。本物はサーバーが写真を渡さない）。見られるのは、内カメでいっしょに撮った人と、自分が写っている投稿 */
+export const lockBacks = (posts: Post[]): Post[] => {
+  const who = (p: Post) => [p.from, ...p.with];
+  // 見本では、みおとはるとは前に内カメでいっしょに撮ったことにする
+  const lit = new Set(['mio.mio', 'haruto.k', ...posts.filter((p) => p.back && who(p).includes('me')).flatMap(who)]);
+  return posts.map((p) => (p.back?.kind === 'composite' && !who(p).includes('me')
+    ? { ...p, back: { ...p.back, parts: p.back.parts.map((x, i): Photo => (lit.has(who(p)[i]) ? x : { kind: 'locked' })) } } : p));
+};
 
 export type Post = {
   id: string;

@@ -21,7 +21,7 @@ import { Person, toFriend } from '../live/LiveProvider';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
-  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null;
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
 };
 const OFFLINE = 'サーバーにつながりませんでした。もう一度ためしてください';
@@ -113,11 +113,12 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   // ---------- 同時シャッター ----------
   const cam = useRef<CameraView>(null);
   const camReady = useRef(false);
-  // 内カメでも撮るか（1人ずつ選ぶ。最初はオフ）。シャッターの瞬間の値を使うので ref にも入れる
-  const [selfie, setSelfie] = useState(false);
+  // 内カメでも撮るか（全員で1つ。最初はなし）。シャッターの瞬間の値を使うので ref にも入れる
+  const selfie = !!ls?.selfie;
+  const setSelfie = (p_on: boolean) => { act('link_selfie', { p_on }); };
   const wantSelfie = useRef(false);
   wantSelfie.current = selfie;
-  // 表は外カメ、オンならそのすぐあとに裏の内カメ。多くのスマホのブラウザは2つを同時に使えないので、切りかえて続けて撮る
+  // 表は外カメ、ありならそのすぐあとに裏の内カメ。多くのスマホのブラウザは2つを同時に使えないので、切りかえて続けて撮る
   const [lens, setLens] = useState<'back' | 'front'>('back');
   const onReady = useRef<(() => void) | null>(null);
   const toFront = () => new Promise<void>((ok) => {
@@ -307,7 +308,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
                 <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
               </Card>
               <Button size="lg" disabled={!(canPost || postId) || busy} onPress={async () => { if (await act('link_post', { p_title: title.trim() })) setDone(true); }}><UIText>{postId ? 'これでOK' : `${n}人の今日の投稿にする`}</UIText></Button>
-              {!postId && canRetake && <SelfieSwitch on={selfie} onChange={setSelfie} label="撮り直すときは内カメも撮る" />}
+              {!postId && canRetake && <SelfieSwitch on={selfie} onChange={setSelfie} label="撮り直すときは、みんなで内カメも撮る" />}
               {postId ? null : canRetake ? (
                 <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>みんなで撮り直す</UIText></Button>
               ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}

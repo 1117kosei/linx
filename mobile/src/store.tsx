@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleSelfie } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** アプリ全体のデータ。サーバーにつながっていれば live/LiveProvider、なければ下の見本データ（アプリを閉じると元に戻る） */
@@ -125,7 +125,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const group = ids.length > 1 ? uid() : undefined;
     const postId = uid();
     setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo, postId }))]);
-    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back: selfie && photo.kind === 'composite' ? { kind: 'composite', parts: photo.parts.map((p, i) => (i ? p : sampleSelfie('me'))) } : undefined, reactions: [] };
+    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back: selfie ? sampleBack(['me', ...ids]) : undefined, reactions: [] };
     setPosts((ps) => [post, ...ps]);
     // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
     const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);
@@ -218,10 +218,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
   }, []);
 
+  const seen = useMemo(() => lockBacks(posts), [posts]);
   const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote);
 
   const value: Store = {
-    friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
+    friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
     show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
   };

@@ -60,7 +60,13 @@ s = await b.call('link_join', { p_code: s.code });
 check('番号で入れて、準備はやり直しになる', s.people.length === 3 && s.people.every((p) => !p.ready), s);
 const three = [a.id, b.id, d.id];
 await Promise.all([a, b, d].map((x) => x.call('link_ready', { p_ids: three })));
+check('内カメは最初はなし', (await b.call('link_state')).selfie === false);
+await a.call('link_selfie', { p_on: true });
+check('1人が切りかえると、全員ありになる', (await b.call('link_state')).selfie === true && (await d.call('link_state')).selfie === true);
+await c.call('link_selfie', { p_on: false });
+check('集まりにいない人は、内カメのあり・なしを変えられない', (await b.call('link_state')).selfie === true);
 s = await b.call('link_shoot');
+check('カウント中は、あり・なしが変わらない', (await d.call('link_selfie', { p_on: false })).selfie === true);
 check('全員そろうと撮れる', s.take === 1 && !!s.shootAt, s);
 await c.call('link_start');
 check('撮りはじめたら入れない', !!(await c.call('link_join', { p_code: s.code })).error);
@@ -109,7 +115,12 @@ check('反応できない', !!(await c.call('react', { p_post: s.postId, p_shape
 check('コメントできない', !!(await c.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
 await c.call('accept_invite', { p_invite: inviteA });
 let sc = await c.st();
-check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))) && (await look(c, back(a))));
+check('友達になると見える', sc.posts.length === 1 && (await look(c, path(a))));
+const theirs = async () => (await c.st()).posts.find((p) => p.id === s.postId).people.find((p) => p.id === a.id);
+let t = await theirs();
+check('内カメでいっしょに撮っていない人には、友達の裏が届かないし開けない', t.back === null && t.locked === true && !(await look(c, back(a))), t);
+check('裏がない人は「見られない裏がある」とは出ない', sc.posts[0].people.filter((p) => p.locked).length === 1);
+check('いっしょに写っている人は、自分が内カメで撮っていなくても見られる', (await backs(b)) === back(a) && (await look(b, back(a))));
 check('友達の友達は名前だけ（誕生日は出ない）', sc.people.length === 2 && sc.people.every((p) => !('month' in p)), sc.people);
 await c.call('react', { p_post: s.postId, p_shape: 'star' });
 await a.call('add_comment', { p_post: s.postId, p_text: 'いいね' });
@@ -163,6 +174,34 @@ check('全員が消したら、写真も消す。ほかの人にはできない'
 await d.c.storage.from('photos').remove(trash);
 check('写真そのものも、裏もふくめて全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
 check('友達のままでいる', (await d.st()).friends.length === 2);
+
+// ---------- 裏は、内カメでいっしょに撮った人の分だけ ----------
+// x と y の2人で撮る。内カメは x と、both なら y も
+const duo = async (x, y, both) => {
+  await Promise.all([x.call('link_leave'), y.call('link_leave')]);
+  const l = await x.call('link_start');
+  await y.call('link_start');
+  await y.call('link_join', { p_code: l.code });
+  await Promise.all([x, y].map((z) => z.call('link_ready', { p_ids: [x.id, y.id] })));
+  const { take } = await x.call('link_shoot');
+  const at = (z, n) => `link/${l.id}/${z.id}/${n}.jpg`;
+  await Promise.all([put(x, at(x, 1)), put(x, at(x, 'back')), put(y, at(y, 1)), both && put(y, at(y, 'back'))]);
+  await x.call('link_photo', { p_take: take, p_path: at(x, 1), p_back: at(x, 'back') });
+  await y.call('link_photo', { p_take: take, p_path: at(y, 1), p_back: both ? at(y, 'back') : null });
+  return { post: (await x.call('link_post', { p_title: '' })).postId, back: at(x, 'back') };
+};
+const one = await duo(d, e);
+const seesD = async () => { const p = (await a.st()).posts.find((q) => q.id === one.post)?.people.find((q) => q.id === d.id); return `${p?.back === one.back} ${p?.locked} ${await look(a, one.back)}`; };
+check('撮る前は、友達の裏が見られない', (await seesD()) === 'false true false', await seesD());
+await duo(a, e, true);
+check('ほかの人と撮っただけでは、見られない', (await seesD()) === 'false true false', await seesD());
+await duo(d, a);
+check('いっしょに撮っても、自分が内カメなしなら見られない', (await seesD()) === 'false true false', await seesD());
+const two = await duo(a, d, true);
+check('内カメでいっしょに撮ると、その人のほかの投稿の裏も見られる', (await seesD()) === 'true false true', await seesD());
+check('まだいっしょに撮っていない友達には、暗いまま', (await b.st()).posts.find((q) => q.id === one.post).people.find((q) => q.id === d.id).locked === true);
+await a.call('delete_post', { p_post: two.post });
+check('その投稿を消すと、また見られなくなる', (await seesD()) === 'false true false', await seesD());
 
 await new Promise((r) => setTimeout(r, 500));
 check('知らせが本人に届いた', heard > 0 && stolen === 0, { heard, stolen });
