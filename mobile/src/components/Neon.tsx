@@ -96,10 +96,10 @@ export function SeasonFall({ on }: { on: boolean }) {
   );
 }
 
-const srcOf = (p: Photo) => (p.kind === 'uri' ? (p.uri ? { uri: p.uri } : undefined) : p.kind === 'placeholder' ? (p.face ? sampleFace(p.seed) : samplePhoto(p.seed)) : undefined);
+export const srcOf = (p: Photo) => (p.kind === 'uri' ? (p.uri ? { uri: p.uri } : undefined) : p.kind === 'placeholder' ? (p.face ? sampleFace(p.seed) : samplePhoto(p.seed)) : undefined);
 const PAD = 70; // 光が数字の外にはみ出す分
 // ぼかしを使わず、太くて薄い線を重ねて光らせる（どのスマホでも同じ見た目で、重くならない）
-const GLOW = [[120, 0.05], [94, 0.07], [70, 0.1], [50, 0.15], [34, 0.3], [22, 0.75]] as const;
+export const GLOW = [[120, 0.05], [94, 0.07], [70, 0.1], [50, 0.15], [34, 0.3], [22, 0.75]] as const;
 
 /** ネオン管の日付。左右で色が違う（ふだんはピンクと水色）。撮ってあれば、管の中に自分の内カメの写真が入る */
 export function NeonNumber({ day, photo, onPress, label }: { day: number; photo?: Photo; onPress: () => void; label: string }) {
@@ -138,7 +138,7 @@ export function NeonNumber({ day, photo, onPress, label }: { day: number; photo?
 }
 
 /** 写真と写真の境目（枠の中の割合。横線は y だけ、縦線は x） */
-function seams(n: number) {
+export function seams(n: number) {
   if (n === 3) return [{ x: 2 / 3, from: 0, to: 1 }, { y: 1 / 2, from: 2 / 3, to: 1 }];
   const rows = n === 4 ? [2, 2] : rowsOf(n);
   const all = rows.reduce((h, k) => h + 1 / k, 0); // 1人ずつが同じ形なので、段の高さは人数に反比例する
