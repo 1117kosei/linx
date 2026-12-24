@@ -1,6 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { uid } from '../data';
-import { sb } from './supabase';
+import { call, sb } from './supabase';
 
 const WEEK = 7 * 24 * 3600;
 const urls = new Map<string, { url: string; until: number }>();
@@ -14,6 +14,19 @@ export async function loadUrls(paths: (string | null | undefined)[]) {
   }
 }
 export const urlOf = (path: string | null | undefined) => (path ? urls.get(path)?.url : undefined);
+
+const TRASH = 'linx.trash';
+/** 消した投稿の写真を、置き場所からも消す。途中で切れたら、次に開いたときに続きをやる */
+export async function emptyTrash(force = false) {
+  if (!force && !localStorage.getItem(TRASH)) return;
+  localStorage.setItem(TRASH, '1');
+  const names = await call<string[]>('photo_trash');
+  if (names.length) {
+    const { data, error } = await sb.storage.from('photos').remove(names);
+    if (error || data.length < names.length) return;
+  }
+  localStorage.removeItem(TRASH);
+}
 
 /** 小さくしてから送る（1枚200KBくらい） */
 export async function upload(folder: string, uri: string, width: number) {

@@ -57,6 +57,8 @@ export type Store = {
   notifSeen: boolean;
   setNotifSeen: (v: boolean) => void;
   addComment: (postId: string, text: string) => void;
+  /** 自分が写っている投稿を消す。消せたら true */
+  deletePost: (postId: string) => Promise<boolean>;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
   /** 投稿の右下のマークで送る形（ハートか星） */
@@ -121,8 +123,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const addLinkPost = useCallback((ids: string[], title: string, photo: Photo) => {
     const group = ids.length > 1 ? uid() : undefined;
-    setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo }))]);
-    const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] };
+    const postId = uid();
+    setLinks((ls) => [...ls, ...ids.map((id) => ({ id: uid(), with: id, dayOffset: 0, title, group, photo, postId }))]);
+    const post: Post = { id: postId, from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [] };
     setPosts((ps) => [post, ...ps]);
     // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
     const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);
@@ -169,6 +172,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== 'me') } : p)));
   }, []);
 
+  const deletePost = useCallback(async (postId: string) => {
+    const gone = links.filter((l) => l.postId === postId).map((l) => `l:${l.id}`);
+    setPosts((ps) => ps.filter((p) => p.id !== postId));
+    setLinks((ls) => ls.filter((l) => l.postId !== postId));
+    setPins((ks) => ks.filter((k) => !gone.includes(k)));
+    return true;
+  }, [links]);
+
   const addComment = useCallback((postId: string, text: string) => {
     setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, comments: [...(p.comments || []), { id: uid(), who: 'me', text }] } : p)));
   }, []);
@@ -211,7 +222,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, me, updateMe, posts, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
-    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
+    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
     aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

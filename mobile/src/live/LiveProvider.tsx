@@ -6,7 +6,7 @@ import type { Anniversary, ChatMessage, Friend, LinkRecord, Photo, Post, Shape, 
 import { uid } from '../data';
 import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
 import { call, sb } from './supabase';
-import { loadUrls, upload, urlOf } from './photos';
+import { emptyTrash, loadUrls, upload, urlOf } from './photos';
 
 // ---------- サーバーから届く形（supabase/migrations の linx_state） ----------
 export type Person = { id: string; name: string; handle: string; color: string; photo: string | null };
@@ -101,6 +101,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
 
   useEffect(() => {
     refresh();
+    emptyTrash().catch(() => {});
     let ch: ReturnType<typeof sb.channel> | null = null;
     let off = false;
     sb.realtime.setAuth().then(() => {
@@ -157,7 +158,7 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
       };
     });
     const links = posts.filter((p) => p.from === 'me').flatMap((p) => p.with.map((w, i): LinkRecord => ({
-      id: i ? `${p.id}:${w}` : p.id, with: w, dayOffset: p.dayOffset, title: p.title, group: p.with.length > 1 ? p.id : undefined, photo: p.photo,
+      id: i ? `${p.id}:${w}` : p.id, with: w, dayOffset: p.dayOffset, title: p.title, group: p.with.length > 1 ? p.id : undefined, photo: p.photo, postId: p.id,
     })));
     // 最近話した人が上に来るように、新しいほうから並べる
     const chats: Record<string, ChatMessage[]> = {};
@@ -241,6 +242,17 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
     addComment: (postId, text) => {
       send('add_comment', { p_post: postId, p_text: text }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId
         ? { ...p, comments: [...p.comments, { id: uid(), who: myId, text, at: now() }] } : p)) }));
+    },
+    deletePost: async (postId) => {
+      try {
+        await call('delete_post', { p_post: postId });
+      } catch (e) {
+        // ほかの人が先に消していたら、それでよい
+        if ((e as Error).message !== 'not_found') { show('削除できませんでした。電波のいいところでもう一度ためしてね'); return false; }
+      }
+      emptyTrash(true).catch(() => {});
+      await refresh();
+      return true;
     },
     send: (to, text) => { send('send_message', { p_to: to, p_text: text }, (s) => ({ ...s, messages: [...s.messages, { id: uid(), from: myId, to, text, at: now() }] })); },
     addWish: (to, stamp, text) => { send('add_wish', { p_to: to, p_stamp: stamp, p_text: text }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now() }, ...s.wishes] })); },

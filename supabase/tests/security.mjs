@@ -130,6 +130,19 @@ check('ブロックした人をさがせない・招待でも戻れない', (awa
 await b.call('unfriend', { p_id: a.id });
 check('友達から削除するとチャットを送れない', !!(await a.call('send_message', { p_to: b.id, p_text: 'x' })).error);
 
+// ---------- 投稿を消す ----------
+const files = async (x) => ((await x.c.storage.from('photos').list(`link/${sa.id}/${x.id}`)).data ?? []).length;
+check('写っていない人は投稿を消せない', !!(await c.call('delete_post', { p_post: s.postId })).error && (await a.st()).posts.length === 1);
+check('投稿があるうちは写真を消せない', !(await a.c.storage.from('photos').remove([path(a)])).data?.length && (await files(a)) === 1);
+await a.call('set_pins', { p_pins: [s.postId] });
+check('写っている人なら、投稿した本人でなくても消せる', !(await d.call('delete_post', { p_post: s.postId }))?.error);
+const gone = await Promise.all([a, b, d].map((x) => x.st()));
+check('全員の画面から消えて、友達のままでいる', gone.every((x) => x.posts.length === 0) && gone[0].me.pins.length === 0 && gone[2].friends.length === 2, gone.map((x) => x.posts.length));
+const trash = await d.call('photo_trash');
+check('ほかの人は、消す写真の一覧を見られず、消すこともできない', trash.length === 3 && (await c.call('photo_trash')).length === 0 && !(await c.c.storage.from('photos').remove(trash)).data?.length, trash);
+await d.c.storage.from('photos').remove(trash);
+check('写真そのものも全員分なくなる', (await d.call('photo_trash')).length === 0 && !(await look(a, path(a))) && (await files(a)) === 0);
+
 await new Promise((r) => setTimeout(r, 500));
 check('知らせが本人に届いた', heard > 0 && stolen === 0, { heard, stolen });
 console.log(bad ? `\n${bad}件 失敗` : '\n全部OK');
