@@ -39,6 +39,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState('');
   const [title, setTitle] = useState('');
+  const [done, setDone] = useState(false); // 自分のタイトルを決めて「投稿」を押した
   const [busy, setBusy] = useState(false);
   const shown = useRef(new Set<string>(['me'])).current;
 
@@ -73,16 +74,19 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   }, [ls]);
 
   const act = async (fn: string, args?: Record<string, unknown>) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setMsg('');
+    let ok = false;
     try {
       await run(fn, args);
+      ok = true;
     } catch (e) {
       const m = (e as Error).message;
       setMsg(m === 'bad_code' ? 'その番号の集まりは見つかりませんでした' : m === 'not_ready' ? '全員の準備ができるまで待ってね' : m === 'one_shot' ? '4人以上は撮り直しなしの一発勝負です' : OFFLINE);
     }
     setBusy(false);
+    return ok;
   };
   const start = async () => {
     fx.tap();
@@ -150,10 +154,10 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
   const canRetake = n <= 3 || (late && missing.length > 0);
   const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
 
-  // だれかが投稿したら、全員の画面がここで閉じる
+  // だれかが投稿しても、自分のタイトルを決めるまでは閉じない
   const postId = ls?.postId;
   useEffect(() => {
-    if (!postId) return;
+    if (!postId || !done) return;
     active.current = false;
     (async () => {
       await call('link_leave').catch(() => {});
@@ -163,7 +167,7 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
       setTimeout(() => st.setShareId(postId), Platform.OS === 'web' ? 50 : 450);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postId]);
+  }, [postId, done]);
 
   const others = group.slice(1).map((g) => g.name).join('・');
   return (
@@ -251,16 +255,16 @@ export default function LiveLinkFlow({ onClose, code }: { onClose: () => void; c
               <View style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 16, overflow: 'hidden', backgroundColor: C.surface }}>
                 {shots.length > 0 && <PhotoView photo={photo} labels={shots.map((p) => p.name)} />}
               </View>
-              {missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
+              {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
               <Card className="flex-row items-center gap-2.5 px-4 py-1">
                 <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
                 <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
               </Card>
-              <Button size="lg" disabled={!canPost || busy} onPress={() => act('link_post', { p_title: title.trim() })}><UIText>{n}人の今日の投稿にする</UIText></Button>
-              {canRetake ? (
+              <Button size="lg" disabled={!(canPost || postId) || busy} onPress={async () => { if (await act('link_post', { p_title: title.trim() })) setDone(true); }}><UIText>{postId ? 'これでOK' : `${n}人の今日の投稿にする`}</UIText></Button>
+              {postId ? null : canRetake ? (
                 <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>みんなで撮り直す</UIText></Button>
               ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
-              <Sub style={{ textAlign: 'center' }}>誰か1人が投稿すると、{others}と友達になり、みんなの友達に見えます</Sub>
+              <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
             </ScrollView>
           )}
         </View>

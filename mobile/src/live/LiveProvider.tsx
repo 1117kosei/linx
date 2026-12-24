@@ -16,7 +16,7 @@ type State = {
   friends: (Full & { since: string; pins: { id: string; title: string; at: string; photos: string[] | null }[] })[];
   people: Person[];
   requests: (Person & { at: string })[];
-  posts: { id: string; title: string; at: string; people: { id: string; photo: string | null }[];
+  posts: { id: string; at: string; people: { id: string; photo: string | null; title: string }[];
     reactions: { who: string | null; shape: Shape; at: string }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
   wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
@@ -145,11 +145,12 @@ function Ready({ myId, state, setState, refresh, linkSubs, children }: Ready) {
     const isFriend = new Set(friends.map((f) => f.id));
     const posts = state.posts.map((p): Post => {
       const mine = p.people.some((x) => x.id === myId);
-      // 自分が写っていれば自分を、そうでなければ友達を先頭にする
-      const first = p.people.find((x) => (mine ? x.id === myId : isFriend.has(x.id))) ?? p.people[0];
+      // 自分が写っていれば自分を、そうでなければ友達（タイトルを付けた人が優先）を先頭にして、その人のタイトルを出す
+      const lead = p.people.filter((x) => (mine ? x.id === myId : isFriend.has(x.id)));
+      const first = lead.find((x) => x.title) ?? lead[0] ?? p.people[0];
       const people = [first, ...p.people.filter((x) => x !== first)];
       return {
-        id: p.id, title: p.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
+        id: p.id, title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
         dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)),
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),
         comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
