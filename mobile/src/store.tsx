@@ -64,7 +64,7 @@ type Store = {
 };
 
 /** 会ってリンクした回数がこの数になると、その人と遠隔リンク（電話しながら撮る）ができるようになる */
-export const REMOTE_UNLOCK = 3;
+export const REMOTE_UNLOCK = 1;
 
 const Ctx = createContext<Store | null>(null);
 
