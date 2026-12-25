@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ChatCard } from '../components/ChatCard';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C, card } from '../theme';
@@ -26,6 +26,7 @@ export function ChatListScreen() {
   const insets = useSafeAreaInsets();
   const ids = [...Object.keys(st.chats), ...st.friends.filter((f) => f.close).map((f) => f.id)]
     .filter((id, i, a) => a.indexOf(id) === i);
+  const width = useWindowDimensions().width - 24;
   const fs = ids.flatMap((id) => st.friend(id) ?? []);
   return (
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: 190 }}>
@@ -41,11 +42,11 @@ export function ChatListScreen() {
         {st.groups.map((g, i) => {
           const last = st.chats[g.id]?.slice(-1)[0];
           const who = last && last.from !== 'system' && last.from !== 'me' ? `${st.friend(last.from)?.name ?? ''}: ` : '';
-          return <ChatCard key={g.id} id={g.id} name={g.name} count={g.members.length + 1} text={last ? who + last.text : 'メッセージを送ってみよう'} first={i === 0}
+          return <ChatCard key={g.id} width={width} id={g.id} name={g.name} count={g.members.length + 1} text={last ? who + last.text : 'メッセージを送ってみよう'} first={i === 0}
             right={<GroupAvatar g={g} size={NUM_GROUP} />} onPress={() => nav.open({ kind: 'chat', id: g.id })} />;
         })}
         {fs.map((f, i) => (
-          <ChatCard key={f.id} f={f} id={f.id} name={f.name} text={st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} first={!st.groups.length && i === 0}
+          <ChatCard key={f.id} width={width} f={f} id={f.id} name={f.name} text={st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} first={!st.groups.length && i === 0}
             onPress={() => nav.open({ kind: 'chat', id: f.id })} />
         ))}
       </View>

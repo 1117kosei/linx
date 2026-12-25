@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { LinkAvatar } from '../components/LinkAvatar';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useStore } from '../store';
 import { AddFriendGlyph } from '../components/IconBtn';
-import { BirthNumber } from '../components/BirthNumber';
+import { BirthPhoto } from '../components/BirthPhoto';
 import { C, PALETTE } from '../theme';
 import { fx } from '../fx';
 import { Anniversary, daysUntil, Friend, Photo, Post, shortDate } from '../data';
@@ -70,39 +70,24 @@ export function PinTile({ pin, onPress, on, wide, w, flat }: { pin: Pin; onPress
 }
 
 /**
- * 写真を上の端まで広げて、下のふちに大きな誕生日を重ねる（写真の上は白、外は黒）。写真がなければ、その人の色。
+ * 写真を上の端まで広げて、下のふちに大きな誕生日を重ねる（写真の上は白、外は数字の中に写真の続き）。写真がなければ、その人の色。
  * onAdd があれば（自分だけ）、写真がないときに「写真を入れる」を出す
  */
 export function Hero({ f, onAdd, children }: { f: Friend; onAdd?: () => void; children?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const gid = `hero_${f.id.replace(/[^a-z0-9]/gi, '')}`;
+  const { width } = useWindowDimensions();
+  const photo = Math.round(insets.top + Math.min((width * 290) / 390, 420));
   return (
     <View>
-      <View style={{ backgroundColor: f.color, paddingTop: insets.top }}>
-        {f.photo && <Image source={{ uri: f.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={`${f.name}の写真`} />}
-        {/* 明るい写真や色でも、上のボタンと下の数字が読めるように暗くする */}
-        {!f.photo ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.25)' }]} /> : <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-          <Defs>
-            <LinearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#000" stopOpacity="0.4" />
-              <Stop offset="0.35" stopColor="#000" stopOpacity="0" />
-              <Stop offset="0.5" stopColor="#000" stopOpacity="0" />
-              <Stop offset="0.78" stopColor="#000" stopOpacity="0.45" />
-              <Stop offset="1" stopColor="#000" stopOpacity="0.45" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill={`url(#${gid})`} />
-        </Svg>}
-        <View style={s.hero}>
-          {children}
-          {!f.photo && onAdd && (
-            <Pressable onPress={onAdd} style={s.addPhoto} hitSlop={10} accessibilityRole="button">
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>写真を入れる</Text>
-            </Pressable>
-          )}
-        </View>
+      <BirthPhoto f={f} id={`hero_${f.id.replace(/[^a-z0-9]/gi, '')}`} width={width} photo={photo} pad={20} num={{ fit: Math.min(width - 40, 480) }} top={0.4} />
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top, height: photo - insets.top }}>
+        {children}
+        {!f.photo && onAdd && (
+          <Pressable onPress={onAdd} style={s.addPhoto} hitSlop={10} accessibilityRole="button">
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>写真を入れる</Text>
+          </Pressable>
+        )}
       </View>
-      {f.month > 0 && <View style={s.birth}><BirthNumber id={gid} month={f.month} day={f.day} /></View>}
     </View>
   );
 }
@@ -297,8 +282,6 @@ export function FriendListScreen() {
 }
 
 const s = StyleSheet.create({
-  hero: { width: '100%', aspectRatio: 390 / 290, maxHeight: 420 },
-  birth: { marginHorizontal: 20, maxWidth: 480 },
   addPhoto: { position: 'absolute', top: '33%', alignSelf: 'center', borderWidth: 1.5, borderColor: '#fff', borderRadius: 14, paddingVertical: 11, paddingHorizontal: 18 },
   header: { flexDirection: 'row', alignItems: 'center', height: 46, paddingLeft: 20, paddingRight: 10 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
