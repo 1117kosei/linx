@@ -34,7 +34,7 @@ if (typeof document !== 'undefined') {
   for (const e of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(e, wake, { capture: true, passive: true });
 }
 
-/** wait = 何ミリ秒あとに鳴らすか */
+/** wait = 何ミリ秒あとに鳴らすか。マイナスなら、そのぶん音の頭を飛ばしてすぐ鳴らす */
 export function play(name: Sound, wait = 0) {
   const buffer = buffers[name];
   // 止まっている間にたのまれた音は、あとからまとめて鳴らないように捨てる
@@ -42,5 +42,5 @@ export function play(name: Sound, wait = 0) {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.connect(ctx.destination);
-  src.start(ctx.currentTime + wait / 1000);
+  src.start(ctx.currentTime + Math.max(0, wait) / 1000, Math.max(0, -wait) / 1000);
 }
