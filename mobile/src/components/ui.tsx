@@ -51,8 +51,9 @@ export function RingsMark({ size = 24, left = C.ink, right = C.accent, gap = 0.5
 // 「linx」の文字の形（Unbounded ExtraBold）
 export const WORD = 'M0 -770H229V0H0ZM277 -584 392 -560 506 -584V0H277ZM392 -622Q334 -622 298 -651Q262 -680 262 -729Q262 -779 298 -808Q334 -837 392 -837Q452 -837 487 -808Q523 -779 523 -729Q523 -680 487 -651Q452 -622 392 -622ZM527 -573H756L795 -336V0H566V-371ZM999 -590Q1083 -590 1141 -557Q1199 -524 1230 -464Q1262 -403 1262 -322V0H1032V-289Q1032 -345 1002 -375Q973 -405 919 -405Q881 -405 853 -389Q825 -373 810 -344Q795 -315 795 -274L726 -310Q739 -403 778 -465Q818 -527 875 -558Q932 -590 999 -590ZM1236 0 1498 -319V-261L1251 -573H1503L1654 -386H1592L1742 -573H1993L1736 -258L1723 -341L2008 0H1748L1586 -199H1652L1491 0Z';
 
-export function Logo() {
-  const { ink } = useLook();
+export function Logo({ color }: { color?: string }) {
+  const look = useLook();
+  const ink = color ?? look.ink;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }} accessible accessibilityRole="image" accessibilityLabel="linx">
       <RingsMark size={24} left={ink} right={ink} />

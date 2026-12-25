@@ -250,7 +250,7 @@ function Ready({ myId, state, setState, refresh, far, refreshCalls, linkSubs, ch
     updateMe: async (p) => {
       const m = { ...data.me, ...p };
       let photo = m.photo === data.me.photo ? state.me.photo : null;
-      if (m.photo && m.photo !== data.me.photo) photo = await upload(`avatar/${myId}`, m.photo, 600);
+      if (m.photo && m.photo !== data.me.photo) photo = await upload(`avatar/${myId}`, m.photo, 1080);
       await call('update_profile', { p_name: m.name, p_handle: m.handle, p_bio: m.bio ?? '', p_month: m.month, p_day: m.day, p_photo: photo });
       await refresh();
     },

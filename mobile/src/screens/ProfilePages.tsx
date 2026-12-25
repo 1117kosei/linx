@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../store';
 import { useNav } from '../nav';
@@ -9,7 +10,7 @@ import { fx } from '../fx';
 import { Friend, shortDate } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { PageHead } from './MemoriesScreen';
-import { Hero, Pin, PinTile } from './ProfileScreen';
+import { Hero, NameRow, Pin, PinTile } from './ProfileScreen';
 import { DAYS, HANDLE, HANDLE_HELP } from '../components/BirthdayPicker';
 import { BirthdayStory } from './BirthdayStory';
 import { Button } from '../components/nativecn/Button';
@@ -123,6 +124,7 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const [menu, setMenu] = useState(false);
+  const [past, setPast] = useState(false);
   const [story, setStory] = useState<number | null>(null);
   const [detail, setDetail] = useState<Pin | null>(null);
   const f = st.friend(id);
@@ -147,34 +149,38 @@ export function FriendProfileScreen({ id }: { id: string }) {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
-      <View style={s.head}>
-        <Pressable onPress={nav.back} hitSlop={12} style={s.round} accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
-        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{f.name}</Text>
-        <Pressable onPress={() => { fx.tap(); setMenu(true); }} hitSlop={12} style={s.round} accessibilityLabel="メニュー"><Text style={{ color: C.ink, fontSize: 18, fontWeight: '900' }}>⋯</Text></Pressable>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 150, gap: 12 }}>
-        <Hero f={f} bio={bio} />
-        <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>
-          あなたとリンク <Text style={{ color: C.ink, fontWeight: '900' }}>{all.length}</Text> 回
-        </Text>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <StatusBar style={past || story !== null ? 'dark' : 'light'} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 150 }} scrollEventThrottle={32} onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > 230)}>
+        <Hero f={f} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 6 }}>
+        <NameRow f={f} right={<Text style={{ color: C.muted, fontSize: 14 }}>リンク <Text style={{ color: C.ink, fontWeight: '800' }}>{all.length}</Text> 回</Text>} />
+        {bio ? <Text style={{ color: C.ink, fontSize: 14, lineHeight: 21, marginBottom: 6 }}>{bio}</Text> : null}
 
         {isFriend ? <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">✍️ 寄せ書き</UIText></Button>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={soon}><UIText className="text-sm">🎁 欲しいもの</UIText></Button>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">💬 チャット</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">寄せ書き</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={soon}><UIText className="text-sm">欲しいもの</UIText></Button>
+          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">チャット</UIText></Button>
         </View>
 
         {/* ピン留め（本人がえらんだもの） */}
-        <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800', marginTop: 8 }}>ピン留め</Text>
-        {pins.length ? (
+        <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800', marginTop: 8, marginBottom: 6 }}>ピン留め</Text>
+        {!pins.length && <Sub>{f.name}はまだピン留めしていません</Sub>}
+        </> : <Sub>まだ友達ではありません。会ったらリンクしてみよう</Sub>}
+        </View>
+        {isFriend && pins.length > 0 && (
           <View style={s.pins}>
-            {pins.map((p) => <PinTile key={p.key} pin={p} onPress={() => { fx.tap(); setDetail(p); }} />)}
+            {pins.map((p) => <PinTile key={p.key} pin={p} flat onPress={() => { fx.tap(); setDetail(p); }} />)}
           </View>
-        ) : <Sub>{f.name}はまだピン留めしていません</Sub>}
-        </> : <Sub style={{ textAlign: 'center' }}>まだ友達ではありません。会ったらリンクしてみよう</Sub>}
+        )}
       </ScrollView>
+
+      {/* 戻ると⋯は、スクロールしてもいつも上にある */}
+      <View pointerEvents="box-none" style={[s.head, { top: insets.top + 4 }]}>
+        <Pressable onPress={nav.back} hitSlop={8} style={s.round} accessibilityRole="button" accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
+        <Pressable onPress={() => { fx.tap(); setMenu(true); }} hitSlop={8} style={s.round} accessibilityRole="button" accessibilityLabel="メニュー"><Text style={{ color: C.ink, fontSize: 18, fontWeight: '900' }}>⋯</Text></Pressable>
+      </View>
 
       <Sheet open={!!detail} onClose={() => setDetail(null)}>
         {detail && (
@@ -203,9 +209,9 @@ export function FriendProfileScreen({ id }: { id: string }) {
 const s = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: C.surface },
   arrow: { color: C.accent, fontSize: 24, fontWeight: '700', paddingHorizontal: 4 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52 },
-  round: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  pins: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  head: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between' },
+  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
+  pins: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, borderRadius: 14, overflow: 'hidden' },
   tile: { aspectRatio: 3 / 4, overflow: 'hidden', backgroundColor: C.surface },
   date: { position: 'absolute', left: 6, bottom: 5, color: '#fff', fontWeight: '800', fontSize: 11, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 },
