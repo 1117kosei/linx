@@ -234,3 +234,10 @@ export function useStore() {
   if (!s) throw new Error('StoreProvider がありません');
   return s;
 }
+
+/** その人といっしょに撮った写真（新しい順）。遠隔リンクの写真も入れる（リンク回数には数えない） */
+export function photosWith(st: Store, id: string): LinkRecord[] {
+  const far = st.posts.filter((p) => p.remote && p.from === 'me' && p.with.includes(id))
+    .map((p): LinkRecord => ({ id: p.id, with: id, dayOffset: p.dayOffset, title: p.title, photo: p.photo, postId: p.id, remote: true }));
+  return [...far, ...st.history(id)].filter((x) => x.photo).sort((a, b) => a.dayOffset - b.dayOffset);
+}

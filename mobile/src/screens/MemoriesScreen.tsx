@@ -4,7 +4,7 @@ import { LinkAvatar } from '../components/LinkAvatar';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useStore } from '../store';
+import { photosWith, useStore } from '../store';
 import { C } from '../theme';
 import { daysUntil, LinkRecord, longDate, shortDate } from '../data';
 import { BirthdayStory } from './BirthdayStory';
@@ -38,10 +38,7 @@ export default function MemoriesScreen({ id }: { id: string }) {
   const tw = (gw - 4) / 3;
   const f = st.friend(id);
   if (!f) return null;
-  // 遠隔リンクで撮った写真も、思い出には残す（リンク回数には数えない）
-  const far = st.posts.filter((p) => p.remote && p.from === 'me' && p.with.includes(id))
-    .map((p): LinkRecord => ({ id: p.id, with: id, dayOffset: p.dayOffset, title: p.title, photo: p.photo, postId: p.id, remote: true }));
-  const h = [...far, ...st.history(id)].filter((x) => x.photo).sort((a, b) => a.dayOffset - b.dayOffset);
+  const h = photosWith(st, id);
   const first = h[h.length - 1];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
