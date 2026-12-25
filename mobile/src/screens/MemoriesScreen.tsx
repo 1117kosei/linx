@@ -17,12 +17,18 @@ import { Text as UIText } from '../components/nativecn/Text';
 import { Avatar, PhotoView, Sub, Together } from '../components/ui';
 import { useNav } from '../nav';
 
-export function PageHead({ title, right }: { title: string; right?: React.ReactNode }) {
+/** onTitle があると、まん中の題名を押せる（label は読み上げ用） */
+export function PageHead({ title, right, onTitle, label }: { title: string; right?: React.ReactNode; onTitle?: () => void; label?: string }) {
   const nav = useNav();
   return (
     <View style={s.head}>
       <Pressable onPress={nav.back} hitSlop={12} style={s.back} accessibilityLabel="戻る"><Text style={{ color: C.ink, fontSize: 22 }}>‹</Text></Pressable>
-      <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', left: 64, right: 64, textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
+      <View pointerEvents={onTitle ? 'box-none' : 'none'} style={{ position: 'absolute', left: 64, right: 64, alignItems: 'center' }}>
+        <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityLabel={label}
+          style={({ pressed }) => ({ maxWidth: '100%', minHeight: 44, minWidth: 64, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+          <Text numberOfLines={1} style={{ textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 16 }}>{title}</Text>
+        </Pressable>
+      </View>
       {right ?? <View style={{ width: 38 }} />}
     </View>
   );
