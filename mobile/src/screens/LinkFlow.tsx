@@ -73,10 +73,11 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const shoot = async () => {
     for (const n of [3, 2, 1]) {
       setCount(n);
-      fx.tap();
+      fx.tick();
       await new Promise((r) => setTimeout(r, 650));
     }
     setCount(0);
+    fx.shutter();
     // カメラがないときのダミー: 全員同じ場面（同じ時間・同じ空）の別の角度
     const scene = Math.floor(Math.random() * 11);
     let mine: Photo = { kind: 'placeholder', seed: scene * 10 };

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
 import { useStore } from '../store';
 import { C } from '../theme';
-import { chime, fx } from '../fx';
+import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate, today } from '../data';
 import { Avatar, Logo, ShapeIcon, Sub, Together } from '../components/ui';
 import { AIM_SIZE, AimButton } from '../components/AimButton';
@@ -62,7 +62,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
   const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
 
-  // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（リンクの瞬間と同じ振動と音を小さく）
+  // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（振動と水滴の音）
   const scroll = useRef(new Animated.Value(0)).current;
   const scrollY = useRef(0);
   const pull = useRef(new Animated.Value(0)).current;
@@ -84,8 +84,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
         busy.current = true;
         Animated.timing(pull, { toValue: PULL, duration: 120, useNativeDriver: true }).start();
         Animated.timing(open, { toValue: 0, duration: 260, delay: 120, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
-          fx.snap();
-          chime(1);
+          fx.refresh();
           refresh?.();
           show('今日を更新しました');
           setTimeout(back, 450);
@@ -221,8 +220,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
       const prev = st.react(post.id, shape);
       const L = SHAPE_LABEL[shape];
       st.setAimTaught(true);
-      fx.pop();
-      chime(1);
+      fx.heart();
       st.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : `${st.names([post.from, ...post.with])}に${L}を送った！`);
       Animated.timing(burst, { toValue: 1, duration: 520, useNativeDriver: true }).start(() => setFlying(null));
     });

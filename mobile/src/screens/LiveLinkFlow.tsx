@@ -198,7 +198,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     const at = Date.parse(ls.shootAt) - offset.current.ms;
     if (at < Date.now() - 1500) { setSent(take); return; }
     const timers: ReturnType<typeof setTimeout>[] = [];
-    [3, 2, 1].forEach((k) => timers.push(setTimeout(() => { setCount(k); fx.tap(); }, at - k * 1000 - Date.now())));
+    [3, 2, 1].forEach((k) => timers.push(setTimeout(() => { setCount(k); fx.tick(); }, at - k * 1000 - Date.now())));
     timers.push(setTimeout(async () => {
       setCount(0);
       setSending(true);
@@ -209,6 +209,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
         if (!cam.current || !camReady.current) throw new Error('camera');
         const folder = `link/${session}/${live.myId}`;
         const snap = async (side: 'back' | 'front') => {
+          fx.shutter();
           const pic = await cam.current!.takePictureAsync({ quality: 0.8, isImageMirror: side === 'front' });
           fx.pop();
           return pic!.uri;

@@ -82,10 +82,11 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
     setPresser(who);
     for (const n of [3, 2, 1]) {
       setCount(n);
-      fx.tap();
+      fx.tick();
       await new Promise((r) => setTimeout(r, 650));
     }
     setCount(0);
+    fx.shutter();
     const withs = joinedRef.current;
     // 離れているので場面はそれぞれちがう（11場面から重ならないように）
     const a = Math.floor(Math.random() * 11);

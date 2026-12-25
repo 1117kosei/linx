@@ -50,5 +50,5 @@ npx expo start
 
 - `App.tsx` 下のタブと画面の切り替え
 - `src/screens/` 各画面（TodayScreen, LinkFlow, SkyScreen, CalendarScreen, MemoriesScreen, ChatScreen, ProfileScreen）
-- `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動とチャイム、`src/theme.ts` 色
-- `assets/sounds/` Linx のチャイム
+- `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動と効果音（鳴らすところは `src/sound.ts`・`src/sound.web.ts`）、`src/theme.ts` 色
+- `assets/sounds/` Linx のチャイムと効果音（全部計算で作った音。外のサービスの素材は使っていない）

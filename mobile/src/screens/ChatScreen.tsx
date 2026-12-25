@@ -69,7 +69,7 @@ function FriendRoom({ id }: { id: string }) {
   const f = st.friend(id);
   if (!f) return null;
   const ms = st.chats[id] || [];
-  const send = () => { if (!text.trim()) return; st.send(id, text.trim()); setText(''); };
+  const send = () => { if (!text.trim()) return; fx.sent(); st.send(id, text.trim()); setText(''); };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PageHead title={f.name} right={

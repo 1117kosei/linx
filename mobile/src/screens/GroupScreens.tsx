@@ -88,7 +88,7 @@ export function GroupRoomScreen({ g }: { g: Group }) {
   const [calling, setCalling] = useState(false);
   const [info, setInfo] = useState(false);
   const ms = st.chats[g.id] || [];
-  const send = () => { if (!text.trim()) return; st.send(g.id, text.trim()); setText(''); };
+  const send = () => { if (!text.trim()) return; fx.sent(); st.send(g.id, text.trim()); setText(''); };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <PageHead title={`${g.name}（${members.length + 1}）`} right={
