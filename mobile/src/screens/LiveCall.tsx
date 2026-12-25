@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { useNav } from '../nav';
 import { C } from '../theme';
-import { fx, ring } from '../fx';
+import { fx, linkSound } from '../fx';
 import type { Friend } from '../data';
 import { Sub } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
@@ -69,8 +69,8 @@ export function IncomingCall() {
   }, [id, refreshCalls]);
   useEffect(() => {
     if (!id || !here) return;
-    ring();
-    const t = setInterval(ring, 3000);
+    linkSound(2);
+    const t = setInterval(() => linkSound(2), 3000);
     return () => clearInterval(t);
   }, [id, here]);
   if (!c) return null;

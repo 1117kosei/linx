@@ -23,8 +23,8 @@ export const fx = {
   tick: () => { fx.tap(); play('tick'); },
   /** 撮った瞬間。スマホアプリ版はカメラが自分で音を出すので、Web版だけ鳴らす */
   shutter: () => { if (Platform.OS === 'web') play('shutter'); },
-  /** 裏返す。ms = 裏返り終わるまでの時間（置いた「パン」が着いた瞬間に合うように鳴らす） */
-  flip: (ms: number) => play('flip', Math.max(0, ms - FLIP_TAP)),
+  /** 裏返す。ms = 裏返り終わるまでの時間（置いた「パン」が着いた瞬間に合うように鳴らす。指でほとんど回してあれば、途中から鳴る） */
+  flip: (ms: number) => play('flip', ms - FLIP_TAP),
   /** 裏のネオンがつく（昔のテレビの砂嵐みたいな「ざざー」） */
   neon: () => play('neon'),
   /** 引っぱって更新 */
@@ -39,10 +39,7 @@ export const fx = {
   },
 };
 
-/** リンクした瞬間: 磁石みたいに「カチャッ」とくっつく音。人数が多いほど和音が増える */
+/** リンクした瞬間と、遠隔リンクに呼ばれたとき: 磁石みたいに「カチャッ」とくっつく音。人数が多いほど和音が増える */
 export function linkSound(people = 1) {
   play(people >= 3 ? 'link4' : people === 2 ? 'link2' : 'link1');
 }
-
-/** 遠隔リンクに呼ばれているときの着信音「カ・チ・リーン」 */
-export const ring = () => play('ring');
