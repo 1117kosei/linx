@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { C } from '../theme';
 import { fx } from '../fx';
+import { useDraft } from '../draft';
 import { Friend, Group, GROUP_MAX } from '../data';
 import { Avatar, Sub } from '../components/ui';
 import { CallBtn } from '../components/CallBtn';
@@ -84,7 +85,7 @@ export function GroupRoomScreen({ g }: { g: Group }) {
   const insets = useSafeAreaInsets();
   const members = useMembers(g);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(g.id);
   const [calling, setCalling] = useState(false);
   const [info, setInfo] = useState(false);
   const ms = st.chats[g.id] || [];
@@ -109,11 +110,12 @@ export function GroupRoomScreen({ g }: { g: Group }) {
           const mine = m.from === 'me';
           const f = mine ? undefined : st.friend(m.from);
           const head = !mine && ms[i - 1]?.from !== m.from; // 続けて話しているときは、名前とアイコンは最初だけ
+          const open = () => { if (f) { fx.tap(); nav.open({ kind: 'profile', id: f.id }); } };
           return (
             <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', flexDirection: 'row', gap: 8 }}>
-              {!mine && <View style={{ width: 32 }}>{head && f && <Avatar f={f} size={32} />}</View>}
+              {!mine && <View style={{ width: 32 }}>{head && f && <Pressable onPress={open} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${f.name}のプロフィールを見る`}><Avatar f={f} size={32} /></Pressable>}</View>}
               <View style={{ flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                {head && <Sub>{f?.name}</Sub>}
+                {head && <Pressable onPress={open} disabled={!f} hitSlop={6}><Sub>{f?.name}</Sub></Pressable>}
                 <View style={{ backgroundColor: mine ? C.accent : C.surface, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 14 }}>
                   <Text style={{ color: mine ? '#fff' : C.ink }}>{m.text}</Text>
                 </View>
