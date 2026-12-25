@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { uid } from '../data';
+import { canFilm, filmJpeg } from '../film';
 import { call, sb } from './supabase';
 
 const WEEK = 7 * 24 * 3600;
@@ -28,8 +29,8 @@ export async function emptyTrash(force = false) {
   localStorage.removeItem(TRASH);
 }
 
-/** 小さくしてから送る（1枚200KBくらい） */
-export async function upload(folder: string, uri: string, width: number, ratio?: number) {
+/** 送る前に小さくする（1枚200KBくらい） */
+async function shrink(uri: string, width: number, ratio?: number) {
   let image = await ImageManipulator.manipulate(uri).renderAsync();
   if (ratio) {
     // 撮る画面の枠（まん中を ratio の形で見せている）からはみ出た部分は、写真にも入れない
@@ -39,10 +40,26 @@ export async function upload(folder: string, uri: string, width: number, ratio?:
     }
   }
   const small = image.width > width ? await ImageManipulator.manipulate(image).resize({ width }).renderAsync() : image;
-  const out = await small.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+  return (await small.saveAsync({ compress: 0.7, format: SaveFormat.JPEG })).uri;
+}
+async function put(folder: string, body: ArrayBuffer) {
   const path = `${folder}/${uid()}.jpg`;
-  const body = await (await fetch(out.uri)).arrayBuffer();
   const { error } = await sb.storage.from('photos').upload(path, body, { contentType: 'image/jpeg' });
   if (error) throw error;
   return path;
+}
+const bytes = async (uri: string) => (await fetch(uri)).arrayBuffer();
+
+export async function upload(folder: string, uri: string, width: number, ratio?: number) {
+  return put(folder, await bytes(await shrink(uri, width, ratio)));
+}
+
+/** リンクで撮った写真。あとで全員にフィルムの色をかけられるように、色をかけた1枚も送っておく。そちらが作れなくても、もとの写真だけで進める */
+export async function uploadShot(folder: string, uri: string, width: number, ratio: number) {
+  const small = await shrink(uri, width, ratio);
+  const [path, film] = await Promise.all([
+    bytes(small).then((b) => put(folder, b)),
+    canFilm ? filmJpeg(small).then((b) => b.arrayBuffer()).then((b) => put(folder, b)).catch(() => null) : null,
+  ]);
+  return { path, film };
 }
