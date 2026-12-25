@@ -25,7 +25,7 @@ export const fx = {
   shutter: () => { if (Platform.OS === 'web') play('shutter'); },
   /** 裏返す。ms = 裏返り終わるまでの時間（置いた「パン」が着いた瞬間に合うように鳴らす） */
   flip: (ms: number) => play('flip', Math.max(0, ms - FLIP_TAP)),
-  /** 裏のネオンがつく */
+  /** 裏のネオンがつく（昔のテレビの砂嵐みたいな「ざざー」） */
   neon: () => play('neon'),
   /** 引っぱって更新 */
   refresh: () => { fx.snap(); play('refresh'); },
