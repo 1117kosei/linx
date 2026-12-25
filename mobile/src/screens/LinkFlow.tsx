@@ -8,7 +8,7 @@ import { C, card } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, ME, Photo, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
-import { SelfieSwitch } from '../components/SelfieSwitch';
+import { FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -30,6 +30,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [title, setTitle] = useState('');
   const [selfie, setSelfie] = useState(false);
+  const [innerFirst, setInnerFirst] = useState(false);
   const canRetake = group.length + 1 <= 3; // 4人以上は決まらなくなるので一発勝負
   const shown = useRef(new Set<string>([ME.id])).current; // 輪がもうつながった人
 
@@ -161,6 +162,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
                 <Text style={s.big}>{`${st.names(group.map((g) => g.id))}と\n同時に撮ります`}</Text>
                 <Sub style={{ textAlign: 'center' }}>{canRetake ? '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター' : '誰か1人が押せばOK。全員のスマホが同時にシャッター\n4人以上は撮り直しなしの一発勝負！'}</Sub>
                 <SelfieSwitch on={selfie} onChange={setSelfie} />
+                {selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
                 <Pressable style={s.shutter} onPress={shoot} accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
             )}
