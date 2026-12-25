@@ -9,7 +9,7 @@ const safe = (p: () => Promise<void>) => {
 };
 
 /** flip.wav の頭から「パン」までの時間（ミリ秒） */
-const FLIP_TAP = 460;
+const FLIP_TAP = 130;
 
 export const fx = {
   tap: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
