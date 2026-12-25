@@ -7,6 +7,8 @@ import { C } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, Group, Photo, shortDate } from '../data';
 import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
+import { FilmSwitch } from '../components/SelfieSwitch';
+import { canFilm, useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { PickRow } from '../components/PickRow';
@@ -47,6 +49,9 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
   const shooting = useRef(false);
 
   const title1 = group ? group.name : fs[0].name;
+  // フィルムの色。もとの写真は photo に残しておくので、いつでも戻せる
+  const [film, setFilm] = useState(false);
+  const { shown: look, busy: developing } = useFilm(photo, film);
   const canRetake = shotWith.length + 1 <= 3; // 4人以上は一発勝負
 
   // 呼び出し → 相手が1人ずつ出る（デモ）
@@ -113,7 +118,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
 
   const submit = () => {
     if (!photo) return;
-    const post = st.addRemotePost(shotWith.map((f) => f.id), title.trim(), photo, group?.id);
+    const post = st.addRemotePost(shotWith.map((f) => f.id), title.trim(), look!, group?.id);
     st.send(group ? group.id : fs[0].id, `🔗 ${group ? `${shotWith.length + 1}人で` : ''}遠隔リンクして撮りました${title.trim() ? `「${title.trim()}」` : ''}`);
     setPosted(post.id);
     setStep('call'); // 投稿しても通話はそのまま
@@ -189,14 +194,15 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
             <View style={{ width: '100%', borderRadius: 16, overflow: 'hidden' }}>
-              <Together photo={photo} labels={['あなた', ...shotWith.map((f) => f.name)]} />
+              <Together photo={look!} labels={['あなた', ...shotWith.map((f) => f.name)]} />
               <FarTag />
             </View>
+            {canFilm && <FilmSwitch on={film} onChange={setFilm} />}
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
             </Card>
-            <Button size="lg" onPress={submit}><UIText>{`${shotWith.length + 1}人の今日の投稿にする`}</UIText></Button>
+            <Button size="lg" disabled={developing} onPress={submit}><UIText>{`${shotWith.length + 1}人の今日の投稿にする`}</UIText></Button>
             {canRetake ? (
               <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('call'); }}>
                 <UIText>{shotWith.length > 1 ? 'みんなで撮り直す' : '2人で撮り直す'}</UIText>

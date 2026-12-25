@@ -27,6 +27,11 @@ export function FirstLens({ inner, onChange }: { inner: boolean; onChange: (inne
   );
 }
 
+/** フィルムの色を、いっしょに撮った全員の写真にかけるか。これも全員で1つ。最初はいつもオフ */
+export function FilmSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return <SelfieSwitch on={on} onChange={onChange} label="みんなの写真をフィルムの色にする" />;
+}
+
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, alignSelf: 'center' },
   pick: { flexDirection: 'row', alignSelf: 'center', padding: 3, borderRadius: 999, backgroundColor: C.surface2 },

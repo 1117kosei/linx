@@ -8,7 +8,8 @@ import { C, card } from '../theme';
 import { chime, fx } from '../fx';
 import { Friend, ME, Photo, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
-import { FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
+import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
+import { canFilm, useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -31,6 +32,9 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [selfie, setSelfie] = useState(false);
   const [innerFirst, setInnerFirst] = useState(false);
+  // フィルムの色。もとの写真は photo に残しておくので、いつでも戻せる
+  const [film, setFilm] = useState(false);
+  const { shown: look, busy: developing } = useFilm(photo, film);
   const canRetake = group.length + 1 <= 3; // 4人以上は決まらなくなるので一発勝負
   const shown = useRef(new Set<string>([ME.id])).current; // 輪がもうつながった人
 
@@ -94,7 +98,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
   const submit = () => {
     if (!photo) return;
-    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), photo, selfie);
+    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), look!, selfie);
     st.show(`${st.names(group.map((g) => g.id))}と投稿しました！`);
     onClose();
     // 投稿したらすぐ、ストーリー用の1枚を作る画面へ（前の画面が閉じきってから開く）
@@ -171,7 +175,8 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
-            <Together photo={photo} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
+            <Together photo={look!} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
+            {canFilm && <FilmSwitch on={film} onChange={setFilm} />}
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input
@@ -182,7 +187,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
                 maxLength={30}
               />
             </Card>
-            <Button size="lg" onPress={submit}>
+            <Button size="lg" disabled={developing} onPress={submit}>
               <UIText>{`${group.length + 1}人の今日の投稿にする`}</UIText>
             </Button>
             {canRetake ? (

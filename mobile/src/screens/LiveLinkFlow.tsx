@@ -8,14 +8,15 @@ import { chime, fx } from '../fx';
 import { Photo, shortDate } from '../data';
 import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
-import { FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
+import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
+import { canFilm } from '../film';
 import { call } from '../live/supabase';
 import { inviteUrl } from '../live/invite';
-import { loadUrls, upload, urlOf } from '../live/photos';
+import { loadUrls, uploadShot, urlOf } from '../live/photos';
 import { askMotion, useShake } from '../live/useShake';
 import { Person, remoteWhy, toFriend } from '../live/LiveProvider';
 import { FarCalling } from './LiveCall';
@@ -23,7 +24,7 @@ import { DashedLink, FarTag } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
-  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean;
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean; film?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
   /** 遠隔リンクのときだけ（remote_beat）。here=相手が画面を開いている */
   call?: { status: 'calling' | 'answered' | 'declined'; here: boolean };
@@ -150,6 +151,9 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   // どちらから撮るか（これも全員で1つ。最初は外カメから）
   const innerFirst = !!ls?.innerFirst;
   const setInnerFirst = (p_on: boolean) => { act('link_inner_first', { p_on }); };
+  // フィルムの色（これも全員で1つ。撮ったあとに選ぶ）。どちらの写真を見せるかはサーバーが決めて、shot と back に入れてくれる
+  const film = !!ls?.film;
+  const setFilm = (p_on: boolean) => { act('link_film', { p_on }); };
   const first = selfie && innerFirst ? 'front' : 'back';
   const want = useRef({ selfie, first } as { selfie: boolean; first: 'back' | 'front' });
   want.current = { selfie, first };
@@ -209,10 +213,10 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           fx.pop();
           return pic!.uri;
         };
-        const send = (uri: string) => { const p = upload(folder, uri, 1080, SHOT); p.catch(() => {}); return p; }; // 失敗は下の await で受け取る
+        const send = (uri: string) => { const p = uploadShot(folder, uri, 1080, SHOT); p.catch(() => {}); return p; }; // 失敗は下の await で受け取る
         // 表（外カメ）はなくてはいけない。裏（内カメ）は、撮れなくても表だけで送る
-        let front: Promise<string> | null = null;
-        let back: Promise<string> | null = null;
+        let front: ReturnType<typeof uploadShot> | null = null;
+        let back: ReturnType<typeof uploadShot> | null = null;
         let noBack = false;
         for (const side of both ? [one, two] : [one]) {
           try {
@@ -225,8 +229,9 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           }
         }
         setFacing(null);
-        const backPath = await (back as Promise<string> | null)?.catch(() => { noBack = true; return null; }) ?? null;
-        await run('link_photo', { p_take: take, p_path: await front!, p_back: backPath });
+        const inner = await (back as ReturnType<typeof uploadShot> | null)?.catch(() => { noBack = true; return null; }) ?? null;
+        const outer = await front!;
+        await run('link_photo', { p_take: take, p_path: outer.path, p_back: inner?.path ?? null, p_film: outer.film, p_film_back: inner?.film ?? null });
         if (noBack) setMsg('内カメで撮れなかったので、あなたの写真は表だけです');
       } catch (e) {
         setMsg((e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
@@ -384,6 +389,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                   <Together photo={backs} style={{ borderRadius: 16 }} />
                 </View>
               )}
+              {canFilm && !postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
               {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
               <Card className="flex-row items-center gap-2.5 px-4 py-1">
                 <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
