@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { LinkAvatar } from '../components/LinkAvatar';
+import { ChatCard } from '../components/ChatCard';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -17,46 +17,38 @@ import { GroupAvatar, GroupRoomScreen } from './GroupScreens';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { fx } from '../fx';
 
+const NUM_GROUP = 58; // グループのアイコンの大きさ（誕生日の数字と同じ高さ）
+
+/** チャット一覧。友達ごとのカードが重なって並ぶ */
 export function ChatListScreen() {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
   const ids = [...Object.keys(st.chats), ...st.friends.filter((f) => f.close).map((f) => f.id)]
     .filter((id, i, a) => a.indexOf(id) === i);
+  const fs = ids.flatMap((id) => st.friend(id) ?? []);
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 190, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <Text style={{ color: C.ink, fontSize: 22, fontWeight: '800' }}>チャット</Text>
-        <Button variant="outline" size="sm" onPress={() => { fx.tap(); if (st.live) st.show('グループは準備中です'); else nav.open({ kind: 'pickMembers' }); }}><UIText>＋ グループを作る</UIText></Button>
+    <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: 190 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 60 }}>
+        <Text style={{ color: C.ink, fontSize: 26, fontWeight: '800' }}>チャット</Text>
+        <Pressable onPress={() => { fx.tap(); if (st.live) st.show('グループは準備中です'); else nav.open({ kind: 'pickMembers' }); }} hitSlop={12}
+          style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button">
+          <Text style={{ color: C.ink, fontSize: 15, fontWeight: '800' }}>グループを作る</Text>
+        </Pressable>
       </View>
-      {st.groups.map((g) => {
-        const last = st.chats[g.id]?.slice(-1)[0];
-        const who = last && last.from !== 'system' && last.from !== 'me' ? `${st.friend(last.from)?.name ?? ''}: ` : '';
-        return (
-          <Pressable key={g.id} onPress={() => nav.open({ kind: 'chat', id: g.id })} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
-            <GroupAvatar g={g} size={48} />
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800' }}>{g.name} <Text style={{ color: C.muted, fontWeight: '500' }}>{g.members.length + 1}</Text></Text>
-              <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{last ? who + last.text : 'メッセージを送ってみよう'}</Text>
-            </View>
-          </Pressable>
-        );
-      })}
-      {!ids.length && <Sub style={{ textAlign: 'center', marginTop: 30 }}>友達ができると、ここで話せます</Sub>}
-      {ids.map((id) => {
-        const f = st.friend(id);
-        if (!f) return null;
-        const last = st.chats[id]?.slice(-1)[0];
-        return (
-          <Pressable key={id} onPress={() => nav.open({ kind: 'chat', id })} className="flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3 active:opacity-80">
-            <LinkAvatar f={f} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: C.ink, fontWeight: '800' }}>{f.name}</Text>
-              <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{last ? last.text : 'メッセージを送ってみよう'}</Text>
-            </View>
-          </Pressable>
-        );
-      })}
+      {!fs.length && !st.groups.length && <Sub style={{ textAlign: 'center', marginTop: 30 }}>友達ができると、ここで話せます</Sub>}
+      <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
+        {st.groups.map((g, i) => {
+          const last = st.chats[g.id]?.slice(-1)[0];
+          const who = last && last.from !== 'system' && last.from !== 'me' ? `${st.friend(last.from)?.name ?? ''}: ` : '';
+          return <ChatCard key={g.id} id={g.id} name={g.name} count={g.members.length + 1} text={last ? who + last.text : 'メッセージを送ってみよう'} first={i === 0}
+            right={<GroupAvatar g={g} size={NUM_GROUP} />} onPress={() => nav.open({ kind: 'chat', id: g.id })} />;
+        })}
+        {fs.map((f, i) => (
+          <ChatCard key={f.id} f={f} id={f.id} name={f.name} text={st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} first={!st.groups.length && i === 0}
+            onPress={() => nav.open({ kind: 'chat', id: f.id })} />
+        ))}
+      </View>
     </ScrollView>
   );
 }
