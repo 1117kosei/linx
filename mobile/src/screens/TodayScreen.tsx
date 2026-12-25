@@ -62,7 +62,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
   const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
 
-  // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（振動と、短い2音）
+  // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（振動と、水滴の音）
   const scroll = useRef(new Animated.Value(0)).current;
   const scrollY = useRef(0);
   const pull = useRef(new Animated.Value(0)).current;
