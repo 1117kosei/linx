@@ -1,18 +1,44 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useStore } from '../store';
-import { C } from '../theme';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { photosWith, useStore } from '../store';
 import { fx } from '../fx';
-import { daysUntil, Friend } from '../data';
-import { Avatar } from '../components/ui';
-import { Button } from '../components/nativecn/Button';
-import { Input } from '../components/nativecn/Input';
-import { Text as UIText } from '../components/nativecn/Text';
+import { daysUntil, Friend, LinkRecord, shortDate } from '../data';
+import { PhotoView } from '../components/ui';
 
 const STAMPS = ['🎉', '🎂', '💐', '🎁', '✨'];
 const DURATION = 6000;
+
+/** ふたりで撮った写真（新しい4枚まで）で画面をうめる。1枚は全面、2枚は左右、3枚は左に1枚と右に2枚、4枚は2×2。なければその人の写真か色に、大きな誕生日 */
+function Photos({ f, shots }: { f: Friend; shots: LinkRecord[] }) {
+  if (!shots.length) {
+    return (
+      <View style={{ flex: 1, backgroundColor: f.color, justifyContent: 'flex-end' }}>
+        {f.photo ? <Image source={{ uri: f.photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.25)' }]} />
+        {f.month > 0 && <Text style={s.birth} numberOfLines={1} adjustsFontSizeToFit>{f.month}.{f.day}</Text>}
+      </View>
+    );
+  }
+  const cols = shots.length === 1 ? [[0]] : shots.length === 2 ? [[0], [1]] : shots.length === 3 ? [[0], [1, 2]] : [[0, 2], [1, 3]];
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', gap: 6 }}>
+      {cols.map((col, c) => (
+        <View key={c} style={{ flex: 1, gap: 6 }}>
+          {col.map((k) => (
+            <View key={shots[k].id} style={{ flex: 1, overflow: 'hidden' }}>
+              {/* 1枚の中の人と人の間は細く、写真と写真の間は太く */}
+              <PhotoView photo={shots[k].photo!} style={{ backgroundColor: '#000' }} />
+              <Text style={s.date}>{shortDate(shots[k].dayOffset)}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** 誕生日の人のストーリー。左右タップで人を移動、下から寄せ書きを送る */
 export function BirthdayStory({ people, start, onClose }: { people: Friend[]; start: number | null; onClose: () => void }) {
@@ -53,6 +79,8 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
   if (!p) return null;
   const n = daysUntil(p.month, p.day);
   const ws = st.wishes[p.id] || [];
+  const shots = photosWith(st, p.id).slice(0, 4);
+  const note = [ws.length ? `${ws.length}人が書きました` : '', n === 0 ? (ws.length ? '' : 'まだだれも書いていません') : '寄せ書きは当日に届きます'].filter(Boolean).join('。');
   const done = ws.some((w) => w.from === 'me');
 
   const send = () => {
@@ -68,11 +96,22 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: p.color, opacity: 0.28 }]} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: n === 0 ? '#2a1f05' : '#0b0d1f', opacity: 0.6 }]} />
+        {/* 写真。左右タップで移動 */}
+        <View style={{ flex: 1 }}>
+          <Photos f={p} shots={shots} />
+          {/* 明るい写真でも、上の名前と✕が読めるように暗くする */}
+          <Svg style={[s.shade, { height: insets.top + 110 }]} pointerEvents="none">
+            <Defs><LinearGradient id="bday_top" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#000" stopOpacity="0.55" /><Stop offset="1" stopColor="#000" stopOpacity="0" /></LinearGradient></Defs>
+            <Rect width="100%" height="100%" fill="url(#bday_top)" />
+          </Svg>
+          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+            <Pressable style={{ flex: 1 }} onPress={() => go(-1)} accessibilityLabel="前の人" />
+            <Pressable style={{ flex: 2 }} onPress={() => go(1)} accessibilityLabel="次の人" />
+          </View>
+        </View>
 
         {/* 上: 進み具合と名前 */}
-        <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, gap: 10 }}>
+        <View style={[s.top, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
           <View style={{ flexDirection: 'row', gap: 4 }}>
             {people.map((q, k) => (
               <View key={q.id} style={s.bar}>
@@ -80,54 +119,43 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
               </View>
             ))}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Avatar f={p} size={32} />
-            <Text style={{ color: '#fff', fontWeight: '800', flex: 1 }}>{p.name}</Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: '#fff', fontSize: 22 }}>✕</Text></Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8 }} pointerEvents="box-none">
+            <Text style={s.name} numberOfLines={1}>{p.name}</Text>
+            <Pressable onPress={onClose} hitSlop={14} accessibilityRole="button" accessibilityLabel="閉じる">
+              <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M5 5l14 14M19 5L5 19" stroke="#fff" strokeWidth={2} strokeLinecap="round" /></Svg>
+            </Pressable>
           </View>
         </View>
 
-        {/* 真ん中: 左右タップで移動 */}
-        <View style={{ flex: 1 }}>
-          <View style={s.center} pointerEvents="none">
-            {n === 0 && <Text style={{ fontSize: 34 }}>👑</Text>}
-            <Avatar f={p} size={140} ring={n === 0 ? C.gold : C.blue} />
-            <Text style={s.msg}>{n === 0 ? `${p.name}さん、今日が誕生日！` : `${p.name}さんの誕生日まで あと${n}日`}</Text>
-            <Text style={{ color: '#dfe3ff', fontSize: 13 }}>
-              {ws.length ? `${ws.length}人がお祝い中` : n === 0 ? 'まだお祝いが少なめです' : '寄せ書きは当日に届きます'}
-            </Text>
+        {/* 下: あと何日と、寄せ書き */}
+        <View style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: insets.bottom + 20, gap: 18 }}>
+          <View style={{ gap: 6 }}>
+            <Text style={s.big}>{n === 0 ? '今日が誕生日' : `あと${n}日`}</Text>
+            <Text style={{ color: '#d6d6d6', fontSize: 14 }}>{note}</Text>
           </View>
-          <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
-            <Pressable style={{ flex: 1 }} onPress={() => go(-1)} accessibilityLabel="前の人" />
-            <Pressable style={{ flex: 2 }} onPress={() => go(1)} accessibilityLabel="次の人" />
-          </View>
-        </View>
-
-        {/* 届いている寄せ書き */}
-        {ws.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingBottom: 10 }}>
-            {ws.map((w) => (
-              <View key={w.id} style={s.wish}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{w.stamp} {w.from === 'me' ? 'あなた' : st.friend(w.from)?.name}</Text>
-                <Text style={{ color: '#e8e8f0', fontSize: 13 }} numberOfLines={3}>{w.text}</Text>
-              </View>
-            ))}
-          </ScrollView>
-        )}
-
-        {/* 下: 寄せ書きを書く */}
-        <View style={{ paddingHorizontal: 12, paddingBottom: insets.bottom + 12 }}>
+          {ws.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ gap: 20, paddingHorizontal: 20 }}>
+              {ws.map((w) => (
+                <View key={w.id} style={{ maxWidth: 200, gap: 2 }}>
+                  <Text style={{ color: '#a9a9a9', fontSize: 12 }}>{w.stamp} {w.from === 'me' ? 'あなた' : st.friend(w.from)?.name}</Text>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }} numberOfLines={2}>{w.text}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          )}
           {done ? (
-            <View style={s.done}><Text style={{ color: C.gold, fontWeight: '800' }}>✓ 寄せ書きを{n === 0 ? '送りました' : '予約しました'}</Text></View>
+            <View style={s.done}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>寄せ書きを{n === 0 ? '送りました' : '予約しました'}</Text></View>
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Pressable style={s.stamp} onPress={() => { fx.tap(); setStamp(STAMPS[(STAMPS.indexOf(stamp) + 1) % STAMPS.length]); }}
-                accessibilityLabel={`スタンプを変える（いまは${stamp}）`}>
-                <Text style={{ fontSize: 22 }}>{stamp}</Text>
-              </Pressable>
-              <Input value={text} onChangeText={setText} placeholder={`${p.name}さんへ寄せ書き…`} className="flex-1 rounded-full"
-                onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onSubmitEditing={send} returnKeyType="send" maxLength={80} />
-              <Button className="bg-white" onPress={send}><UIText className="text-black">{n === 0 ? '送る' : '予約'}</UIText></Button>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={s.field}>
+                <TextInput value={text} onChangeText={setText} placeholder={`${p.name}へ寄せ書き`} placeholderTextColor="#b4b4bb" style={s.input}
+                  onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onSubmitEditing={send} returnKeyType="send" maxLength={80} />
+                <Pressable style={s.stamp} onPress={() => { fx.tap(); setStamp(STAMPS[(STAMPS.indexOf(stamp) + 1) % STAMPS.length]); }}
+                  accessibilityRole="button" accessibilityLabel={`スタンプを変える（いまは${stamp}）`}>
+                  <Text style={{ fontSize: 20 }}>{stamp}</Text>
+                </Pressable>
+              </View>
+              <Pressable style={s.send} onPress={send} accessibilityRole="button"><Text style={{ color: '#111', fontWeight: '800', fontSize: 15 }}>{n === 0 ? '送る' : '予約'}</Text></Pressable>
             </View>
           )}
         </View>
@@ -139,9 +167,16 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
 const s = StyleSheet.create({
   bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', overflow: 'hidden' },
   fill: { height: 3, backgroundColor: '#fff' },
-  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 24 },
-  msg: { color: '#fff', fontSize: 20, fontWeight: '900', textAlign: 'center' },
-  wish: { width: 170, borderRadius: 16, padding: 10, gap: 4, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.15)' },
-  stamp: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)' },
-  done: { borderRadius: 999, paddingVertical: 14, alignItems: 'center', borderWidth: 1, borderColor: '#5a4618', backgroundColor: '#1c170c' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, gap: 18 },
+  shade: { position: 'absolute', top: 0, left: 0, right: 0, width: '100%' },
+  name: { flex: 1, color: '#fff', fontSize: 18, fontWeight: '800' },
+  date: { position: 'absolute', left: 12, bottom: 10, color: '#fff', fontSize: 16, fontWeight: '800', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
+  birth: { color: '#fff', fontSize: 128, lineHeight: 140, fontWeight: '900', letterSpacing: -6, paddingHorizontal: 20, paddingBottom: 8 },
+  big: { color: '#fff', fontSize: 40, lineHeight: 50, fontWeight: '900' },
+  field: { flex: 1, height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: '#29292e' },
+  // 16より小さいと、iPhoneのSafariが書くときに画面を拡大する
+  input: { flex: 1, minWidth: 0, height: 52, paddingLeft: 18, color: '#fff', fontSize: 16 },
+  stamp: { width: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
+  send: { height: 52, paddingHorizontal: 24, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  done: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#29292e' },
 });
