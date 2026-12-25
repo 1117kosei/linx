@@ -1,8 +1,9 @@
 /** 音のファイル */
 export const SOUNDS = {
-  chime1: require('../assets/sounds/chime-1.wav'),
-  chime2: require('../assets/sounds/chime-2.wav'),
-  chime4: require('../assets/sounds/chime-4.wav'),
+  link1: require('../assets/sounds/link-1.wav'),
+  link2: require('../assets/sounds/link-2.wav'),
+  link4: require('../assets/sounds/link-4.wav'),
+  ring: require('../assets/sounds/ring.wav'),
   flip: require('../assets/sounds/flip.wav'),
   neon: require('../assets/sounds/neon-on.wav'),
   refresh: require('../assets/sounds/refresh.wav'),

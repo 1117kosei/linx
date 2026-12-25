@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useStore } from '../store';
 import { C } from '../theme';
-import { chime, fx } from '../fx';
+import { fx, linkSound } from '../fx';
 import { Photo, shortDate } from '../data';
 import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
@@ -187,7 +187,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     if (!linked) return;
     setJoined(true);
     if (!perm?.granted) askPerm();
-    const snap = setTimeout(() => { fx.snap(); chime(2); }, 520);
+    const snap = setTimeout(() => { fx.snap(); linkSound(2); }, 520);
     const t = setTimeout(() => setJoined(false), 2000);
     return () => { clearTimeout(snap); clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

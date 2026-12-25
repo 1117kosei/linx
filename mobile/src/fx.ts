@@ -39,7 +39,10 @@ export const fx = {
   },
 };
 
-/** リンクした瞬間の「カ・チ・リーン」。人数が多いほど和音が増える */
-export function chime(people = 1) {
-  play(people >= 3 ? 'chime4' : people === 2 ? 'chime2' : 'chime1');
+/** リンクした瞬間: 磁石みたいに「カチャッ」とくっつく音。人数が多いほど和音が増える */
+export function linkSound(people = 1) {
+  play(people >= 3 ? 'link4' : people === 2 ? 'link2' : 'link1');
 }
+
+/** 遠隔リンクに呼ばれているときの着信音「カ・チ・リーン」 */
+export const ring = () => play('ring');
