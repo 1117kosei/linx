@@ -8,8 +8,8 @@ const safe = (p: () => Promise<void>) => {
   p().catch(() => {});
 };
 
-/** flip.wav の頭から「トン」までの時間（ミリ秒） */
-const FLIP_TAP = 230;
+/** flip.wav の頭から「パン」までの時間（ミリ秒） */
+const FLIP_TAP = 130;
 
 export const fx = {
   tap: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
@@ -23,7 +23,7 @@ export const fx = {
   tick: () => { fx.tap(); play('tick'); },
   /** 撮った瞬間。スマホアプリ版はカメラが自分で音を出すので、Web版だけ鳴らす */
   shutter: () => { if (Platform.OS === 'web') play('shutter'); },
-  /** 裏返す。ms = 裏返り終わるまでの時間（置いた「トン」が着いた瞬間に合うように鳴らす） */
+  /** 裏返す。ms = 裏返り終わるまでの時間（置いた「パン」が着いた瞬間に合うように鳴らす） */
   flip: (ms: number) => play('flip', Math.max(0, ms - FLIP_TAP)),
   /** 裏のネオンがつく */
   neon: () => play('neon'),
