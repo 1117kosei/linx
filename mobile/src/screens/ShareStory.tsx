@@ -10,12 +10,15 @@ import { C } from '../theme';
 import { fx } from '../fx';
 import { dateOf, Friend, Post } from '../data';
 import { Together, togetherRatio } from '../components/ui';
+import { FlipMovieView } from '../components/FlipMovieView';
 import { Button } from '../components/nativecn/Button';
 import { Badge } from '../components/nativecn/Badge';
 import { Text as UIText } from '../components/nativecn/Text';
 
-type Frame = 'film' | 'ticket' | 'polaroid';
+type Frame = 'flip' | 'film' | 'ticket' | 'polaroid';
 const FRAMES: { id: Frame; label: string }[] = [
+  // 動画は canvas で作るので、Web版だけ
+  ...(Platform.OS === 'web' ? [{ id: 'flip' as const, label: '裏返る動画' }] : []),
   { id: 'film', label: 'フィルム' },
   { id: 'ticket', label: 'チケット' },
   { id: 'polaroid', label: 'ポラロイド' },
@@ -39,10 +42,11 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
   const st = useStore();
   const insets = useSafeAreaInsets();
   const shot = useRef<React.ComponentRef<typeof View>>(null);
-  const [frame, setFrame] = useState<Frame>('film');
+  const [frame, setFrame] = useState<Frame>(FRAMES[0].id);
   const [count, setCount] = useState(false); // 回数は2人だけの情報なので、入れるのは自分でオンにしたときだけ
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [movie, setMovie] = useState<File | null>(null);
   if (!post) return null;
   const tell = (t: string) => { setNote(t); st.show(t); };
 
@@ -86,13 +90,30 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     } finally { setBusy(false); }
   };
 
+  // 動画: 共有のボタンを押したときに、もうできているファイルを渡す（作りながらだと、スマホが共有を止めてしまう）
+  const saveMovie = (f: File) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    tell('動画を保存しました');
+  };
+  const shareMovie = async (f: File) => {
+    fx.tap();
+    if (!navigator.canShare?.({ files: [f] })) { saveMovie(f); return; }
+    try { await navigator.share({ files: [f] }); } catch (e) { if ((e as Error).name !== 'AbortError') tell('共有できませんでした。「動画を保存」から試してね'); }
+  };
+
   // 縦に長いときは、カードからはみ出さない幅まで小さくする（ratio=いちばん縦長にしてよい形）
   const photo = (ratio: number) => (
     <Together photo={post.photo} labels={labels} style={{ width: `${Math.min(1, togetherRatio(post.photo) / ratio) * 100}%`, alignSelf: 'center' }} />
   );
 
   let body: React.ReactNode;
-  if (frame === 'film') {
+  if (frame === 'flip') {
+    body = <FlipMovieView key={post.id} post={post} names={[st.me.name, ...names.slice(1)].join('・')} onFile={setMovie} onFail={() => tell('このスマホでは動画を作れませんでした')} />;
+  } else if (frame === 'film') {
     const holes = (k: string) => (
       <View style={s.holes}>{Array.from({ length: 9 }, (_, i) => <View key={k + i} style={s.hole} />)}</View>
     );
@@ -167,17 +188,18 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
         </View>
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 16, paddingBottom: insets.bottom + 24, gap: 14 }}>
           {/* この中がそのまま 1080×1920 の画像になる */}
-          <View ref={shot} collapsable={false} style={s.canvas}>{body}</View>
+          <View ref={shot} collapsable={false} style={[s.canvas, frame === 'flip' && { borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }]}>{body}</View>
 
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             {FRAMES.map((f) => (
-              <Pressable key={f.id} onPress={() => { fx.tap(); setFrame(f.id); setNote(null); }} accessibilityState={{ selected: frame === f.id }}
+              <Pressable key={f.id} onPress={() => { fx.tap(); if (f.id === frame) return; setFrame(f.id); setNote(null); setMovie(null); }} accessibilityState={{ selected: frame === f.id }}
                 className={frame === f.id ? 'rounded-full bg-primary px-4 py-2' : 'rounded-full border border-border bg-card px-4 py-2'}>
                 <UIText className={frame === f.id ? 'text-sm font-bold text-primary-foreground' : 'text-sm font-bold'}>{f.label}</UIText>
               </Pressable>
             ))}
           </View>
-          {!solo && (
+          {frame === 'flip' && <UIText className="text-center text-xs text-muted-foreground">裏で見えるのは、あなたの顔だけです</UIText>}
+          {!solo && frame !== 'flip' && (
             <Pressable onPress={() => { fx.tap(); setCount(!count); }} accessibilityRole="switch" accessibilityState={{ checked: count }}
               className="flex-row items-center gap-2">
               <Badge variant={count ? 'default' : 'outline'}><UIText>{count ? '✓ 回数を入れる' : '回数を入れる'}</UIText></Badge>
@@ -185,10 +207,13 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
             </Pressable>
           )}
           <View style={{ width: '100%', gap: 8 }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            {frame === 'flip' ? <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button variant="outline" size="lg" className="flex-1" onPress={() => movie && saveMovie(movie)} disabled={!movie}><UIText>動画を保存</UIText></Button>
+              <Button size="lg" className="flex-1" onPress={() => movie && shareMovie(movie)} disabled={!movie}><UIText>{movie ? '共有' : '動画を作っています…'}</UIText></Button>
+            </View> : <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
               <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>共有</UIText></Button>
-            </View>
+            </View>}
             <Button variant="ghost" onPress={onClose}><UIText className="text-muted-foreground">閉じる</UIText></Button>
             {note && <UIText className="text-center text-sm text-muted-foreground">{note}</UIText>}
           </View>

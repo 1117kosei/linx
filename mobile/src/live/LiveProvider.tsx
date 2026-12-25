@@ -176,7 +176,7 @@ function Ready({ myId, state, setState, refresh, far, refreshCalls, linkSubs, ch
       const people = [first, ...p.people.filter((x) => x !== first)];
       return {
         id: p.id, remote: remote.has(p.id), title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
-        dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)),
+        dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)), cast: people.filter((x) => x.photo).map((x) => id(x.id)),
         // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=まだ内カメでいっしょに撮っていない人
         back: people.some((x) => x.photo && (x.back || x.locked)) ? toPhoto(people.map((x) => x.photo && (x.locked ? LOCKED : x.back ?? x.photo))) : undefined,
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),

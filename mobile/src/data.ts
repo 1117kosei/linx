@@ -58,6 +58,8 @@ export type Post = {
   photo: Photo;
   /** 裏（内カメも撮った人の写真。撮らなかった人は photo と同じ写真）。だれも撮っていなければ空。「今日」を裏返すと見える。並びは photo と同じ */
   back?: Photo;
+  /** photo の並びの人。空なら from, with の順（写真がない人がいるときだけ、本物のサーバーが入れる） */
+  cast?: string[];
   reactions: Reaction[];
   comments?: Comment[];
   /** 遠隔リンク（会わずに電話みたいに呼んで同時に撮った）。リンク回数・Skyの星には数えない */
