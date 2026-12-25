@@ -49,13 +49,15 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     const begin = () => { live.current.busy = true; live.current.onStart?.(); setTurning(true); };
     const settle = (from: number, to: number) => {
       const done = () => {
-        if (to) { fx.snap(); live.current.onSide(live.current.side === 'front' ? 'back' : 'front'); }
+        if (to) { fx.snap(); if (live.current.side === 'front') fx.neon(); live.current.onSide(live.current.side === 'front' ? 'back' : 'front'); }
         deg.setValue(0);
         setTurning(false);
         live.current.busy = false;
       };
-      if (calm.current) { done(); return; }
-      Animated.timing(deg, { toValue: to, duration: Math.max(180, Math.abs(to - from) * 3.6), easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(done);
+      const ms = calm.current ? 0 : Math.max(180, Math.abs(to - from) * 3.6);
+      if (to) fx.flip(ms);
+      if (!ms) { done(); return; }
+      Animated.timing(deg, { toValue: to, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(done);
     };
     const angle = (dx: number) => Math.max(-180, Math.min(180, (dx / width.current) * 200));
     const pan = PanResponder.create({

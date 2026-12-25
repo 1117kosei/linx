@@ -5,7 +5,7 @@ import { Accelerometer } from 'expo-sensors';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../store';
 import { C, card } from '../theme';
-import { chime, fx } from '../fx';
+import { fx, linkSound } from '../fx';
 import { Friend, ME, Photo, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
 import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
@@ -19,7 +19,7 @@ type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
 /**
  * リンクして撮る:
- * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋チャイム）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（1人では撮れない。撮り直しは3人までOK、4人以上は一発勝負） → タイトル（任意）→ 全員の今日の投稿に
+ * 重ねて振る → 見つかる（何人でも）→ 輪がカチッとはまる（振動＋リンクの音）→ 誰か1人がシャッターを押すと全員が3・2・1で同時に撮る（1人では撮れない。撮り直しは3人までOK、4人以上は一発勝負） → タイトル（任意）→ 全員の今日の投稿に
  * これは見本データのとき用（相手と相手側の写真はダミー）。本物は LiveLinkFlow
  */
 export default function LinkFlow({ onClose }: { onClose: () => void }) {
@@ -47,7 +47,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
     return add;
   };
 
-  // 見つかったら輪がつながる（振動とチャイムは輪がはまった瞬間に LinkChain が鳴らす）
+  // 見つかったら輪がつながる（振動とリンクの音は輪がはまった瞬間に LinkChain が鳴らす）
   const found = (n = 1) => {
     setGroup((g) => [...g, ...pickSomeone(n)]);
     setStep('found');
@@ -73,10 +73,11 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const shoot = async () => {
     for (const n of [3, 2, 1]) {
       setCount(n);
-      fx.tap();
+      fx.tick();
       await new Promise((r) => setTimeout(r, 650));
     }
     setCount(0);
+    fx.shutter();
     // カメラがないときのダミー: 全員同じ場面（同じ時間・同じ空）の別の角度
     const scene = Math.floor(Math.random() * 11);
     let mine: Photo = { kind: 'placeholder', seed: scene * 10 };
@@ -217,7 +218,7 @@ export function BigRings({ joined, anim }: { joined: boolean; anim?: Animated.Va
   );
 }
 
-/** 見つかった人の輪が横から飛んできて、鎖みたいにカチッとつながる。はまった瞬間に振動＋チャイム */
+/** 見つかった人の輪が横から飛んできて、鎖みたいにカチッとつながる。はまった瞬間に振動＋リンクの音 */
 export function LinkChain({ people, shown }: { people: Friend[]; shown: Set<string> }) {
   const n = people.length;
   const fresh = people.filter((f) => !shown.has(f.id)).map((f) => f.id);
@@ -226,7 +227,7 @@ export function LinkChain({ people, shown }: { people: Friend[]; shown: Set<stri
   const flash = useRef(new Animated.Value(0)).current;
   const onSnap = (k: number) => {
     fx.snap();
-    chime(k);
+    linkSound(k);
     flash.setValue(1);
     Animated.timing(flash, { toValue: 0, duration: 700, useNativeDriver: true }).start();
   };

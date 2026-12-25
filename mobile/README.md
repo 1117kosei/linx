@@ -24,7 +24,7 @@ npx expo start
 ## できること（今の版）
 
 - きょう: 誕生日の人の丸アイコン、今日の投稿。右の丸を下に引っ張って離すとハート/星を送れる（タップで切り替え、1人1個、自分のをタップで取り消し）
-- ＋（離れた2つの輪）: リンクして撮る。振る → 見つかる（何人でも）→ 輪がカチッとはまって振動＋チャイム → 3・2・1 で撮る → タイトル（任意）→ 投稿
+- ＋（離れた2つの輪）: リンクして撮る。振る → 見つかる（何人でも）→ 輪がカチッとはまって振動＋リンクの音 → 3・2・1 で撮る → タイトル（任意）→ 投稿
   - 振ってつながらないときは、QRコードか6けたの番号でも同じ集まりに入れます。全員が「○人で撮る」を押すまで撮れません
 - 友達を追加: 会ってリンク・ID（相手がOKしたら友達）・QRコード・招待URL
 - Sky: リンクの記録を星座で表示。星をタップでその人との思い出
@@ -50,5 +50,5 @@ npx expo start
 
 - `App.tsx` 下のタブと画面の切り替え
 - `src/screens/` 各画面（TodayScreen, LinkFlow, SkyScreen, CalendarScreen, MemoriesScreen, ChatScreen, ProfileScreen）
-- `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動とチャイム、`src/theme.ts` 色
-- `assets/sounds/` Linx のチャイム
+- `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動と効果音（鳴らすところは `src/sound.ts`・`src/sound.web.ts`）、`src/theme.ts` 色
+- `assets/sounds/` Linx の効果音（全部計算で作った音。外のサービスの素材は使っていない）

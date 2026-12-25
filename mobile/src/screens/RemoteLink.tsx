@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { REMOTE_UNLOCK, useStore } from '../store';
 import { C } from '../theme';
-import { chime, fx } from '../fx';
+import { fx, linkSound } from '../fx';
 import { Friend, Group, Photo, shortDate } from '../data';
 import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
 import { FilmSwitch } from '../components/SelfieSwitch';
@@ -60,7 +60,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
     if (!ringing) return;
     const ts = callees.map((f, i) => setTimeout(() => {
       fx.snap();
-      chime(i + 2);
+      linkSound(i + 2);
       setJoined((js) => [...js, f]);
       if (i === 0) setStep('call');
     }, 2600 + i * 1500));
@@ -82,10 +82,11 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
     setPresser(who);
     for (const n of [3, 2, 1]) {
       setCount(n);
-      fx.tap();
+      fx.tick();
       await new Promise((r) => setTimeout(r, 650));
     }
     setCount(0);
+    fx.shutter();
     const withs = joinedRef.current;
     // 離れているので場面はそれぞれちがう（11場面から重ならないように）
     const a = Math.floor(Math.random() * 11);
@@ -376,7 +377,7 @@ export function Calling({ fs }: { fs: Friend[] }) {
   );
 }
 
-/** つながった: 点線の輪が左右から寄ってきて、触れずにカチッと止まる（振動＋チャイム） */
+/** つながった: 点線の輪が左右から寄ってきて、触れずにカチッと止まる（振動＋リンクの音） */
 export function DashedLink({ a, b, intro = true }: { a: Friend; b: Friend; intro?: boolean }) {
   const v = useRef(new Animated.Value(intro ? 0 : 1)).current;
   const flash = useRef(new Animated.Value(0)).current;

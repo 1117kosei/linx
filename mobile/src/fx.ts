@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { play } from './sound';
 import { Platform } from 'react-native';
 
 /** 振動。Web では何もしない */
@@ -7,6 +7,9 @@ const safe = (p: () => Promise<void>) => {
   if (Platform.OS === 'web') return;
   p().catch(() => {});
 };
+
+/** flip.wav の頭から「パン」までの時間（ミリ秒） */
+const FLIP_TAP = 130;
 
 export const fx = {
   tap: () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
@@ -16,32 +19,30 @@ export const fx = {
     setTimeout(() => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)), 90);
     setTimeout(() => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)), 220);
   },
+  /** 3・2・1 のカウント */
+  tick: () => { fx.tap(); play('tick'); },
+  /** 撮った瞬間。スマホアプリ版はカメラが自分で音を出すので、Web版だけ鳴らす */
+  shutter: () => { if (Platform.OS === 'web') play('shutter'); },
+  /** 裏返す。ms = 裏返り終わるまでの時間（置いた「パン」が着いた瞬間に合うように鳴らす） */
+  flip: (ms: number) => play('flip', Math.max(0, ms - FLIP_TAP)),
+  /** 裏のネオンがつく（昔のテレビの砂嵐みたいな「ざざー」） */
+  neon: () => play('neon'),
+  /** 引っぱって更新 */
+  refresh: () => { fx.snap(); play('refresh'); },
+  /** 友達の写真にハートや星が届いた */
+  heart: () => { fx.pop(); play('heart'); },
+  /** チャットを送った */
+  sent: () => { fx.tap(); play('sent'); },
   pop: () => {
     safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
     setTimeout(() => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid)), 80);
   },
 };
 
-/** Linx のチャイム「カ・チ・リーン」。人数が多いほど和音が増える */
-const SOURCES = {
-  1: require('../assets/sounds/chime-1.wav'),
-  2: require('../assets/sounds/chime-2.wav'),
-  4: require('../assets/sounds/chime-4.wav'),
-} as const;
-const players: Partial<Record<1 | 2 | 4, AudioPlayer>> = {};
-let modeSet = false;
-
-export function chime(people = 1) {
-  try {
-    if (!modeSet) {
-      modeSet = true;
-      setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    }
-    const k: 1 | 2 | 4 = people >= 3 ? 4 : people === 2 ? 2 : 1;
-    const p = players[k] ?? (players[k] = createAudioPlayer(SOURCES[k]));
-    p.seekTo(0).catch(() => {});
-    p.play();
-  } catch {
-    // 音が鳴らせない環境では何もしない
-  }
+/** リンクした瞬間: 磁石みたいに「カチャッ」とくっつく音。人数が多いほど和音が増える */
+export function linkSound(people = 1) {
+  play(people >= 3 ? 'link4' : people === 2 ? 'link2' : 'link1');
 }
+
+/** 遠隔リンクに呼ばれているときの着信音「カ・チ・リーン」 */
+export const ring = () => play('ring');
