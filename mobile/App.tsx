@@ -68,7 +68,7 @@ function Root() {
         <View style={{ flex: 1 }}>
           {tab === 'today' && <TodayScreen covered={linkOpen || !!shareId} onNeon={setNeon} />}
           {tab === 'chat' && <ChatListScreen />}
-          {tab === 'me' && <ProfileScreen />}
+          {tab === 'me' && <ProfileScreen covered={!!page || linkOpen || !!shareId} />}
           {page && (
             <View style={StyleSheet.absoluteFill}>
               {page.kind === 'calendar' && <CalendarScreen />}
