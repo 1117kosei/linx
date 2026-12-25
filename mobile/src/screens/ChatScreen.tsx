@@ -16,6 +16,7 @@ import RemoteLink from './RemoteLink';
 import { GroupAvatar, GroupRoomScreen } from './GroupScreens';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { fx } from '../fx';
+import { useDraft } from '../draft';
 
 const NUM_GROUP = 58; // グループのアイコンの大きさ（誕生日の数字と同じ高さ）
 
@@ -63,7 +64,7 @@ function FriendRoom({ id }: { id: string }) {
   const st = useStore();
   const nav = useNav();
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(id);
   const [calling, setCalling] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const f = st.friend(id);
@@ -72,7 +73,7 @@ function FriendRoom({ id }: { id: string }) {
   const send = () => { if (!text.trim()) return; st.send(id, text.trim()); setText(''); };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <PageHead title={f.name} right={
+      <PageHead title={f.name} label={`${f.name}のプロフィールを見る`} onTitle={() => { fx.tap(); nav.open({ kind: 'profile', id }); }} right={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         {/* これまでの思い出（いっしょに撮った写真）を見返す */}
         <Pressable onPress={() => { fx.tap(); nav.open({ kind: 'memories', id }); }} accessibilityLabel={`${f.name}との思い出を見る`}
