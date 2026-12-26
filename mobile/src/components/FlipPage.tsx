@@ -55,7 +55,8 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
         live.current.busy = false;
       };
       const ms = calm.current ? 0 : Math.max(180, Math.abs(to - from) * 3.6);
-      if (to) fx.flip(ms);
+      // 裏にするときはネオンの音だけ、表に戻すときはめくる音だけ（重なると気持ちわるいので）
+      if (to && live.current.side === 'back') fx.flip(ms);
       if (!ms) { done(); return; }
       Animated.timing(deg, { toValue: to, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(done);
     };
