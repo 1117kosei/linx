@@ -9,7 +9,9 @@ let ctx: AudioContext | null = null;
 let last = { at: 0, clock: 0 }; // 前にさわったときの、本当の時刻と音の時計
 let stuck = 0; // 「動いている」と言いながら音の時計が止まっていた回数（続けて）
 const buffers: Partial<Record<Sound, AudioBuffer>> = {};
-const LATE = 700; // 起きるのにこれより長くかかった音は、ずれて聞こえるので鳴らさない（ミリ秒）
+const urls: Partial<Record<Sound, string>> = {};
+const WAKE = 150; // 起きるのを待つ長さ（ミリ秒）
+const CHECK = 120; // 鳴らしてから、本当に動いているか確かめるまで（ミリ秒）
 
 /** 音は画面を開いたときに読みこんでおく（さわってから読むと、最初の1回が間に合わない）。AudioBuffer はどの AudioContext でも使える */
 async function load() {
@@ -18,7 +20,10 @@ async function load() {
   await Promise.all(names.map(async (n) => {
     try {
       const res = await fetch(Asset.fromModule(SOUNDS[n]).uri);
-      if (res.ok) buffers[n] = await decoder.decodeAudioData(await res.arrayBuffer());
+      if (!res.ok) return;
+      const bytes = await res.arrayBuffer();
+      urls[n] = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })); // 先に写しを取る（decodeAudioData は中身を持っていってしまう）
+      buffers[n] = await decoder.decodeAudioData(bytes);
     } catch {
       // 読みこめなかった音は鳴らさない
     }
@@ -66,9 +71,44 @@ function wake(e: Event) {
     // 音が鳴らせないブラウザでは何もしない
   }
 }
+
+/**
+ * 予備の鳴らし方（<audio>）。iPhone の Web Audio は、一度「押す」まで動かしてもらえない。指をすべらせて裏返したり、
+ * 引っぱって更新したりしただけでは、ずっと止まったままになる。<audio> は許可の決まりが別なので、さわるたびに音のない音で試しておき、
+ * 許可が出ていれば Web Audio が動いていない間だけこちらで鳴らす
+ */
+let tag: HTMLAudioElement | null = null;
+let tagOk = false;
+let tagBusy = false; // 本物の音を鳴らしている間は、音のない音で上書きしない
+const SILENT = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+function unlock(e: Event) {
+  if (tagOk || tagBusy || ctx?.state === 'running') return;
+  if (!tag) {
+    tag = new Audio();
+    // 効果音なので、聞いている音楽を止めず、消音モードにも従う
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'ambient';
+  }
+  tag.src = SILENT;
+  tag.play().then(() => { tagOk = true; note(`予備OK ${e.type}`); }, (err) => note(`予備だめ ${e.type} ${err?.name}`));
+}
+
+function playTag(name: Sound, wait: number) {
+  const el = tag, url = urls[name];
+  if (!el || !url) { note(`鳴らせない ${name}`); return; }
+  tagBusy = true;
+  setTimeout(() => {
+    el.src = url;
+    if (wait < 0) el.addEventListener('loadedmetadata', () => { el.currentTime = -wait / 1000; }, { once: true });
+    el.onended = () => { tagBusy = false; };
+    el.play().then(() => { tagOk = true; note(`予備で鳴らす ${name}`); }, (err) => { tagBusy = false; note(`予備でも鳴らない ${name} ${err?.name}`); });
+  }, Math.max(0, wait));
+}
+
 if (typeof document !== 'undefined') {
   load().catch(() => {}).then(() => note(`読みこんだ音 ${Object.keys(buffers).length}/${Object.keys(SOUNDS).length}`));
   for (const e of ['touchend', 'mousedown', 'click', 'keydown']) window.addEventListener(e, wake, { capture: true, passive: true });
+  for (const e of ['touchstart', 'touchend']) window.addEventListener(e, unlock, { capture: true, passive: true });
 }
 
 /** アドレスの最後に #oto を付けて開くと、音の調子を画面に出す（スマホでだけ鳴らないときに調べるため） */
@@ -90,22 +130,30 @@ function start(c: AudioContext, name: Sound, buffer: AudioBuffer, wait: number) 
   const clock = c.currentTime;
   src.start(clock + Math.max(0, wait) / 1000, Math.max(0, -wait) / 1000);
   note(`鳴らす ${name} ${c.state} ${clock.toFixed(2)}`);
-  // 時計が進んでいなければ、止まっているので起こし直す。それでも遅ければ、あとでまとめて鳴らないように取り消す
-  setTimeout(() => { if (frozen(c, clock)) revive(c); }, 120);
-  setTimeout(() => { if (c.currentTime === clock) { src.stop(); src.disconnect(); note(`鳴らなかった ${name}`); } }, LATE);
+  // 時計が進んでいなければ止まっているので、起こし直して、この音は予備で鳴らす
+  setTimeout(() => {
+    if (c.currentTime !== clock) return;
+    src.stop();
+    src.disconnect();
+    revive(c);
+    playTag(name, wait - CHECK);
+  }, CHECK);
 }
 
 /** wait = 何ミリ秒あとに鳴らすか。マイナスなら、そのぶん音の頭を飛ばしてすぐ鳴らす */
 export function play(name: Sound, wait = 0) {
   const c = ctx, buffer = buffers[name];
-  if (!c || !buffer) { note(`鳴らせない ${name} ${c ? '読みこみ前' : 'さわる前'}`); return; }
-  if (c.state === 'running') { start(c, name, buffer, wait); return; }
-  // さわった直後でまだ起きている途中なら、起きてから、遅れたぶんを引いて鳴らす
+  if (c && buffer && c.state === 'running') { start(c, name, buffer, wait); return; }
+  note(`待つ ${name} ${c?.state ?? 'さわる前'}`);
+  // さわった直後でまだ起きている途中かもしれないので、少しだけ待つ。起きなければ予備で鳴らす
   const asked = performance.now();
-  note(`待つ ${name} ${c.state}`);
-  c.resume().then(() => {
+  let done = false;
+  const go = (how: (wait: number) => void) => {
+    if (done) return;
+    done = true;
     const late = performance.now() - asked;
-    if (late < LATE + Math.max(0, wait)) start(c, name, buffer, wait > 0 ? wait - late : wait);
-    else note(`遅すぎた ${name} ${Math.round(late)}ms`);
-  }).catch(() => {});
+    how(wait > 0 ? wait - late : wait);
+  };
+  if (c && buffer) c.resume().then(() => go((w) => start(c, name, buffer, w))).catch(() => {});
+  setTimeout(() => go((w) => playTag(name, w)), WAKE);
 }
