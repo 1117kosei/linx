@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { Ctx, REMOTE_UNLOCK, Store } from '../store';
+import { Ctx, PokeWhy, REMOTE_UNLOCK, Store } from '../store';
 import type { Anniversary, ChatMessage, Friend, LinkRecord, Photo, Post, Shape, Wish } from '../data';
 import { uid } from '../data';
 import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
 import { call, sb } from './supabase';
 import { forgetNear, NEAR, resumeNear } from './near';
+import { forgetPush, resumePush } from './push';
 import { emptyTrash, loadUrls, upload, urlOf } from './photos';
 
 // ---------- サーバーから届く形（supabase/migrations の linx_state） ----------
@@ -34,6 +35,9 @@ type Far = {
 };
 /** 近くにいる友達のお知らせ（supabase/migrations の near_state）。アプリ版だけ */
 type Near = { picks: string[]; hits: { from: string; at: string }[] };
+/** つつく（supabase/migrations の poke_state）。block=友達ごとの、つつけない理由（null=つつける） */
+type Pokes = { block: Record<string, PokeWhy | null>; rest: boolean; got: { from: string; at: string; today: boolean }[] };
+const NO_POKES: Pokes = { block: {}, rest: false, got: [] };
 const NO_NEAR: Near = { picks: [], hits: [] };
 export type Found = Person & { status: 'me' | 'friend' | 'sent' | 'received' | 'none' };
 
@@ -101,6 +105,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
   const [state, setState] = useState<State | null | undefined>(undefined);
   const [far, setFar] = useState<Far | null>(null);
   const [near, setNear] = useState<Near>(NO_NEAR);
+  const [pokes, setPokes] = useState<Pokes>(NO_POKES);
   const [failed, setFailed] = useState(false);
   const linkSubs = useRef(new Set<() => void>()).current;
 
@@ -109,13 +114,14 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
   const next = useRef<Promise<void> | null>(null);
   const load = useCallback(async () => {
     try {
-      const [s, r, n] = await Promise.all([call<State | null>('linx_state'), call<Far>('remote_state'), NEAR ? call<Near>('near_state').catch(() => null) : null]);
+      const [s, r, n, k] = await Promise.all([call<State | null>('linx_state'), call<Far>('remote_state'), NEAR ? call<Near>('near_state').catch(() => null) : null, call<Pokes>('poke_state').catch(() => null)]);
       if (s) {
         await loadUrls([s.me.photo, ...s.friends.flatMap((f) => [f.photo, ...f.pins.flatMap((p) => p.photos ?? [])]), ...s.people.map((p) => p.photo),
           ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => p.people.flatMap((x) => [x.photo, x.back]))]);
       }
       setFar(r);
       if (n) setNear(n);
+      if (k) setPokes(k);
       setState(s);
       setFailed(false);
     } catch {
@@ -135,6 +141,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
     refresh();
     emptyTrash().catch(() => {});
     resumeNear().catch(() => {});
+    resumePush().catch(() => {});
     let ch: ReturnType<typeof sb.channel> | null = null;
     let off = false;
     sb.realtime.setAuth().then(() => {
@@ -145,7 +152,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
     });
     // 知らせが届かなかったときの保険と、日付が変わったときのため
     const t = setInterval(() => { if (AppState.currentState === 'active') refresh(); }, 60e3);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { refresh(); linkSubs.forEach((f) => f()); } });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { refresh(); resumePush().catch(() => {}); linkSubs.forEach((f) => f()); } });
     return () => { off = true; clearInterval(t); sub.remove(); if (ch) sb.removeChannel(ch); };
   }, [myId, refresh, linkSubs]);
 
@@ -153,12 +160,12 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
 
   if (state === undefined || (state && !far)) return <WaitScreen failed={failed} onRetry={refresh} />;
   if (state === null) return <ProfileSetup onDone={refresh} name={name} />;
-  return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} far={far!} near={near} setNear={setNear} refreshCalls={refreshCalls} linkSubs={linkSubs}>{children}</Ready>;
+  return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} far={far!} near={near} setNear={setNear} pokes={pokes} setPokes={setPokes} refreshCalls={refreshCalls} linkSubs={linkSubs}>{children}</Ready>;
 }
 
-type Ready = { myId: string; state: State; setState: React.Dispatch<React.SetStateAction<State>>; refresh: () => Promise<void>; far: Far; near: Near; setNear: React.Dispatch<React.SetStateAction<Near>>; refreshCalls: () => Promise<void>; linkSubs: Set<() => void>; children: React.ReactNode };
+type Ready = { myId: string; state: State; setState: React.Dispatch<React.SetStateAction<State>>; refresh: () => Promise<void>; far: Far; near: Near; setNear: React.Dispatch<React.SetStateAction<Near>>; pokes: Pokes; setPokes: React.Dispatch<React.SetStateAction<Pokes>>; refreshCalls: () => Promise<void>; linkSubs: Set<() => void>; children: React.ReactNode };
 
-function Ready({ myId, state, setState, refresh, far, near, setNear, refreshCalls, linkSubs, children }: Ready) {
+function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setPokes, refreshCalls, linkSubs, children }: Ready) {
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = useCallback((text: string) => {
@@ -208,13 +215,13 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, refreshCall
     const wishes: Record<string, Wish[]> = {};
     state.wishes.forEach((w) => (wishes[id(w.to)] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at) }));
     const requests = state.requests.map((r) => ({ ...toFriend(r), at: Date.parse(r.at) }));
-    const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...far.missed.map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)),
+    const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...far.missed.map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)), ...pokes.got.map((k) => Date.parse(k.at)),
       ...posts.filter((p) => p.from === 'me').flatMap((p) => [...p.reactions, ...(p.comments ?? [])].filter((x) => x.who !== 'me').map((x) => x.at ?? 0)));
     return {
       me: { ...toFriend(state.me), id: 'me' }, friends, people: state.people.map(toFriend), posts, links, chats, wishes, requests, newest,
       annivs: state.annivs.map((a) => ({ ...a, who: id(a.who) })), pins: state.me.pins.map((p) => `l:${p}`),
     };
-  }, [state, far, near, myId]);
+  }, [state, far, near, pokes, myId]);
 
   /** 画面を先に変えてから送る。失敗したら取り直して元に戻す */
   const send = useCallback(async (fn: string, args: Record<string, unknown>, ahead?: (s: State) => State) => {
@@ -261,7 +268,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, refreshCall
         if (on) resumeNear().catch(() => {});
       },
     },
-    signOut: async () => { await forgetNear().catch(() => {}); sb.auth.signOut({ scope: 'local' }); },
+    signOut: async () => { await forgetNear().catch(() => {}); await forgetPush().catch(() => {}); sb.auth.signOut({ scope: 'local' }); },
   };
 
   const value: Store = {
@@ -307,6 +314,20 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, refreshCall
       return true;
     },
     send: (to, text) => { send('send_message', { p_to: to, p_text: text }, (s) => ({ ...s, messages: [...s.messages, { id: uid(), from: myId, to, text, at: now() }] })); },
+    pokes: pokes.got.map((k) => ({ ...k, at: Date.parse(k.at) })), pokeRest: pokes.rest, pokeWhy: (id) => pokes.block[id],
+    poke: async (id) => {
+      const name = friend(id)?.name ?? '';
+      setPokes((k) => ({ ...k, block: { ...k.block, [id]: 'done' } }));
+      try {
+        await call('poke', { p_to: id });
+        show(`${name}をつつきました`);
+      } catch (e) {
+        // 押すまでの間に相手が撮った・夜になったなど。取り直すとボタンに理由が出る
+        show((e as Error).message.startsWith('poke_') ? `${name}は今つつけません` : FAIL);
+      }
+      await refresh();
+    },
+    setPokeRest: (on) => { setPokes((k) => ({ ...k, rest: on })); send('poke_rest', { p_on: on }); },
     addWish: (to, stamp, text) => { send('add_wish', { p_to: to, p_stamp: stamp, p_text: text }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now() }, ...s.wishes] })); },
     addAnniversary: (a) => { send('add_anniv', { p_title: a.title, p_month: a.month, p_day: a.day, p_emoji: a.emoji }, (s) => ({ ...s, annivs: [...s.annivs, { ...a, id: uid(), who: myId }] })); },
     notifSeen: data.newest <= seenAt,

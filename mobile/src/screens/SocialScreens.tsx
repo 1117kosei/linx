@@ -117,6 +117,7 @@ export function NotifsScreen() {
     });
     st.friends.filter((f) => daysUntil(f.month, f.day) === 0).forEach((f) =>
       out.push({ key: `b${f.id}`, who: f, text: 'の誕生日！寄せ書きを送ろう', when: '今日', go: mem(f.id) }));
+    st.pokes.forEach((k) => { const f = st.friend(k.from); if (f) out.push({ key: `k${k.from}${k.at}`, who: f, text: 'からつつかれてます', when: ago(k.at), at: k.at, go: () => nav.open({ kind: 'chat', id: f.id }) }); });
     if (st.live) {
       const add = () => nav.open({ kind: 'addFriend' });
       st.live.requests.forEach((f) => out.push({ key: `q${f.id}`, who: f, text: 'から友達申請が届いています', when: ago(f.at), at: f.at, go: add }));
@@ -133,7 +134,6 @@ export function NotifsScreen() {
     const F = (id: string) => st.friend(id);
     const fixed: [string, string, string][] = [
       ['ren_r', 'とリンクしてちょうど1年。思い出を見てみよう', '今日'],
-      ['mio.mio', 'があなたをつついています👉 今日はもう撮った？', '1時間前'],
       ['hinata.h', 'があなたを友達に追加しました', '昨日'],
     ];
     fixed.forEach(([id, text, when]) => { const f = F(id); if (f) out.push({ key: `f${id}`, who: f, text, when, go: mem(id) }); });

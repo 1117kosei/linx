@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ChatCard } from '../components/ChatCard';
+import { PokeBtn } from '../components/PokeBtn';
+import { PushAsk } from '../components/PushAsk';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -29,6 +31,8 @@ export function ChatListScreen() {
     .filter((id, i, a) => a.indexOf(id) === i);
   const width = useWindowDimensions().width - 24;
   const fs = ids.flatMap((id) => st.friend(id) ?? []);
+  // 自分が今日撮るまでは、つついている人のカードに出しておく
+  const poking = (id: string) => !st.postedToday && st.pokes.some((k) => k.today && k.from === id);
   return (
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: 190 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 60 }}>
@@ -39,6 +43,7 @@ export function ChatListScreen() {
         </Pressable>
       </View>
       {!fs.length && !st.groups.length && <Sub style={{ textAlign: 'center', marginTop: 30 }}>友達ができると、ここで話せます</Sub>}
+      <PushAsk />
       <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
         {st.groups.map((g, i) => {
           const last = st.chats[g.id]?.slice(-1)[0];
@@ -47,7 +52,7 @@ export function ChatListScreen() {
             right={<GroupAvatar g={g} size={NUM_GROUP} />} onPress={() => nav.open({ kind: 'chat', id: g.id })} />;
         })}
         {fs.map((f, i) => (
-          <ChatCard key={f.id} width={width} f={f} id={f.id} name={f.name} text={st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} first={!st.groups.length && i === 0}
+          <ChatCard key={f.id} width={width} f={f} id={f.id} name={f.name} text={poking(f.id) ? 'あなたをつついてます' : st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} poke={<PokeBtn f={f} photo />} first={!st.groups.length && i === 0}
             onPress={() => nav.open({ kind: 'chat', id: f.id })} />
         ))}
       </View>
