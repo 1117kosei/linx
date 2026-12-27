@@ -1,13 +1,15 @@
 import './global.css';
 import { AddFriendScreen, NotifsScreen } from './src/screens/SocialScreens';
 import { EditProfileScreen, FriendProfileScreen } from './src/screens/ProfilePages';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoProvider, useStore } from './src/store';
 import { LIVE } from './src/live/supabase';
 import { LiveProvider } from './src/live/LiveProvider';
+import { onNearTap } from './src/live/near';
+import { NearScreen } from './src/screens/NearScreen';
 import LiveLinkFlow from './src/screens/LiveLinkFlow';
 import { IncomingCall } from './src/screens/LiveCall';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
@@ -57,6 +59,10 @@ function Root() {
     openLink: (code) => { setFar(undefined); setLinkCode(code); setOpened((n) => n + 1); setLinkOpen(true); },
     openRemote: (id, call) => { setFar({ id, call }); setOpened((n) => n + 1); setLinkOpen(true); },
   };
+  // 「近くにいるかも」の通知を押したら、その友達とのチャットを開く（撮っている途中なら何もしない）
+  const busy = useRef(false);
+  busy.current = linkOpen || !!shareId;
+  useEffect(() => onNearTap((id) => { if (!busy.current) { setTab('chat'); setPages([{ kind: 'chat', id }]); } }), []);
   const page = pages[pages.length - 1];
   // 「今日」の裏（ネオンの秘密基地）が見えている間は、下のボタンとタブもネオンにする
   const [neon, setNeon] = useState(false);
@@ -81,6 +87,7 @@ function Root() {
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
+              {page.kind === 'near' && <NearScreen />}
               {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
