@@ -42,6 +42,19 @@
       ],
       "expo-sharing",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "近くに友達がいるかを比べるために使います。場所は友達には見えません",
+          "locationAlwaysAndWhenInUsePermission": "アプリを閉じている間も、近くに友達がいたら知らせるために使います。場所は友達には見えません",
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      "expo-notifications",
+      [
         "expo-media-library",
         {
           "photosPermission": "リンクして撮った写真をカメラロールに保存します",
