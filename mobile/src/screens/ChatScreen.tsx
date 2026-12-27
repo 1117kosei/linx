@@ -52,7 +52,7 @@ export function ChatListScreen() {
             right={<GroupAvatar g={g} size={NUM_GROUP} />} onPress={() => nav.open({ kind: 'chat', id: g.id })} />;
         })}
         {fs.map((f, i) => (
-          <ChatCard key={f.id} width={width} f={f} id={f.id} name={f.name} text={poking(f.id) ? 'あなたをつついてます' : st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} poke={<PokeBtn f={f} photo />} first={!st.groups.length && i === 0}
+          <ChatCard key={f.id} width={width} f={f} id={f.id} name={f.name} text={poking(f.id) ? 'あなたをつついてます' : st.chats[f.id]?.slice(-1)[0]?.text ?? 'メッセージを送ってみよう'} first={!st.groups.length && i === 0}
             onPress={() => nav.open({ kind: 'chat', id: f.id })} />
         ))}
       </View>
@@ -78,7 +78,7 @@ function FriendRoom({ id }: { id: string }) {
   const send = () => { if (!text.trim()) return; fx.sent(); st.send(id, text.trim()); setText(''); };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <PageHead title={f.name} label={`${f.name}のプロフィールを見る`} onTitle={() => { fx.tap(); nav.open({ kind: 'profile', id }); }} right={
+      <PageHead title={f.name} room={172} label={`${f.name}のプロフィールを見る`} onTitle={() => { fx.tap(); nav.open({ kind: 'profile', id }); }} right={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         {/* これまでの思い出（いっしょに撮った写真）を見返す */}
         <Pressable onPress={() => { fx.tap(); nav.open({ kind: 'memories', id }); }} accessibilityLabel={`${f.name}との思い出を見る`}
@@ -89,6 +89,7 @@ function FriendRoom({ id }: { id: string }) {
             <Path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4" stroke={C.ink} strokeWidth={1.9} fill="none" strokeLinejoin="round" />
           </Svg>
         </Pressable>
+        <PokeBtn f={f} />
         <CallBtn why={st.remoteBlock(id)} onPress={() => (st.live ? nav.openRemote(id) : setCalling(true))} label={st.live ? '遠隔リンク（離れたまま2人で撮る）' : '遠隔リンク（電話しながら2人で撮る）'} />
         </View>
       } />
