@@ -2,6 +2,9 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
+/** つつけない理由: 今日もうつついた・相手が今日もう撮った・相手がつつかれ休み・夜（0〜7時） */
+export type PokeWhy = 'done' | 'posted' | 'rest' | 'night';
+
 /** アプリ全体のデータ。サーバーにつながっていれば live/LiveProvider、なければ下の見本データ（アプリを閉じると元に戻る） */
 export type Store = {
   /** 本物のサーバーにつながっているときだけある */
@@ -61,6 +64,15 @@ export type Store = {
   deletePost: (postId: string) => Promise<boolean>;
   addAnniversary: (a: Omit<Anniversary, 'id' | 'who'>) => void;
   send: (to: string, text: string) => void;
+  /** 友達をつつく（相手に「◯◯からつつかれてます」と届く） */
+  poke: (id: string) => void;
+  /** つつけない理由。null=つつける、undefined=まだわからない */
+  pokeWhy: (id: string) => PokeWhy | null | undefined;
+  /** つつかれた記録（新しい順、3日前まで） */
+  pokes: { from: string; at: number; today: boolean }[];
+  /** 今日はつつかれ休み（次の日に自然に終わる） */
+  pokeRest: boolean;
+  setPokeRest: (on: boolean) => void;
   /** 投稿の右下のマークで送る形（ハートか星） */
   aim: Shape;
   /** 投げ方の説明を見せ終わったか（最初の1回だけ出す） */
@@ -191,6 +203,13 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'me', text }] }));
   }, []);
 
+  // 見本では、みおからつつかれている。夜の決まりは見本では使わない
+  const [poked, setPoked] = useState<string[]>([]);
+  const [pokeRest, setPokeRest] = useState(false);
+  const pokes = useMemo(() => [{ from: 'mio.mio', at: Date.now() - 36e5, today: true }], []);
+  const poke = useCallback((id: string) => { setPoked((p) => [...p, id]); show(`${friend(id)?.name ?? ''}をつつきました`); }, [friend, show]);
+  const pokeWhy = useCallback((id: string): PokeWhy | null => (poked.includes(id) ? 'done' : posts.some((p) => p.from === id && p.dayOffset === 0) ? 'posted' : null), [poked, posts]);
+
   const group = useCallback((id: string) => groups.find((g) => g.id === id), [groups]);
   const notice = useCallback((to: string, text: string) => {
     setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'system', text }] }));
@@ -223,7 +242,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
-    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send,
+    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send, poke, pokeWhy, pokes, pokeRest, setPokeRest,
     aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

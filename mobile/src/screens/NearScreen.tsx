@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { Avatar, Sub } from '../components/ui';
+import { Toggle } from '../components/Toggle';
 import { Button } from '../components/nativecn/Button';
 import { Text as UIText } from '../components/nativecn/Text';
 import { PageHead } from './MemoriesScreen';
@@ -18,10 +19,6 @@ const WHY: Record<Exclude<TurnOn, 'ok'>, string> = {
   token: '通知の準備ができませんでした。少しあとでもう一度ためしてね',
 };
 const ROW = 'flex-row items-center gap-3 rounded-[22px] border border-border bg-card p-3';
-
-function Toggle({ on, label, busy, onChange }: { on: boolean; label: string; busy?: boolean; onChange: (v: boolean) => void }) {
-  return <Switch value={on} disabled={busy} onValueChange={(v) => { fx.tap(); onChange(v); }} trackColor={{ true: C.ink, false: C.line }} thumbColor="#fff" ios_backgroundColor={C.line} accessibilityLabel={label} />;
-}
 
 /** 近くにいる友達のお知らせの設定（プロフィールの設定から。アプリ版だけ） */
 export function NearScreen() {

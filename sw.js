@@ -1,5 +1,5 @@
 // Linx: オフラインでも開けるようにアプリ本体をキャッシュする
-const CACHE = 'linx-v105';
+const CACHE = 'linx-v109';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -24,4 +24,24 @@ self.addEventListener('fetch', e => {
   if (url.host.includes('fonts.g')) {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return res; })));
   }
+});
+
+// 通知（supabase/functions/push が送る）。つつかれたら出して、アイコンに今日つつかれた人数をつける
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* 中身が読めなくても、通知は必ず出す決まり */ }
+  const badge = m.count && self.navigator.setAppBadge ? self.navigator.setAppBadge(m.count).catch(() => {}) : null;
+  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || 'Linx', { body: m.body || '', tag: m.tag, icon: 'icons/icon-192.png', data: { kind: m.kind, id: m.id } })]));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const { kind, id } = e.notification.data || {};
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    // デモ版や前の版（v1）の画面ではなく、本物の画面を探す
+    const open = cs.find(c => new URL(c.url).pathname.replace(/index\.html$/, '') === new URL(self.registration.scope).pathname);
+    if (!open) return self.clients.openWindow(id ? './?chat=' + encodeURIComponent(id) : './');
+    if (id) open.postMessage({ kind, id });
+    return open.focus();
+  }));
 });
