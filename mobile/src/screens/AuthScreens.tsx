@@ -125,7 +125,7 @@ export function AuthScreen() {
 
   return (
     <Frame title={isNew ? '会った日を、\nいっしょに残そう' : 'おかえりなさい'}
-      sub={isNew ? (invited() ? '友達から招待が届いています。アカウントを作るとつながれます' : '友達とつながって、いっしょに撮るためのアカウントを作ります') : '登録したメールアドレスで入れます'}>
+      sub={isNew ? (invited() ? '友達から招待が届いています。アカウントを作ると友達申請を送れます' : '友達とつながって、いっしょに撮るためのアカウントを作ります') : '登録したメールアドレスで入れます'}>
       <GoogleLogin onError={setErr} />
       <Field label="メールアドレス">
         <Input value={email} onChangeText={setEmail} placeholder="name@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
