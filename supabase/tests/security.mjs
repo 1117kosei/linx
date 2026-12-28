@@ -34,7 +34,12 @@ check('申請した側は、自分で承認できない', !((await c.call('answe
 await a.call('answer_request', { p_from: c.id, p_ok: false });
 check('ことわると友達にならない', (await a.st()).friends.length === 0 && (await a.st()).requests.length === 0);
 await b.call('accept_invite', { p_invite: inviteA });
-check('招待URLならすぐ友達', (await a.st()).friends[0]?.id === b.id);
+check('招待URLからも申請だけ。OKするまで友達にならない', (await a.st()).friends.length === 0 && (await b.st()).friends.length === 0 && (await a.st()).requests[0]?.id === b.id);
+await b.call('accept_invite', { p_invite: inviteA });
+await b.call('answer_request', { p_from: a.id, p_ok: true });
+check('招待URLを何度開いても、自分では承認できない', (await a.st()).friends.length === 0 && (await a.st()).requests.length === 1);
+await a.call('answer_request', { p_from: b.id, p_ok: true });
+check('OKしたら友達', (await a.st()).friends[0]?.id === b.id && (await a.st()).requests.length === 0);
 
 // ---------- リンクして撮る ----------
 let heard = 0, stolen = 0;
@@ -133,6 +138,7 @@ check('写真の一覧も空', ((await c.c.storage.from('photos').list(`link/${s
 check('反応できない', !!(await c.call('react', { p_post: s.postId, p_shape: 'heart' })).error);
 check('コメントできない', !!(await c.call('add_comment', { p_post: s.postId, p_text: 'x' })).error);
 await c.call('accept_invite', { p_invite: inviteA });
+await a.call('answer_request', { p_from: c.id, p_ok: true });
 let sc = await c.st();
 check('友達になると見える', sc.posts.length === 1 && (await look(c, film(a))));
 check('フィルムにする前のもとの写真は、友達にも見えない', !(await look(c, path(a))));
@@ -173,6 +179,7 @@ check('友達から削除するとチャットを送れない', !!(await a.call(
 // ここまでで a と b は友達でなくなっている。d は両方の友達、e は a だけの友達
 const e = await person('eee');
 await e.call('accept_invite', { p_invite: inviteA });
+await a.call('answer_request', { p_from: e.id, p_ok: true });
 const files = async (x) => ((await x.c.storage.from('photos').list(`link/${sa.id}/${x.id}`)).data ?? []).length;
 const drop = (x) => x.call('delete_post', { p_post: s.postId });
 const count = async (...xs) => (await Promise.all(xs.map((x) => x.st()))).map((x) => x.posts.length).join('');

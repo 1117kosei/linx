@@ -20,7 +20,10 @@ async function person(name) {
 }
 const [a, b, c, d] = await Promise.all(['ra', 'rb', 'rc', 'rd'].map(person));
 const invite = (await a.st()).me.invite;
-for (const x of [b, c]) await x.call('accept_invite', { p_invite: invite });
+for (const x of [b, c]) {
+  await x.call('accept_invite', { p_invite: invite });
+  await a.call('answer_request', { p_from: x.id, p_ok: true });
+}
 
 /** 2人の準備ができたところから、撮って投稿するまで */
 async function shoot(s, x, y, selfie) {

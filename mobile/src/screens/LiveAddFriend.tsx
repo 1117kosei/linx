@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -18,8 +18,10 @@ import { Found, toFriend } from '../live/LiveProvider';
 import { PageHead } from './MemoriesScreen';
 
 const OFFLINE = 'サーバーにつながりませんでした';
+const requested = (show: (t: string) => void, p: Found, r: 'friend' | 'sent') =>
+  show(r === 'friend' ? `${p.name}と友達になりました` : `${p.name}に申請を送りました`);
 
-/** 本物の友達追加: 会ってリンク・ID（相手がOKしたら）・QRコード・URL（どちらもすぐ） */
+/** 本物の友達追加: 会ってリンク・ID・QRコード・URL（リンクはその場で、ほかは相手がOKしたら友達） */
 export function LiveAddFriendScreen() {
   const st = useStore();
   const live = st.live!;
@@ -32,6 +34,13 @@ export function LiveAddFriendScreen() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [scan, setScan] = useState(false);
   const url = inviteUrl({ kind: 'add', value: live.invite });
+  // QRコードを見せている間に申請が届いたら、OKのボタンがある一番上まで戻す
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const waiting = useRef(live.requests.length);
+  useEffect(() => {
+    if (live.requests.length > waiting.current) list.current?.scrollTo({ y: 0, animated: true });
+    waiting.current = live.requests.length;
+  }, [live.requests.length]);
 
   const search = async () => {
     const i = parseInvite(q);
@@ -60,14 +69,14 @@ export function LiveAddFriendScreen() {
     try {
       const r = await live.request(p.id);
       setHit({ ...p, status: r });
-      st.show(r === 'friend' ? `${p.name}と友達になりました` : `${p.name}に申請を送りました`);
+      requested(st.show, p, r);
     } catch { st.show(OFFLINE); }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <PageHead title="友達を追加" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={list} contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }} keyboardShouldPersistTaps="handled">
         <Pressable onPress={() => nav.openLink()} className="gap-1 rounded-[22px] border border-primary bg-primary/10 p-4 active:opacity-80">
           <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>会ったら、リンクして友達になる</Text>
           <Sub>スマホを重ねて振るだけ。その場で友達になれて、一緒に写真も撮れます</Sub>
@@ -115,7 +124,7 @@ export function LiveAddFriendScreen() {
                 <Button variant="outline" className="flex-1 px-2" onPress={() => { fx.tap(); setScan(true); }}><UIText className="text-sm">相手のを読む</UIText></Button>
                 <Button variant="outline" className="flex-1 px-2" onPress={share}><UIText className="text-sm">招待URLを送る</UIText></Button>
               </View>
-              <Sub>QRコードと招待URLは、読んだ人とすぐ友達になります。友達にだけ見せてね</Sub>
+              <Sub>QRコードや招待URLから来た人は、あなたがOKすると友達になります</Sub>
             </>
           )}
         </Card>
@@ -125,7 +134,7 @@ export function LiveAddFriendScreen() {
   );
 }
 
-/** 招待URLやQRコードから来たとき: だれとつながるかを見せてから友達になる */
+/** 招待URLやQRコードから来たとき: だれに送るかを見せてから友達申請する。相手から届いていたら、その場で友達になる */
 function InviteSheet({ invite, onClose }: { invite: Invite; onClose: () => void }) {
   const st = useStore();
   const live = st.live!;
@@ -137,18 +146,23 @@ function InviteSheet({ invite, onClose }: { invite: Invite; onClose: () => void 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invite]);
   if (p === undefined) return null;
-  const can = p && (p.status === 'none' || p.status === 'sent' || p.status === 'received');
+  const can = p && (p.status === 'none' || p.status === 'received');
+  const title = !p ? 'この招待は使えません'
+    : p.status === 'none' ? `${p.name}に友達申請を送りますか？`
+    : p.status === 'received' ? `${p.name}と友達になりますか？`
+    : p.status === 'sent' ? `${p.name}に申請中です`
+    : p.status === 'me' ? 'これはあなたの招待です' : `${p.name}とはもう友達です`;
   return (
     <Sheet open onClose={onClose}>
       {p && <View style={{ alignItems: 'center' }}><Avatar f={toFriend(p)} size={84} /></View>}
-      <SheetTitle className="text-center">{!p ? 'この招待は使えません' : can ? `${p.name}と友達になりますか？` : p.status === 'me' ? 'これはあなたの招待です' : `${p.name}とはもう友達です`}</SheetTitle>
-      {p && <SheetDescription className="text-center">@{p.handle}</SheetDescription>}
+      <SheetTitle className="text-center">{title}</SheetTitle>
+      {p && <SheetDescription className="text-center">@{p.handle}{p.status === 'none' || p.status === 'sent' ? ' ・ 相手がOKすると友達に' : ''}</SheetDescription>}
       {can && (
         <Button size="lg" onPress={async () => {
           fx.pop();
-          try { await live.accept(invite.value); st.show(`${p.name}と友達になりました`); } catch { st.show(OFFLINE); }
+          try { requested(st.show, p, await live.request(p.id)); } catch { st.show(OFFLINE); }
           onClose();
-        }}><UIText>友達になる</UIText></Button>
+        }}><UIText>{p.status === 'received' ? '友達になる' : '申請する'}</UIText></Button>
       )}
       <Button variant="outline" onPress={onClose}><UIText>{can ? 'やめておく' : 'とじる'}</UIText></Button>
     </Sheet>

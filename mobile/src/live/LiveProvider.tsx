@@ -49,7 +49,6 @@ export type LiveApi = {
   answer: (id: string, ok: boolean) => Promise<void>;
   find: (handle: string) => Promise<Found | null>;
   findInvite: (token: string) => Promise<Found | null>;
-  accept: (token: string) => Promise<void>;
   request: (id: string) => Promise<'friend' | 'sent'>;
   unfriend: (id: string) => Promise<void>;
   block: (id: string) => Promise<void>;
@@ -250,7 +249,6 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     },
     find: (h) => call<Found | null>('find_person', { p_handle: h }),
     findInvite: (t) => call<Found | null>('find_invite', { p_invite: t }),
-    accept: async (t) => { await call('accept_invite', { p_invite: t }); await refresh(); },
     request: async (id) => { const r = await call<'friend' | 'sent'>('request_friend', { p_id: id }); await refresh(); return r; },
     unfriend: (id) => send('unfriend', { p_id: id }),
     block: (id) => send('block_person', { p_id: id }),
