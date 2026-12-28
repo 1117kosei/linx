@@ -17,8 +17,7 @@ import { Text as UIText } from '../components/nativecn/Text';
 
 type Frame = 'flip' | 'film' | 'ticket' | 'polaroid';
 const FRAMES: { id: Frame; label: string }[] = [
-  // 動画は canvas で作るので、Web版だけ
-  ...(Platform.OS === 'web' ? [{ id: 'flip' as const, label: '裏返る動画' }] : []),
+  { id: 'flip', label: '裏返る動画' },
   { id: 'film', label: 'フィルム' },
   { id: 'ticket', label: 'チケット' },
   { id: 'polaroid', label: 'ポラロイド' },
@@ -67,6 +66,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null); // Web版で共有・保存するもの（動画か画像）
+  const [movie, setMovie] = useState<string | null>(null); // スマホアプリ版の、できた動画の場所
   const postId = post?.id;
   const latest = useRef(post);
   latest.current = post;
@@ -93,14 +93,15 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
   const solo = others.length === 0;
 
   const capture = async () => captureRef(shot, { format: 'png', quality: 1, width: 1080, height: 1920, result: 'tmpfile' });
+  const flip = frame === 'flip';
   const onShare = async () => {
-    if (busy) return;
+    if (busy || (flip && !movie)) return;
     setBusy(true);
     try {
-      const uri = await capture();
+      const uri = flip ? movie! : await capture();
       if (await Sharing.isAvailableAsync()) {
         fx.tap();
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '共有' });
+        await Sharing.shareAsync(uri, flip ? { mimeType: uri.endsWith('.mp4') ? 'video/mp4' : 'video/webm', UTI: 'public.mpeg-4', dialogTitle: '共有' } : { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '共有' });
       } else {
         tell('ここではシェアできません。スマホのアプリで試してね');
       }
@@ -109,12 +110,12 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
     } finally { setBusy(false); }
   };
   const onSave = async () => {
-    if (busy) return;
+    if (busy || (flip && !movie)) return;
     setBusy(true);
     try {
       const perm = await requestPermissionsAsync(true);
       if (!perm.granted) { tell('写真への保存が許可されていません'); return; }
-      await Asset.create(await capture());
+      await Asset.create(flip ? movie! : await capture());
       fx.pop();
       tell('カメラロールに保存しました');
     } catch {
@@ -145,7 +146,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
 
   let body: React.ReactNode;
   if (frame === 'flip') {
-    body = <FlipMovieView key={post.id} post={post} names={[st.me.name, ...names.slice(1)].join('・')} onFile={setFile} onFail={() => tell('このスマホでは動画を作れませんでした')} />;
+    body = <FlipMovieView key={post.id} post={post} names={[st.me.name, ...names.slice(1)].join('・')} onFile={(f: File | string) => { if (typeof f === 'string') setMovie(f); else setFile(f); }} onFail={() => tell('このスマホでは動画を作れませんでした')} />;
   } else if (frame === 'film') {
     const holes = (k: string) => (
       <View style={s.holes}>{Array.from({ length: 9 }, (_, i) => <View key={k + i} style={s.hole} />)}</View>
@@ -225,7 +226,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             {FRAMES.map((f) => (
-              <Pressable key={f.id} onPress={() => { fx.tap(); if (f.id === frame) return; setFrame(f.id); setNote(null); setFile(null); }} accessibilityState={{ selected: frame === f.id }}
+              <Pressable key={f.id} onPress={() => { fx.tap(); if (f.id === frame) return; setFrame(f.id); setNote(null); setFile(null); setMovie(null); }} accessibilityState={{ selected: frame === f.id }}
                 className={frame === f.id ? 'rounded-full bg-primary px-4 py-2' : 'rounded-full border border-border bg-card px-4 py-2'}>
                 <UIText className={frame === f.id ? 'text-sm font-bold text-primary-foreground' : 'text-sm font-bold'}>{f.label}</UIText>
               </Pressable>
@@ -244,8 +245,8 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
               <Button variant="outline" size="lg" className="flex-1" onPress={() => file && saveFile(file)} disabled={!file}><UIText>{kind}を保存</UIText></Button>
               <Button size="lg" className="flex-1" onPress={() => file && shareFile(file)} disabled={!file}><UIText>{file ? '共有' : `${kind}を作っています…`}</UIText></Button>
             </View> : <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy}><UIText>画像を保存</UIText></Button>
-              <Button size="lg" className="flex-1" onPress={onShare} disabled={busy}><UIText>共有</UIText></Button>
+              <Button variant="outline" size="lg" className="flex-1" onPress={onSave} disabled={busy || (flip && !movie)}><UIText>{kind}を保存</UIText></Button>
+              <Button size="lg" className="flex-1" onPress={onShare} disabled={busy || (flip && !movie)}><UIText>{flip && !movie ? '動画を作っています…' : '共有'}</UIText></Button>
             </View>}
             <Button variant="ghost" onPress={onClose}><UIText className="text-muted-foreground">閉じる</UIText></Button>
             {note && <UIText className="text-center text-sm text-muted-foreground">{note}</UIText>}

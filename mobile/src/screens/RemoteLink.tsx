@@ -8,7 +8,7 @@ import { fx, linkSound } from '../fx';
 import { Friend, Group, Photo, shortDate } from '../data';
 import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
 import { FilmSwitch } from '../components/SelfieSwitch';
-import { canFilm, useFilm } from '../film';
+import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { PickRow } from '../components/PickRow';
@@ -198,7 +198,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
               <Together photo={look!} labels={['あなた', ...shotWith.map((f) => f.name)]} />
               <FarTag />
             </View>
-            {canFilm && <FilmSwitch on={film} onChange={setFilm} />}
+            <FilmSwitch on={film} onChange={setFilm} />
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />

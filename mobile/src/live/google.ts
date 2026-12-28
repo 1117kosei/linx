@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { SERVER_KEY, SERVER_URL } from '../config';
 import { sb } from './supabase';
+import { signInApp } from './googleApp';
 
 /** アプリの中のブラウザ（LINE・Instagramなど）。Googleがログインを止めるので、いつものブラウザで開き直してもらう */
 export type InApp = 'line' | 'other' | null;
@@ -11,9 +12,8 @@ export function inApp(): InApp {
   return /Instagram|FBAN|FBAV|FB_IAB|Twitter|TikTok|musical_ly|BytedanceWebview|; wv\)/i.test(ua) ? 'other' : null;
 }
 
-/** サーバーでGoogleログインがオンになっているときだけボタンを出す（いまはWeb版だけ） */
+/** サーバーでGoogleログインがオンになっているときだけボタンを出す */
 export async function googleOn(): Promise<boolean> {
-  if (Platform.OS !== 'web') return false;
   try {
     const r = await fetch(`${SERVER_URL}/auth/v1/settings`, { headers: { apikey: SERVER_KEY } });
     return !!(await r.json()).external?.google;
@@ -22,8 +22,9 @@ export async function googleOn(): Promise<boolean> {
   }
 }
 
-/** Googleの画面へ移動する。戻ってくると supabase.ts の detectSessionInUrl がログインを終わらせる */
+/** Googleの画面へ移動する。戻ってくると supabase.ts の detectSessionInUrl がログインを終わらせる。スマホアプリ版は googleApp.ts */
 export async function goGoogle() {
+  if (Platform.OS !== 'web') return signInApp();
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
   });

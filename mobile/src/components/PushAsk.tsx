@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { onPush, readPush, turnOffPush, turnOnPush, type PushState } from '../live/push';
 import { useStore } from '../store';
 import { C } from '../theme';
@@ -11,7 +11,7 @@ const HOW = 'Safariの共有ボタンから「ホーム画面に追加」して�
 const WHY: Partial<Record<PushState, string>> = {
   install: HOW,
   denied: 'スマホの設定で、Linxの通知を許可してね',
-  none: 'このブラウザでは通知を使えません',
+  none: Platform.OS === 'web' ? 'このブラウザでは通知を使えません' : 'Expo Goでは通知を使えません。アプリとして入れると使えます',
   off: '通知はオンになっていません',
 };
 
