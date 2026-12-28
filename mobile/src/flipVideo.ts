@@ -9,7 +9,7 @@ import { pale, seasonOf, type Tube } from './seasons';
 import { C } from './theme';
 
 /**
- * インスタにのせる「裏返る動画」（Web版だけ）。表の白い紙が浮いて裏返り、ネオンがつくまでを canvas に描いて録画する。
+ * インスタにのせる「裏返る動画」。ブラウザの部品を使うので、スマホアプリ版では components/FlipMovieDom.tsx の中で動く。表の白い紙が浮いて裏返り、ネオンがつくまでを canvas に描いて録画する。
  * 裏の顔は「いっしょに撮った友達だけ」のルールなので、自分の顔だけを出して、友達の顔は明かりの消えたネオンにする
  */
 export const W = 1080, HEIGHT = 1920, SECONDS = 6.4;

@@ -1,6 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { uid } from '../data';
-import { canFilm, filmJpeg } from '../film';
+import { filmBytes } from '../filmJpeg';
 import { call, sb } from './supabase';
 
 const WEEK = 7 * 24 * 3600;
@@ -59,7 +59,7 @@ export async function uploadShot(folder: string, uri: string, width: number, rat
   const small = await shrink(uri, width, ratio);
   const [path, film] = await Promise.all([
     bytes(small).then((b) => put(folder, b)),
-    canFilm ? filmJpeg(small).then((b) => b.arrayBuffer()).then((b) => put(folder, b)).catch(() => null) : null,
+    filmBytes(small).then((b) => put(folder, b)).catch(() => null),
   ]);
   return { path, film };
 }

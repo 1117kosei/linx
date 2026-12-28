@@ -9,7 +9,7 @@ import { fx, linkSound } from '../fx';
 import { Friend, ME, Photo, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
 import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
-import { canFilm, useFilm } from '../film';
+import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -177,7 +177,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
             <Together photo={look!} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
-            {canFilm && <FilmSwitch on={film} onChange={setFilm} />}
+            <FilmSwitch on={film} onChange={setFilm} />
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input

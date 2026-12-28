@@ -3,6 +3,7 @@ import { isRunningInExpoGo } from 'expo';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { call, LIVE } from './supabase';
+import { noti, onTap } from './noti';
 
 /**
  * 近くにいる友達のお知らせ（アプリ版だけ。Web版は near.web.ts）。
@@ -101,13 +102,6 @@ async function reportNow() {
 }
 
 // ---------- 通知 ----------
-// Expo Go では通知の部品が動かないことがあるので、使うときにだけ読みこむ
-type Noti = typeof import('expo-notifications');
-const noti = (): Noti | null => (NEAR && !isRunningInExpoGo() ? (require('expo-notifications') as Noti) : null);
-noti()?.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-});
-
 const TOKEN = 'linx.pushToken';
 /** このスマホを通知の届け先にする。できたら true */
 async function register(): Promise<boolean> {
@@ -124,20 +118,7 @@ async function register(): Promise<boolean> {
   }
 }
 
-/** 通知を押したら f を呼ぶ（閉じていたアプリが通知から開いたときも） */
-export function onNearTap(f: (friendId: string) => void): () => void {
-  const N = noti();
-  if (!N) return () => {};
-  const go = (r: { notification: { request: { content: { data?: Record<string, unknown> } } } } | null) => {
-    const d = r?.notification.request.content.data;
-    if (d?.kind !== 'near' || typeof d.id !== 'string') return;
-    N.clearLastNotificationResponse();
-    f(d.id);
-  };
-  go(N.getLastNotificationResponse());
-  const sub = N.addNotificationResponseReceivedListener(go);
-  return () => sub.remove();
-}
+export const onNearTap = (f: (friendId: string) => void) => onTap('near', f);
 
 // ---------- 設定 ----------
 export type TurnOn = 'ok' | 'expo-go' | 'location' | 'always' | 'notify' | 'token';

@@ -32,24 +32,31 @@ npx expo start
 - チャット: 1対1とグループ（右上の「グループを作る」、自分も入れて8人まで）。右上の電話から遠隔リンク（グループは、会って1回でもリンクした人を呼んで全員で同時に撮る。グループごとに1日1回）。電話と相手側の写真はまだダミー
 - プロフィール: かんたん版
 
-- つつく（チャットの右上、電話の横の指のボタン）: 相手のスマホに「◯◯からつつかれてます」と通知（今はWeb版だけ。iPhoneはホーム画面に追加してから、チャットか設定でオンにする）。同じ人へは1日1回、相手が今日撮っていたら・0〜7時・つつかれ休みの間はつつけない。通知は3人目まで1人ずつ、4人目からは30分ごとにまとめる
+- つつく（チャットの右上、電話の横の指のボタン）: 相手のスマホに「◯◯からつつかれてます」と通知（チャットか設定でオンにする。iPhoneのWeb版はホーム画面に追加してから。スマホアプリ版は Expo Go では届かず、下の「スマホの通知を動かす」が要る）。同じ人へは1日1回、相手が今日撮っていたら・0〜7時・つつかれ休みの間はつつけない。通知は3人目まで1人ずつ、4人目からは30分ごとにまとめる
 - 近くにいる友達（プロフィール右上の設定から。アプリ版だけ）: おたがいにオンにした友達が約300m以内にいると、2人に「◯◯が近くにいるかも」と通知。場所や距離は見せない。同じ友達とはだいたい1日1回まで。「今日はオフ」と「鳴らさない場所」（家・学校など。スマホの中だけに保存）がある
 
 ## まだ見本だけ・準備中のもの
 
 グループチャットと遠隔リンク（本物のサーバーでは「準備中」と出ます）、欲しいものリスト、スマホへの通知（つつく・近くにいる友達のほか）、パスワードの再設定。
 
-## 近くにいる友達のお知らせを動かす
+## スマホの通知を動かす（つつく・近くにいる友達）
 
 Expo Go では動きません（閉じている間の位置と通知が使えないため）。自分のアプリとして入れます。
 
-1. サーバーに `../supabase/migrations/20261227120000_near.sql` を流す
+1. サーバーに `../supabase/migrations/20261227120000_near.sql` と `20261228120000_poke_app.sql` を流す
 2. `npx eas-cli@latest init`（無料のExpoアカウント。`app.json` に projectId が入る。通知の届け先を作るのに必要）
 3. 通知の鍵を登録する: iPhone は Apple Developer Program（有料）、Android は Firebase の鍵。`npx eas-cli@latest credentials`
 4. スマホをつないで `npx expo run:ios --device` か `npx expo run:android --device`
 
 - 決まりのテスト: `../supabase/tests/near.sql`（使い方はファイルの先頭）
 - iPhone では、アプリを上にはらって完全に終わらせると、次に開くまで止まります
+
+## Googleでログインを動かす（スマホアプリ版）
+
+Supabase の Authentication → URL Configuration → Redirect URLs に、次の2つを足します。足すまでは、Googleの画面のあとアプリに戻れません。
+
+- `linx://auth`（自分のアプリとして入れたとき）
+- `exp://192.168.*.*:*/--/auth`（Expo Go で試すとき。家の Wi‑Fi の番号が 192.168 で始まる場合）
 
 ## サーバー
 
@@ -67,4 +74,6 @@ Expo Go では動きません（閉じている間の位置と通知が使えな
 - `App.tsx` 下のタブと画面の切り替え
 - `src/screens/` 各画面（TodayScreen, LinkFlow, SkyScreen, CalendarScreen, MemoriesScreen, ChatScreen, ProfileScreen）
 - `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動と効果音（鳴らすところは `src/sound.ts`・`src/sound.web.ts`）、`src/theme.ts` 色
+- `src/filmColor.ts` フィルムの色の式（Web版）。スマホアプリ版は同じ式を `src/filmShader.ts` でGPUに計算させる
+- `src/flipVideo.ts` 裏返る動画。スマホアプリ版は `src/components/FlipMovieDom.tsx`（アプリの中の小さなブラウザ）で同じものを動かす
 - `assets/sounds/` Linx の効果音（flip は Kenney「RPG Audio」の bookFlip1、neon-on は freesound.org/s/232446（mmaruska）の15秒あたりの高い音をけずったもの、どちらも CC0。ほかは計算で作った音）

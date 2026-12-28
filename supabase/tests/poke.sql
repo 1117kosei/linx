@@ -40,6 +40,23 @@ update app.push_queue set due = due - interval '31 minutes';
 create temp table t2 as select pg_temp.take() as j;
 select pg_temp.ok('30分後にまとめて1通', jsonb_array_length(j) = 1 and j -> 0 -> 'msg' ->> 'title' = 'さらに2人からつつかれました' and j -> 0 -> 'msg' ->> 'body' like '合計5人が%') from t2;
 
+-- スマホアプリ版の通知（Expo）
+create function pg_temp.sent() returns jsonb language sql as $$ select coalesce(jsonb_agg(m), '[]') from net.http_request_queue r, jsonb_array_elements(convert_from(r.body, 'utf8')::jsonb) m where r.url like 'https://exp.host/%' $$;
+select pg_temp.be(2), public.poke_token('ExponentPushToken[two]', true), public.push_token_add('ExponentPushToken[near-only]');
+select pg_temp.ok('アプリの人をつつける', pg_temp.poke(1, 2) is null);
+select pg_temp.ok('Web版の届け先がなければ、送る係には渡さない', jsonb_array_length(pg_temp.take()) = 0);
+select pg_temp.ok('アプリには、つつくをオンにしたスマホだけに1通', jsonb_array_length(pg_temp.sent()) = 1 and pg_temp.sent() -> 0 ->> 'to' = 'ExponentPushToken[two]'
+  and pg_temp.sent() -> 0 ->> 'title' = 'ひと1からつつかれてます' and pg_temp.sent() -> 0 -> 'data' ->> 'id' = pg_temp.u(1)::text);
+select app.near_push(pg_temp.u(2), pg_temp.u(1));
+select pg_temp.ok('近くの通知は、近くをオンにしたスマホだけ', (select count(*) = 1 and bool_and(m ->> 'to' = 'ExponentPushToken[near-only]') from jsonb_array_elements(pg_temp.sent()) m where m -> 'data' ->> 'kind' = 'near'));
+select pg_temp.be(2), public.push_token_add('ExponentPushToken[two]'), public.poke_token('ExponentPushToken[two]', false);
+select pg_temp.ok('つつくをオフにしても、近くはオンのまま', (select near and not poke from app.push_tokens where token = 'ExponentPushToken[two]'));
+select pg_temp.be(2), public.poke_token('ExponentPushToken[two]', true);
+select pg_temp.be(3), public.poke_token('ExponentPushToken[two]', true);
+select pg_temp.ok('同じスマホで別の人が入ったら、前の人の設定は引き継がない', (select user_id = pg_temp.u(3) and poke and not near from app.push_tokens where token = 'ExponentPushToken[two]'));
+select pg_temp.be(2), public.poke_token('ExponentPushToken[two]', false);
+select pg_temp.ok('人の届け先はオフにできない', exists (select 1 from app.push_tokens where token = 'ExponentPushToken[two]' and poke));
+
 select pg_temp.be(1), public.poke_rest(true);
 select pg_temp.ok('つつかれ休みの人はつつけない', pg_temp.poke(7, 1) = 'poke_rest');
 select pg_temp.be(1), public.poke_rest(false);

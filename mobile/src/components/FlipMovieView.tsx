@@ -1,66 +1,59 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import type { Post } from '../data';
-import { dateOf } from '../data';
-import { C } from '../theme';
-import { HEIGHT, makeFlip, SECONDS, W } from '../flipVideo';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { uid, type Photo, type Post } from '../data';
+import { localUri } from '../localPhoto';
+import { srcOf } from './Neon';
+import FlipMovieDom from './FlipMovieDom';
 
-const TYPES = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm'];
+/** 動画を作る画面（FlipMovieDom）からは、スマホの中のファイルを読めないので、中身ごと渡す */
+async function packed(photo: Photo): Promise<Photo> {
+  if (photo.kind === 'composite') return { ...photo, parts: await Promise.all(photo.parts.map(packed)) };
+  const src = srcOf(photo);
+  if (!src) return photo;
+  const uri = await localUri(src);
+  if (/^https:/.test(uri)) return { kind: 'uri', uri };
+  const image = await ImageManipulator.manipulate(uri).renderAsync();
+  const small = image.width > 1080 ? await ImageManipulator.manipulate(image).resize({ width: 1080 }).renderAsync() : image;
+  const { base64 } = await small.saveAsync({ compress: 0.8, format: SaveFormat.JPEG, base64: true });
+  return { kind: 'uri', uri: `data:image/jpeg;base64,${base64}` };
+}
 
-/** 裏返る動画をくり返し見せながら、最初の1回を録画する。できたら onFile、作れなければ onFail */
-export function FlipMovieView({ post, names, onFile, onFail }: { post: Post; names: string; onFile: (f: File) => void; onFail: () => void }) {
-  const el = useRef<HTMLCanvasElement>(null);
-  const [ready, setReady] = useState(false);
-  const first = useRef({ post, names }); // 途中で反応が届いて post が新しくなっても、作り直さない
+/** 裏返る動画（スマホアプリ版）。canvas と録画はブラウザの部品なので、アプリの中の小さなブラウザで Web版と同じものを動かす。できたら onFile にファイルの場所を渡す */
+export function FlipMovieView({ post, names, onFile, onFail }: { post: Post; names: string; onFile: (uri: string) => void; onFail: () => void }) {
+  const [ready, setReady] = useState<Post | null>(null);
+  const first = useRef(post);
   const live = useRef({ onFile, onFail });
   Object.assign(live.current, { onFile, onFail });
+  const out = useRef<File | null>(null);
+  const over = useRef(false);
   useEffect(() => {
-    let raf = 0, over = false, start = 0, made = false;
-    let rec: MediaRecorder | null = null;
-    const c = el.current?.getContext('2d');
-    const type = typeof MediaRecorder === 'undefined' ? undefined : TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-    const record = () => {
-      if (made || rec || !type || !el.current) return;
-      const chunks: Blob[] = [];
-      const r = new MediaRecorder(el.current.captureStream(30), { mimeType: type, videoBitsPerSecond: 8_000_000 });
-      rec = r;
-      r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      r.onstop = () => {
-        // 途中でほかの画面に行ったときは、rec が空になっている（戻ったら最初から撮り直す）
-        if (over || rec !== r) return;
-        rec = null;
-        made = true;
-        const mp4 = type.startsWith('video/mp4');
-        live.current.onFile(new File(chunks, `linx.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' }));
-      };
-      r.onerror = () => { if (!over) live.current.onFail(); };
-      r.start();
-    };
-    const again = () => {
-      if (document.hidden) { const r = rec; rec = null; if (r?.state === 'recording') r.stop(); } else start = 0;
-    };
-    const { post, names } = first.current;
-    makeFlip(post, dateOf(post.dayOffset), names).then(({ draw }) => {
-      if (over || !c) return;
-      setReady(true);
-      if (!type) live.current.onFail();
-      const loop = (now: number) => {
-        if (over) return;
-        if (!start) { start = now; draw(c, 0); record(); }
-        const t = (now - start) / 1000;
-        if (t >= SECONDS) { if (rec?.state === 'recording') rec.stop(); start = now; }
-        draw(c, t >= SECONDS ? 0 : t);
-        raf = requestAnimationFrame(loop);
-      };
-      raf = requestAnimationFrame(loop);
-    }).catch(() => { if (!over) live.current.onFail(); });
-    document.addEventListener('visibilitychange', again);
-    return () => { over = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', again); if (rec?.state === 'recording') rec.stop(); };
+    over.current = false;
+    const p = first.current;
+    (async () => {
+      const [photo, back] = await Promise.all([packed(p.photo), p.back && packed(p.back)]);
+      if (!over.current) setReady({ ...p, photo, back });
+    })().catch(() => { if (!over.current) live.current.onFail(); });
+    return () => { over.current = true; };
   }, []);
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <canvas ref={el} width={W} height={HEIGHT} style={{ width: '100%', height: '100%', display: 'block' }} aria-label="裏返る動画" />
-      {!ready && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: C.muted }}>準備しています…</Text></View>}
-    </View>
-  );
+  // 動画は大きいので、少しずつ受け取って書き足す
+  const onPart = useRef(async (part: string, i: number, last: boolean, ext: string) => {
+    if (over.current) return;
+    try {
+      if (i === 0) {
+        out.current = new File(Paths.cache, `linx-${uid()}.${ext}`);
+        out.current.create();
+      }
+      const f = out.current!;
+      f.write(part, { encoding: 'base64', append: true });
+      if (last) live.current.onFile(f.uri);
+    } catch { live.current.onFail(); }
+  }).current;
+  const onBad = useRef(async () => { if (!over.current) live.current.onFail(); }).current;
+  // 描き直すたびに写真の中身を渡し直さないように、1回だけ作る
+  const movie = useMemo(() => ready && <FlipMovieDom post={ready} names={names} onPart={onPart} onBad={onBad} dom={{ scrollEnabled: false, style: { flex: 1 } }} />,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready]);
+  return <View style={StyleSheet.absoluteFill}>{movie}</View>;
 }

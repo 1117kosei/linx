@@ -13,7 +13,6 @@ import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
-import { canFilm } from '../film';
 import { call } from '../live/supabase';
 import { inviteUrl } from '../live/invite';
 import { loadUrls, uploadShot, urlOf } from '../live/photos';
@@ -390,7 +389,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                   <Together photo={backs} style={{ borderRadius: 16 }} />
                 </View>
               )}
-              {canFilm && !postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
+              {!postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
               {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
               <Card className="flex-row items-center gap-2.5 px-4 py-1">
                 <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
