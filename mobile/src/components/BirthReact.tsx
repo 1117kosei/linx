@@ -6,7 +6,7 @@ import { fx } from '../fx';
 import type { Friend, Post, Reaction } from '../data';
 import { useLook } from '../look';
 import { birthShape, birthWidth } from './BirthPhoto';
-import { BirthMarks, type Mark } from './BirthMarks';
+import { BirthMarks, type Mark, sticking } from './BirthMarks';
 import { H, TOP } from './DayNumber';
 
 /** 数字の誕生日。友達でない人の分は、反応といっしょに届く。わからなければ null */
@@ -62,6 +62,7 @@ export function BirthReact({ post, own, hidden, children }: { post: Post; own: b
 
   const put = (x: number, y: number) => {
     const first = !seen.length;
+    if (first) sticking(`${post.id}:me`);
     st.react(post.id, { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) });
     if (!first) { fx.tap(); return; }
     st.setBirthTaught(true);
@@ -143,6 +144,7 @@ export function BirthButton({ post, style }: { post: Post; style?: ViewStyle }) 
     if (sent) { fx.tap(); st.cancelReaction(post.id); return; }
     st.setBirthTaught(true);
     const key = st.live?.myId ?? 'me';
+    sticking(`${post.id}:me`);
     st.react(post.id, { x: 0.25 + 0.5 * pick(`x${key}${post.id}`), y: 0.2 + 0.6 * pick(`y${key}${post.id}`) });
     fx.heart();
     st.show(`${st.names([post.from, ...post.with])}に誕生日を送った！`);

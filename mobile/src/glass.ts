@@ -6,6 +6,12 @@ import { H as TALL, TOP } from './components/DayNumber';
  * Safari は backdrop-filter でうしろをゆがませられないので、写真をもう1枚絵にして渡し、WebGL で自分で曲げる。
  * 同時に使える WebGL の数には限りがあるので、画面に出さない1枚で描いて、投稿ごとの canvas へ写す
  */
+/** 貼った所から広がる波紋: まん中、広がった半径、ゆらす強さ */
+export type Wave = { x: number; y: number; r: number; power: number };
+/** 波紋の見えている長さ（秒）と、t 秒後の形 */
+export const WAVE = 1.5;
+export const waveAt = (x: number, y: number, t: number): Wave => ({ x, y, r: 12 + 300 * t * (1 - t * 0.18), power: 9 * Math.min(1, t * 9) * Math.max(0, 1 - t / WAVE) ** 1.6 });
+
 export type GlassMark = { month: number; day: number; x: number; y: number; size: number; rot: number; scale: number };
 
 const PAD = 0.3; // 影のための余白（数字の高さを1とする）
@@ -16,10 +22,15 @@ const VERT = `#version 300 es
   in vec2 p; uniform vec2 res,pos,size; uniform float rot; out vec2 q; out vec2 px;
   void main(){ q=p; vec2 v=(p-.5)*size; float c=cos(rot),s=sin(rot); v=vec2(c*v.x-s*v.y,s*v.x+c*v.y)+pos; px=v; gl_Position=vec4(v.x/res.x*2.-1.,1.-v.y/res.y*2.,0,1); }`;
 const FRAG = `#version 300 es
-  precision highp float; in vec2 q,px; out vec4 o; uniform sampler2D under,num; uniform vec2 res; uniform float rot,h,dpr;
+  precision highp float; in vec2 q,px; out vec4 o; uniform sampler2D under,num,face; uniform vec2 res; uniform vec4 rip; uniform float rot,h,dpr,mode;
   const float fat=.022,edge=.1,bend=.62,milk=.1,gloss=.9; // 太らせる量、丸いふちの幅、曲げる強さ、白さ、つや
-  vec3 ph(vec2 at){ return texture(under,clamp(at/res,.001,.999)).rgb; }
+  float crest(vec2 at){ return (length(at-rip.xy)-rip.z)/(15.*dpr); }
+  vec3 wave(vec2 at){ vec2 v=at-rip.xy; float z=crest(at), e=exp(-z*z*.32)*rip.w; v/=length(v)+.001; return vec3(v*sin(z*2.1)*e, cos(z*2.1+.6)*e/dpr*dot(v,vec2(-.55,-.83))); } // xy=ずらす量、z=波の光
+  vec3 ph(vec2 at){ return texture(under,clamp((at-wave(at).xy)/res,.001,.999)).rgb; }
   void main(){
+    if(mode<.5){ // 波紋の輪の所だけ、ゆれた写真を重ねる。ほかは下の本物の写真のまま
+      vec3 v=wave(px); float z=crest(px), A=smoothstep(.004,.04,exp(-z*z*.32));
+      o=vec4(clamp(texture(face,clamp((px-v.xy)/res,.001,.999)).rgb+max(v.z,0.)*.028+min(v.z,0.)*.014,0.,1.)*A,A); return; }
     vec4 t=texture(num,q); float d=(t.r-.5)*${(2 * RANGE).toFixed(2)}+fat;       // 内側がプラス
     vec2 g=(t.gb-.5)*2.; float c=cos(rot),s=sin(rot); vec2 n=vec2(c*g.x-s*g.y,s*g.x+c*g.y); // 外向き
     float aa=max(1.1/h,.006); float in_=smoothstep(-aa,aa,d);         // ふちはうすく溶ける
@@ -89,7 +100,7 @@ function shapeOf(month: number, day: number): Shape {
   return made;
 }
 
-type Glass = { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; u: (n: string) => WebGLUniformLocation | null; under: WebGLTexture; from: HTMLCanvasElement | null; nums: Map<string, WebGLTexture> };
+type Glass = { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; u: (n: string) => WebGLUniformLocation | null; under: WebGLTexture; from: HTMLCanvasElement | null; face: WebGLTexture; faceFrom: HTMLCanvasElement | null; nums: Map<string, WebGLTexture> };
 let glass: Glass | null | undefined;
 
 function start(): Glass | null {
@@ -110,12 +121,12 @@ function start(): Glass | null {
   gl.enableVertexAttribArray(p);
   gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
   const u = (n: string) => gl.getUniformLocation(pr, n);
-  gl.uniform1i(u('under'), 0); gl.uniform1i(u('num'), 1);
+  gl.uniform1i(u('under'), 0); gl.uniform1i(u('num'), 1); gl.uniform1i(u('face'), 2);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   // スマホがほかのアプリに回したなどで使えなくなったら、次に描くときに作り直す
   canvas.addEventListener('webglcontextlost', () => { glass = undefined; });
-  return { gl, canvas, u, under: texture(gl, 0), from: null, nums: new Map() };
+  return { gl, canvas, u, under: texture(gl, 0), from: null, face: texture(gl, 2), faceFrom: null, nums: new Map() };
 }
 function texture(gl: WebGL2RenderingContext, unit: number) {
   const t = gl.createTexture()!;
@@ -127,8 +138,8 @@ function texture(gl: WebGL2RenderingContext, unit: number) {
   return t;
 }
 
-/** under（下の写真）を曲げながら、marks を out に描く。dpr=1ピクセルの細かさ。描けなければ false */
-export function drawGlass(out: HTMLCanvasElement, under: HTMLCanvasElement, marks: GlassMark[], dpr: number) {
+/** under（下の写真）を曲げながら、marks を out に描く。dpr=1ピクセルの細かさ。wave があれば、face（白い線も入った、見えているままの写真）をゆらす。描けなければ false */
+export function drawGlass(out: HTMLCanvasElement, under: HTMLCanvasElement, marks: GlassMark[], dpr: number, wave?: Wave | null, face?: HTMLCanvasElement | null) {
   if (glass === undefined || glass?.gl.isContextLost()) glass = start();
   const to = out.getContext('2d');
   if (!glass || !to) return false;
@@ -145,6 +156,21 @@ export function drawGlass(out: HTMLCanvasElement, under: HTMLCanvasElement, mark
   }
   gl.uniform2f(u('res'), W, H);
   gl.uniform1f(u('dpr'), dpr);
+  if (wave) gl.uniform4f(u('rip'), wave.x * dpr, wave.y * dpr, wave.r * dpr, wave.power * dpr); else gl.uniform4f(u('rip'), 0, 0, -1e5, 0);
+  if (wave && face) {
+    if (glass.faceFrom !== face) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, glass.face);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, face);
+      glass.faceFrom = face;
+    }
+    gl.uniform1f(u('mode'), 0);
+    gl.uniform1f(u('rot'), 0);
+    gl.uniform2f(u('pos'), W / 2, H / 2);
+    gl.uniform2f(u('size'), W, H);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  gl.uniform1f(u('mode'), 1);
   for (const m of marks) {
     const h = m.size * m.scale * dpr;
     if (h < 1) continue;
