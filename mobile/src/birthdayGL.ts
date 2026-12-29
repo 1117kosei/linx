@@ -1,5 +1,6 @@
 import { birthShape } from './components/BirthPhoto';
 import { digitsOf, DIGITS, H, TOP } from './components/DayNumber';
+import { type Foil, makeFoil } from './foil';
 
 /**
  * 誕生日の日の数字を描く。balloon=風船（写真の色が映る。自分の「今日」の表と、誕生日の人のプロフィール）、candle=ろうそく（自分の「今日」の裏。寄せ書きを書いた人の数だけ火がともる）。
@@ -29,7 +30,7 @@ const CANDLE = 0.83; // ろうそくは、上に火が入るように数字を�
 // ---------- 数字のふくらみ ----------
 const FAT = 20, PAD = 70, G = 3.4; // 太らせる量、まわりの余白、マス目の大きさ（文字の座標）
 const DOT = { l: 0, r: 126, d: 'M0 -63Q0 -126 63 -126Q126 -126 126 -63Q126 0 63 0Q0 0 0 -63Z' };
-type Puff = { x0: number; y0: number; w: number; h: number; data: Float32Array };
+export type Puff = { x0: number; y0: number; w: number; h: number; data: Float32Array };
 const puffs = new Map<number, Puff>();
 /** x,y=ふくらみの傾き、z=高さの2乗の2倍、w=ふちまでの距離（内側がプラス） */
 function puffOf(n: number): Puff {
@@ -114,7 +115,8 @@ vec4 at(int k,vec2 q,out vec2 loc){
   vec2 u=v/box[k].zw+.5; if(u.x<0.||u.x>1.||u.y<0.||u.y>1.) return vec4(0,0,0,-60);
   return k==0?textureLod(t0,u,0.):textureLod(t1,u,0.); }
 `;
-const BALLOON = `${HEAD}
+/** 風船に映るもの */
+const ENV = `
 vec3 env(vec3 r){ // 白い部屋と、ふたりの写真の色
   float y=r.y, g=mix(.5,1.,smoothstep(-.1,.5,y));
   g=mix(g,.1,smoothstep(.1,-.08,y)*smoothstep(-.62,-.3,y));
@@ -122,7 +124,8 @@ vec3 env(vec3 r){ // 白い部屋と、ふたりの写真の色
   g=mix(g,.24,smoothstep(.52,.6,y)*smoothstep(.76,.66,y)*.75);
   vec3 c=texture(ph,r.xy*vec2(.47,-.47)+.5).rgb; c=max(mix(vec3(dot(c,vec3(.33))),c,1.5),0.);
   float b=smoothstep(.13,.08,abs(r.x+.42))*smoothstep(.2,.3,y)*smoothstep(.95,.85,y)*smoothstep(-.5,0.,r.z);
-  return mix(vec3(g),c*(.4+g*1.05),.5)+b*.9; }
+  return mix(vec3(g),c*(.4+g*1.05),.5)+b*.9; }`;
+const BALLOON = `${HEAD}${ENV}
 // 1つずつ描く（shade=1 は影、0 は風船）。どれも t0 と box[0] などの0番目を使う
 uniform float shade;
 void main(){
@@ -195,12 +198,12 @@ const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
   im.src = src;
 });
 
-export type Drawing = { set: (s: Scene) => void; /** 風船を割る。x=割った場所（数字の枠の中の割合） */ pop: (x: number) => void; stop: () => void };
-/** 片方が割れてから、もう片方も割れて、破片が消えるまで（秒） */
+export type Drawing = { set: (s: Scene) => void; /** 風船を割る。x,y=割った場所（数字の枠の横幅を1とした割合） */ pop: (x: number, y: number) => void; stop: () => void };
+/** 細かくなる割れ方で、片方が割れてから、もう片方も割れて、破片が消えるまで（秒） */
 export const POP = 0.75;
 
 /** canvas に描きはじめる。最初の1枚が描けたら onReady。描けないスマホでは null（ふつうの数字のままにする） */
-export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, color, flat = 0.067, onReady }: { kind: Kind; layout: Layout; photos: string[]; color: string; /** ふくらむ前の数字の明るさ（黒0〜白1） */ flat?: number; onReady: () => void }, first: Scene): Drawing | null {
+export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, color, flat = 0.067, foil: real = false, onReady }: { kind: Kind; layout: Layout; photos: string[]; color: string; /** ふくらむ前の数字の明るさ（黒0〜白1） */ flat?: number; /** 膜が裂けて落ちる割れ方にする（画面全体に描けるときだけ） */ foil?: boolean; onReady: () => void }, first: Scene): Drawing | null {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
   gl.getExtension('OES_texture_float_linear');
@@ -242,14 +245,19 @@ export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, 
   gl.uniform1f(u('flatc'), flat);
   const boxes = shape.map((s, i) => [shift[i] + s.x0 * K, base + s.y0 * K, s.w * G * K, s.h * G * K]);
   gl.uniform4fv(u('box'), boxes.slice(0, 2).flat());
-  const reflect = (ims: HTMLImageElement[]) => { gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mirror(ims, color)); };
+  let shown: HTMLCanvasElement;
+  const reflect = (ims: HTMLImageElement[]) => { shown = mirror(ims, color); gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shown); };
   if (kind === 'balloon') { tex(2, 'ph'); reflect([]); }
 
   // ---------- 風船の動き ----------
   const body = items.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, tx: 0, ty: 0, wx: 0, wy: 0, k: 1 }));
+  // 次に割れる膜。風船が出てから、手があいたときに作っておく
+  let skin: Foil | null = null, torn = false, later: ReturnType<typeof setTimeout> | undefined;
+  const weave = () => { clearTimeout(later); skin ??= makeFoil({ layout, puffs: shape, cell: G, top: TOP, env: ENV, photo: shown, width: BOX, onEnd: () => {} }); return skin; };
+  const prepare = () => { if (!real || calm || kind !== 'balloon') return; clearTimeout(later); skin?.drop(); skin = null; later = setTimeout(weave, 700); };
   let hit = -1, hitAt = 0, from = 0; // 割った風船と時刻、ふくらみはじめた時刻
   const balloon = (now: number, dt: number) => {
-    if (hit >= 0 && now > hitAt + POP + 0.7) { hit = -1; from = now; } // 少ししたら、また新しくふくらむ
+    if (hit >= 0 && now > hitAt + POP + 0.7) { hit = -1; from = now; if (torn) { torn = false; canvas.style.visibility = ''; prepare(); } } // 少ししたら、また新しくふくらむ
     const t = now - from, burst = (i: number) => (hit < 0 ? 0 : Math.max(0, Math.min(1, (now - hitAt - Math.abs(i - hit) * Math.min(0.24, 0.32 / items.length)) / 0.42)));
     const e = Math.max(0, t - 0.5), inf = calm ? 1 : Math.max(0, 1 - Math.exp(-3.2 * e) * Math.cos(6 * e)), f = calm ? 0 : Math.min(1, e / 2);
     for (const b of body) {
@@ -336,7 +344,7 @@ export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, 
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (kind === 'balloon') balloon(t, dt); else { candle(t, dt); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-    if (!ready) { ready = true; onReady(); }
+    if (!ready) { ready = true; onReady(); prepare(); }
     if (now.active && seen && !(calm && t > 1 && hit < 0)) raf = requestAnimationFrame(frame);
   };
   const go = () => { if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } };
@@ -347,15 +355,22 @@ export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, 
   const grow = new ResizeObserver(fit), watch = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) go(); });
   grow.observe(canvas); watch.observe(canvas);
   fit(); go();
-  if (kind === 'balloon') Promise.all(photos.slice(0, 2).map(load)).then((ims) => { const ok = ims.filter((x) => !!x); if (!dead && ok.length) { reflect(ok); go(); } });
+  if (kind === 'balloon') Promise.all(photos.slice(0, 2).map(load)).then((ims) => { const ok = ims.filter((x) => !!x); if (!dead && ok.length) { reflect(ok); if (ready && !torn) prepare(); go(); } });
 
   return {
     set: (s) => { now = s; if (calm) t = Math.min(t, 0.5); go(); },
-    pop: (x) => {
+    pop: (x, y) => {
       if (hit >= 0) return;
       const far = boxes.map((b) => Math.abs(b[0] + b[2] / 2 - SIDE - x * BOX));
-      hit = far.indexOf(Math.min(...far)); hitAt = t; go();
+      hit = far.indexOf(Math.min(...far)); hitAt = t;
+      const film = real && !calm && ready ? weave() : null;
+      if (film) {
+        const r = canvas.getBoundingClientRect(), unit = r.width / wide;
+        film.go({ left: r.left + SIDE * unit, top: r.top + UP * unit, unit, x: x * BOX, y: y * BOX, sway: body.map((b) => ({ x: b.x * zoom, y: b.y * zoom, k: b.k })) });
+        skin = null; torn = true; canvas.style.visibility = 'hidden';
+      }
+      go();
     },
-    stop: () => { dead = true; cancelAnimationFrame(raf); grow.disconnect(); watch.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    stop: () => { dead = true; clearTimeout(later); skin?.drop(); cancelAnimationFrame(raf); grow.disconnect(); watch.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

@@ -1,27 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BOX, DOWN, type Kind, type Layout, POP, SIDE, UP } from '../birthdayGL';
 import type { Photo } from '../data';
+import { SWELL } from '../foil';
 import { localUri } from '../localPhoto';
 import { fx } from '../fx';
 import { BirthdayCanvas } from './BirthdayCanvas';
 import { H } from './DayNumber';
 import { srcOf } from './Neon';
 
+/** 割れてから onPress までの時間。Web版は膜が裂けた瞬間、スマホアプリ版は破片が消えてから */
+const WAIT = Platform.OS === 'web' ? SWELL + 0.02 : POP;
+/** 画面の中の、数字の枠の場所 */
+export type Frame = { x: number; y: number; w: number; h: number };
+
 /** 友達（か自分）の誕生日の数字。風船（押すと割れて、少しあとに onPress）、ろうそく（押すとすぐ onPress）。描く用意ができるまで（と、描けないスマホでは）children のふつうの数字を出しておく */
 export function BirthdayNumber({ kind, layout, flat, photos, color, lit = 0, out = false, wind = 0, active, label, onPress, onReady, children }: {
-  kind: Kind; layout: Layout; flat?: number; photos: Photo[]; color: string; lit?: number; out?: boolean; wind?: number; active: boolean; label: string; onPress?: () => void; /** 描けるようになった */ onReady?: (v: boolean) => void; children?: React.ReactNode;
+  kind: Kind; layout: Layout; flat?: number; photos: Photo[]; color: string; lit?: number; out?: boolean; wind?: number; active: boolean; label: string; /** frame=割れた風船の場所 */ onPress?: (frame?: Frame) => void; /** 描けるようになった */ onReady?: (v: boolean) => void; children?: React.ReactNode;
 }) {
   const { W } = layout, high = (BOX * H) / W;
   const [ready, setReady] = useState(false);
-  const [pop, setPop] = useState<{ x: number; n: number }>();
+  const [pop, setPop] = useState<{ x: number; y: number; n: number }>();
   const wide = useRef(1);
+  const box = useRef<React.ComponentRef<typeof View>>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (wait.current) clearTimeout(wait.current); }, []);
   const uris = useUris(kind === 'balloon' ? photos : NONE);
   const pct = (v: number) => `${v * 100}%` as const;
   return (
-    <View style={{ width: '100%', aspectRatio: W / H }} onLayout={(e) => { wide.current = e.nativeEvent.layout.width || 1; }}>
+    <View ref={box} style={{ width: '100%', aspectRatio: W / H }} onLayout={(e) => { wide.current = e.nativeEvent.layout.width || 1; }}>
       <View style={[StyleSheet.absoluteFill, { opacity: ready ? 0 : 1 }]} aria-hidden={ready} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{children}</View>
       <View pointerEvents="none" style={{ position: 'absolute', left: pct(-SIDE / BOX), right: pct(-SIDE / BOX), top: pct(-UP / high), bottom: pct(-DOWN / high) }}>
         {uris && <BirthdayCanvas kind={kind} layout={layout} flat={flat} photos={uris} color={color} lit={lit} out={out} wind={wind} active={active} pop={pop} onReady={() => { setReady(true); onReady?.(true); }} />}
@@ -31,9 +38,9 @@ export function BirthdayNumber({ kind, layout, flat, photos, color, lit = 0, out
           if (kind === 'candle' || !ready) { onPress?.(); return; }
           if (wait.current) return;
           fx.pop();
-          const x = (e.nativeEvent.locationX || 0) / wide.current;
-          setPop((p) => ({ x, n: (p?.n ?? 0) + 1 }));
-          wait.current = setTimeout(() => { wait.current = null; onPress?.(); }, POP * 1000);
+          const x = (e.nativeEvent.locationX || 0) / wide.current, y = (e.nativeEvent.locationY || 0) / wide.current;
+          setPop((p) => ({ x, y, n: (p?.n ?? 0) + 1 }));
+          wait.current = setTimeout(() => { wait.current = null; if (box.current && onPress) box.current.measureInWindow((fx0, fy, w, h) => onPress({ x: fx0, y: fy, w, h })); }, WAIT * 1000);
         }} />
     </View>
   );

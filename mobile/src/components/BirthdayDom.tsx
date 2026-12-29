@@ -8,7 +8,7 @@ export default function BirthdayDom({ onReady, ...rest }: Omit<CanvasProps, 'onR
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'transparent' }}>
       <style>{'html,body,#root{background:transparent!important;margin:0}'}</style>
-      <BirthdayCanvas {...rest} onReady={() => { onReady().catch(() => {}); }} />
+      <BirthdayCanvas {...rest} foil={false} onReady={() => { onReady().catch(() => {}); }} />
     </div>
   );
 }

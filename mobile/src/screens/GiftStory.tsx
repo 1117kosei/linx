@@ -7,6 +7,7 @@ import type { Friend, Photo, Wish } from '../data';
 import { useStore } from '../store';
 import { fx } from '../fx';
 import { C } from '../theme';
+import type { Frame } from '../components/BirthdayNumber';
 import { CardBack } from '../components/WishCard';
 import { Together, togetherRatio } from '../components/ui';
 
@@ -29,9 +30,14 @@ function spots(n: number, w: number, h: number, big: number): Spot[] {
 }
 
 /** 自分の誕生日に届いた写真のアルバム。風船を割ると、みんなの写真が1枚の画面にちらばって出てくる。押すと大きくなり、もう一度押すと裏返って、言葉が読める */
-export function GiftStory({ onClose, onPost }: { onClose: () => void; /** 写真を「今日」にのせるページへ。のせられないときは空 */ onPost?: () => void }) {
+export function GiftStory({ from: burst, onClose: close, onPost }: { /** 割れた風船の場所（画面の中）。ここから写真が飛び出す */ from?: Frame; onClose: () => void; /** 写真を「今日」にのせるページへ。のせられないときは空 */ onPost?: () => void }) {
   const st = useStore();
   const insets = useSafeAreaInsets();
+  // 写真は割れた瞬間から見せて、後ろの画面だけをあとから変える
+  const veil = useRef(new Animated.Value(0)).current, all = useRef(new Animated.Value(1)).current;
+  useEffect(() => { Animated.timing(veil, { toValue: 1, duration: 320, delay: burst ? 120 : 0, useNativeDriver: true }).start(); }, [veil, burst]);
+  const leaving = useRef(false);
+  const onClose = () => { if (leaving.current) return; leaving.current = true; Animated.timing(all, { toValue: 0, duration: 200, useNativeDriver: true }).start(close); };
   const [box, setBox] = useState({ w: 0, h: 0 });
   // 開いたときの並びのまま見る（見ている間に届いても、ずれないように）。同じ人の写真が固まらないように、1人1枚ずつ順に取る
   const [items] = useState<Item[]>(() => {
@@ -55,43 +61,47 @@ export function GiftStory({ onClose, onPost }: { onClose: () => void; /** 写真
   const at = box.w ? spots(items.length, box.w, box.h, big) : [];
   const now = items.find((x) => x.key === open);
   return (
-    <Modal visible animationType="fade" onRequestClose={() => (open ? shut() : onClose())} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={() => (open ? shut() : onClose())} statusBarTranslucent>
       <StatusBar style="dark" />
-      <View style={{ flex: 1, backgroundColor: C.surface2, paddingTop: insets.top, paddingBottom: insets.bottom + 12, overflow: 'hidden' }}>
-        <View style={s.head}>
+      <Animated.View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 12, overflow: 'hidden', opacity: all }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.surface2, opacity: veil }]} />
+        <Animated.View style={[s.head, { opacity: veil }]}>
           <Text style={{ flex: 1, color: C.ink, fontSize: 18, fontWeight: '800' }}>みんなから</Text>
           <Pressable onPress={onClose} hitSlop={14} accessibilityRole="button" accessibilityLabel="閉じる">
             <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M5 5l14 14M19 5L5 19" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
           </Pressable>
-        </View>
+        </Animated.View>
         <View style={{ flex: 1, zIndex: 1 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[s.dim, { opacity: dim }]}>
             <Pressable style={{ flex: 1 }} onPress={shut} accessibilityRole="button" accessibilityLabel="アルバムに戻る" />
           </Animated.View>
           {at.length > 0 && items.map((it, i) => (
-            <Print key={it.key} item={it} from={st.friend(it.wish.from)} i={i} box={box} big={big} spot={open === it.key ? { x: box.w / 2, y: box.h / 2, r: 0, k: 1 } : at[i]}
+            <Print key={it.key} item={it} from={st.friend(it.wish.from)} i={i} out={burst && { ...burst, y: burst.y - insets.top - 56 }} box={box} big={big} spot={open === it.key ? { x: box.w / 2, y: box.h / 2, r: 0, k: 1 } : at[i]}
               open={open === it.key} back={open === it.key && back} z={open === it.key ? 999 : last === it.key ? 400 : i} hide={!!open && open !== it.key} onPress={() => press(it)} />
           ))}
         </View>
+        <Animated.View style={{ opacity: veil, zIndex: 2 }}>
         <Text style={s.hint}>{!now ? '押すと大きくなります' : now.photo && !back ? 'もう一度押すと、裏のメッセージ' : '押すとアルバムに戻ります'}</Text>
         {onPost && (
           <Pressable onPress={() => { fx.tap(); onPost(); }} accessibilityRole="button" style={({ pressed }) => [s.post, { opacity: pressed ? 0.8 : 1 }]}>
             <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>写真を今日にのせる</Text>
           </Pressable>
         )}
-      </View>
+        </Animated.View>
+      </Animated.View>
     </Modal>
   );
 }
 
-function Print({ item, from, i, box, big, spot, open, back, z, hide, onPress }: {
-  item: Item; from?: Friend; i: number; box: { w: number; h: number }; big: number; spot: Spot; open: boolean; back: boolean; z: number; hide: boolean; onPress: () => void;
+function Print({ item, from, i, out, box, big, spot, open, back, z, hide, onPress }: {
+  item: Item; from?: Friend; i: number; out?: Frame; box: { w: number; h: number }; big: number; spot: Spot; open: boolean; back: boolean; z: number; hide: boolean; onPress: () => void;
 }) {
   const name = from?.name ?? '友達';
   // 写真は切らずに見せる（人数で形が違う）。縦に長いものは、高さをそろえて幅をせまくする
   const ratio = item.photo ? togetherRatio(item.photo) : 1.5, ph = Math.min((big - EDGE * 2) / ratio, big * 0.86), wide = ph * ratio + EDGE * 2, high = ph + EDGE + FOOT;
-  // 風船が割れたところ（上のほうのまん中）から、とび出してくる
-  const v = useRef({ x: new Animated.Value(box.w / 2), y: new Animated.Value(box.h * 0.2), r: new Animated.Value(0), k: new Animated.Value(0), turn: new Animated.Value(item.photo ? 0 : 1) }).current;
+  // 割れた風船の中から、全部いっぺんに飛び出してくる（場所が分からないときは、上のほうのまん中から）
+  const left = spot.x < box.w / 2;
+  const v = useRef({ x: new Animated.Value(out ? out.x + out.w * (left ? 0.24 : 0.74) : box.w / 2), y: new Animated.Value(out ? out.y + out.h * (0.2 + ((i * 0.37) % 0.6)) : box.h * 0.2), r: new Animated.Value(out ? (left ? -60 : 60) : 0), k: new Animated.Value(out ? spot.k * 0.18 : 0), turn: new Animated.Value(item.photo ? 0 : 1) }).current;
   const calm = useRef(false); // 「視差効果を減らす」の設定
   const first = useRef(true);
   useEffect(() => {
@@ -99,7 +109,7 @@ function Print({ item, from, i, box, big, spot, open, back, z, hide, onPress }: 
     const move = () => {
       if (off) return;
       if (calm.current) { v.x.setValue(spot.x); v.y.setValue(spot.y); v.r.setValue(spot.r); v.k.setValue(spot.k); return; }
-      const how = { useNativeDriver: true, bounciness: first.current ? 8 : 4, speed: first.current ? 7 : 13, delay: first.current ? Math.min(i * 55, 900) : 0 };
+      const how = { useNativeDriver: true, bounciness: first.current ? 8 : 4, speed: first.current ? (out ? 9 : 7) : 13, delay: !first.current ? 0 : out ? (i % 3) * 14 : Math.min(i * 55, 900) };
       first.current = false;
       Animated.parallel([Animated.spring(v.x, { toValue: spot.x, ...how }), Animated.spring(v.y, { toValue: spot.y, ...how }), Animated.spring(v.r, { toValue: spot.r, ...how }), Animated.spring(v.k, { toValue: spot.k, ...how })]).start();
     };

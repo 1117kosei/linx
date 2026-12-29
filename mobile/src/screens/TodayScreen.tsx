@@ -21,7 +21,7 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Sheet, SheetTitle } from '../components/nativecn/Sheet';
 import { dayLayout } from '../birthdayGL';
-import { BirthdayNumber } from '../components/BirthdayNumber';
+import { BirthdayNumber, type Frame } from '../components/BirthdayNumber';
 import { micGranted, useBlow } from '../blow';
 import { GiftStory } from './GiftStory';
 import { AlbumScatter } from '../components/AlbumScatter';
@@ -46,15 +46,15 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const party = isMyDay(st);
   const got = st.wishes.me ?? [];
   const writers = new Set(got.map((w) => w.from)).size;
-  const [gifts, setGifts] = useState(false);
-  const popped = () => { if (got.length) setGifts(true); else st.show('友達から寄せ書きが届くと、風船の中に入ります'); };
+  const [gifts, setGifts] = useState<Frame | true | null>(null); // 割れた風船の場所
+  const popped = (frame?: Frame) => { if (got.length) setGifts(frame ?? true); else st.show('友達から寄せ書きが届くと、風船の中に入ります'); };
   // ろうそくを消せるのは本人だけ。消したことは、その日の間スマホに覚えておく
   const stamp = `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}`;
   const [out, setOutState] = useState(() => localStorage.getItem('linx.blown') === stamp);
   const setOut = (v: boolean) => { fx.pop(); setOutState(v); setWind(0); if (v) localStorage.setItem('linx.blown', stamp); else localStorage.removeItem('linx.blown'); };
   const [mic, setMic] = useState(false);
   const [wind, setWind] = useState(0);
-  const front = covered || gifts;
+  const front = covered || !!gifts;
   const canBlow = party && side === 'back' && !front && !out && writers > 0;
   useEffect(() => { if (canBlow) micGranted().then((ok) => { if (ok) setMic(true); }).catch(() => {}); else { setMic(false); setWind(0); } }, [canBlow]);
   useBlow(canBlow && mic, { onWind: setWind, onBlown: () => setOut(true), onFail: () => { setMic(false); st.show('マイクが使えないので、ろうそくを押して消してください'); } });
@@ -203,7 +203,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
         onSide={(x, hand) => { setSide(x); if (hand && !swiped) { localStorage.setItem('linx.swiped', '1'); setSwiped(true); } if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
-      {gifts && <GiftStory onClose={() => setGifts(false)} onPost={canAlbum ? () => { setGifts(false); nav.open({ kind: 'album' }); } : undefined} />}
+      {gifts && <GiftStory from={gifts === true ? undefined : gifts} onClose={() => setGifts(null)} onPost={canAlbum ? () => { setGifts(null); nav.open({ kind: 'album' }); } : undefined} />}
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
         {own && <Together photo={side === 'back' ? ownBack ?? own : own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
