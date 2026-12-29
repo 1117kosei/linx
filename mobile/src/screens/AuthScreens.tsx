@@ -11,6 +11,8 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { call, sb } from '../live/supabase';
 import { invited, outsideUrl } from '../live/invite';
+import { Agree } from '../components/Rules';
+import { AppleLogin } from '../components/AppleLogin';
 import { goGoogle, googleError, googleOn, inApp } from '../live/google';
 
 const RED = '#d92d3a';
@@ -126,6 +128,7 @@ export function AuthScreen() {
   return (
     <Frame title={isNew ? '会った日を、\nいっしょに残そう' : 'おかえりなさい'}
       sub={isNew ? (invited() ? '友達から招待が届いています。アカウントを作ると友達申請を送れます' : '友達とつながって、いっしょに撮るためのアカウントを作ります') : '登録したメールアドレスで入れます'}>
+      <AppleLogin onError={setErr} />
       <GoogleLogin onError={setErr} />
       <Field label="メールアドレス">
         <Input value={email} onChangeText={setEmail} placeholder="name@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
@@ -140,6 +143,7 @@ export function AuthScreen() {
         </Field>
       )}
       {err ? <Text style={{ color: RED, lineHeight: 20 }} accessibilityRole="alert">{err}</Text> : null}
+      {isNew && <Agree />}
       <Button size="lg" disabled={!ok || busy} onPress={go}><UIText>{busy ? '少し待ってね…' : isNew ? 'アカウントを作る' : 'ログイン'}</UIText></Button>
       <Pressable onPress={() => { fx.tap(); setErr(''); setAgain(''); setMode(isNew ? 'login' : 'new'); }} hitSlop={10} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button">
         <Text style={{ color: C.ink, fontWeight: '700' }}>{isNew ? 'もうアカウントがある人はログイン' : '新しくアカウントを作る'}</Text>
@@ -169,8 +173,8 @@ export function ProfileSetup({ onDone, name: first }: { onDone: () => Promise<vo
         await call('create_profile', { p_name: name.trim(), p_handle: handle, p_month: bd.month, p_day: bd.day, p_color: PALETTE[Math.floor(Math.random() * PALETTE.length)] });
         await onDone();
       }
-    } catch {
-      setErr('うまく保存できませんでした。もう一度ためしてください');
+    } catch (e) {
+      setErr((e as Error).message === 'bad_words' ? 'その言葉は、名前やIDに使えません' : 'うまく保存できませんでした。もう一度ためしてください');
     }
     setBusy(false);
   };

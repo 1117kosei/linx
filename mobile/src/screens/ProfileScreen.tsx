@@ -14,6 +14,8 @@ import { Avatar, Logo, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { NEAR } from '../live/near';
 import { PokeSettings } from '../components/PushAsk';
+import { Link, openRules } from '../components/Rules';
+import { ContactForm, DeleteAccount } from '../components/Report';
 import { PageHead } from './MemoriesScreen';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
@@ -120,6 +122,7 @@ export default function ProfileScreen({ covered }: { covered: boolean }) {
   const { all, mine } = usePins();
   const [picking, setPicking] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [part, setPart] = useState<'contact' | 'leave' | null>(null); // 設定の中で開いているところ
   const [detail, setDetail] = useState<Pin | null>(null);
   const [pw, setPw] = useState(330);
   // 続いている日数: 今日（まだなら昨日）からさかのぼって、毎日撮っている間だけ数える
@@ -205,11 +208,19 @@ export default function ProfileScreen({ covered }: { covered: boolean }) {
           <Button size="lg" onPress={() => setPicking(false)}><UIText>完了</UIText></Button>
       </Sheet>
 
-      <Sheet open={settings} onClose={() => setSettings(false)}>
+      <Sheet open={settings} onClose={() => { setSettings(false); setPart(null); }}>
+        {part === 'contact' ? <ContactForm onClose={() => setPart(null)} /> : part === 'leave' ? <DeleteAccount onClose={() => setPart(null)} /> : <>
         <SheetTitle>設定</SheetTitle>
         <PokeSettings />
         {NEAR && <Button variant="outline" onPress={() => { setSettings(false); nav.open({ kind: 'near' }); }}><UIText>近くにいる友達のお知らせ</UIText></Button>}
         <Button variant="outline" onPress={() => { setSettings(false); st.live?.signOut(); }}><UIText>ログアウト</UIText></Button>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, rowGap: 6, paddingTop: 4 }}>
+          <Link onPress={() => setPart('contact')}>お問い合わせ</Link>
+          <Link onPress={() => openRules('terms')}>利用のルール</Link>
+          <Link onPress={() => openRules('privacy')}>プライバシー</Link>
+          <Link onPress={() => setPart('leave')}>アカウントを削除</Link>
+        </View>
+        </>}
       </Sheet>
 
       {/* ピンの詳細 */}

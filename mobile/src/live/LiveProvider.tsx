@@ -8,7 +8,7 @@ import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
 import { call, sb } from './supabase';
 import { forgetNear, NEAR, resumeNear } from './near';
 import { forgetPush, resumePush } from './push';
-import { emptyTrash, loadUrls, upload, urlOf } from './photos';
+import { emptyTrash, loadUrls, removeAll, upload, urlOf } from './photos';
 
 // ---------- サーバーから届く形（supabase/migrations の linx_state） ----------
 export type Person = { id: string; name: string; handle: string; color: string; photo: string | null };
@@ -41,6 +41,9 @@ const NO_POKES: Pokes = { block: {}, rest: false, got: [] };
 const NO_NEAR: Near = { picks: [], hits: [] };
 export type Found = Person & { status: 'me' | 'friend' | 'sent' | 'received' | 'none' };
 
+export type ReportKind = 'post' | 'comment' | 'person' | 'contact';
+const REPORTED = 'linx.reported';
+const BAD_WORDS = 'その言葉は使えません。言いかえてみてね';
 /** 本物のサーバーにつながっているときだけある機能 */
 export type LiveApi = {
   myId: string;
@@ -64,6 +67,10 @@ export type LiveApi = {
   /** picks=お知らせをオンにした友達、hits=近くにいたかもしれない友達（1日前まで） */
   near: { picks: string[]; hits: { from: Friend; at: number }[]; pick: (id: string, on: boolean) => Promise<void> };
   signOut: () => void;
+  /** 通報（ref=投稿・コメント・人の id）とお問い合わせ。通報した投稿とコメントは、このスマホには出さなくする */
+  report: (kind: ReportKind, ref: string | null, reason: string, note?: string) => Promise<boolean>;
+  /** アカウントを、写真もふくめて全部消す */
+  deleteAccount: () => Promise<boolean>;
 };
 
 export const toFriend = (p: Person & Partial<Full>): Friend => ({
@@ -174,6 +181,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
   }, []);
   const [birthTaught, setTaught] = useState(() => localStorage.getItem('linx.birthTaught') === '1');
   const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem('linx.seenAt')) || 0);
+  const [reported, setReported] = useState<string[]>(() => JSON.parse(localStorage.getItem(REPORTED) ?? '[]'));
   const [shareId, setShareId] = useState<string | null>(null);
   const [skyBg, setSkyBg] = useState<string | null>(null);
 
@@ -186,7 +194,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     const isFriend = new Set(friends.map((f) => f.id));
     const remote = new Set(far.posts);
     // 中の写真が全部見られなくなったアルバムは、出さない
-    const posts = state.posts.filter((p) => p.album?.length || p.people.some((x) => x.photo)).map((p): Post => {
+    const posts = state.posts.filter((p) => !reported.includes(p.id) && (p.album?.length || p.people.some((x) => x.photo))).map((p): Post => {
       const mine = p.people.some((x) => x.id === myId);
       // 自分が写っていれば自分を、そうでなければ友達（タイトルを付けた人が優先）を先頭にして、その人のタイトルを出す。
       // 自分の投稿を消した人（gone）は、写真には残るが先頭にはしない
@@ -200,7 +208,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
         // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=まだ内カメでいっしょに撮っていない人
         back: people.some((x) => x.photo && (x.back || x.locked)) ? toPhoto(people.map((x) => x.photo && (x.locked ? LOCKED : x.back ?? x.photo))) : undefined,
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, x: r.x ?? undefined, y: r.y ?? undefined, month: r.month, day: r.day, at: Date.parse(r.at) })),
-        comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
+        comments: p.comments.filter((c) => !reported.includes(c.id)).map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
       };
     });
     // 遠隔で撮ったものは、リンク回数に数えない
@@ -226,15 +234,15 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       me: { ...toFriend(state.me), id: 'me' }, friends, people: state.people.map(toFriend), posts, links, chats, wishes, requests, newest,
       annivs: state.annivs.map((a) => ({ ...a, who: id(a.who) })), pins: state.me.pins.map((p) => `l:${p}`),
     };
-  }, [state, far, near, pokes, myId]);
+  }, [state, far, near, pokes, myId, reported]);
 
   /** 画面を先に変えてから送る。失敗したら取り直して元に戻す */
   const send = useCallback(async (fn: string, args: Record<string, unknown>, ahead?: (s: State) => State) => {
     if (ahead) setState(ahead);
     try {
       await call(fn, args);
-    } catch {
-      show(FAIL);
+    } catch (e) {
+      show((e as Error).message === 'bad_words' ? BAD_WORDS : FAIL);
     }
     await refresh();
   }, [setState, refresh, show]);
@@ -273,6 +281,30 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       },
     },
     signOut: async () => { await forgetNear().catch(() => {}); await forgetPush().catch(() => {}); sb.auth.signOut({ scope: 'local' }); },
+    report: async (kind, ref, reason, note = '') => {
+      try {
+        await call('report', { p_kind: kind, p_ref: ref, p_reason: reason, p_note: note });
+      } catch (e) {
+        show((e as Error).message === 'too_many' ? '今日はもう送れません。明日またためしてね' : FAIL);
+        return false;
+      }
+      if (ref && kind !== 'person') setReported((r) => { const next = [...r, ref].slice(-300); localStorage.setItem(REPORTED, JSON.stringify(next)); return next; });
+      return true;
+    },
+    deleteAccount: async () => {
+      try {
+        await forgetNear().catch(() => {});
+        await forgetPush().catch(() => {});
+        await removeAll(await call<string[]>('close_account'));
+        await call('delete_account');
+      } catch {
+        await refresh();
+        return false;
+      }
+      Object.keys(localStorage).filter((k) => /^linx[.-]/.test(k)).forEach((k) => localStorage.removeItem(k));
+      await sb.auth.signOut({ scope: 'local' });
+      return true;
+    },
   };
 
   const value: Store = {
