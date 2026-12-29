@@ -171,6 +171,8 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
                   <Text style={b}>{!writers || (mic && !out) ? '' : out ? 'もう一度' : '息で消す'}</Text>
                 </Pressable>
               )}
+              {/* 届いた寄せ書きは、ほかの人の誕生日より上 */}
+              {on === 'back' && party && out && <Opened wishes={got} />}
               {canAlbum && (
                 <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} hitSlop={{ left: 20, right: 20 }} accessibilityRole="button" onPress={() => { fx.tap(); nav.open({ kind: 'album' }); }}>
                   <Text style={[s.sub, { flex: 1, color: look.muted }]}>友達との写真を、まとめて今日に</Text>
@@ -178,7 +180,6 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
                 </Pressable>
               )}
               {near.map((f) => <BirthdayRow key={f.id} f={f} />)}
-              {on === 'back' && party && out && <Opened wishes={got} />}
             </View>
           </View>
           {posts.map((p) => <PostCard key={p.id} post={p} photo={on === 'back' ? p.back ?? p.photo : p.photo} hint={p.id === hintId} />)}
@@ -219,7 +220,7 @@ function Opened({ wishes }: { wishes: Wish[] }) {
   const show = useRef(new Animated.Value(0)).current;
   useEffect(() => { const a = Animated.timing(show, { toValue: 1, duration: 1800, delay: 1100, useNativeDriver: true }); a.start(); return () => a.stop(); }, [show]);
   return (
-    <View style={{ gap: 14, paddingTop: 16 }}>
+    <View style={{ gap: 14, paddingTop: 16, paddingBottom: 20 }}>
       {wishes.map((w, i) => {
         const from = (i / wishes.length) * 0.6;
         return (
