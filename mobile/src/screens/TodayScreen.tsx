@@ -6,7 +6,7 @@ import { albumDone, allShots, isMyDay, useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, Wish, onToday, shortDate, today } from '../data';
-import { Avatar, Logo, Sub, Together } from '../components/ui';
+import { Avatar, Logo, rowsOf, Sub, Together } from '../components/ui';
 import { BirthButton, BirthReact, birthOf, useBirthHidden } from '../components/BirthReact';
 import { DayNumber } from '../components/DayNumber';
 import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
@@ -265,22 +265,23 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
   const nav = useNav();
   const look = useLook();
   const sub = [s.sub, { color: look.muted }];
-  const u = st.friend(post.from);
   const own = isMine(post);
   const album = post.album;
+  const ids = [...new Set([post.from, ...(album ? album.flatMap((x) => x.with) : post.with)])];
   const [hidden, toggleHidden] = useBirthHidden(post.id);
   const canHide = own && !look.neon && post.reactions.some((r) => r.who !== 'me');
   return (
     <View style={{ marginBottom: 34 }}>
+      {/* 投稿のまん中の上: 撮った人のアイコン。並びは写真と同じ */}
+      <Faces ids={album ? ids : post.cast ?? ids} row={!!album} />
       {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
       {album ? <AlbumScatter post={post} own={own} hidden={own && hidden} /> : look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
-        <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
-          <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...(album ? new Set(album.flatMap((x) => x.with)) : post.with)])}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
+          <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names(ids)}</Text>
           {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
           <Text style={sub}>{agoText(post.minutesAgo)}</Text>
-        </Pressable>
+        </View>
         {!album && <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>}
         {post.text ? <Text style={[s.body, { color: look.ink }]}>{post.text}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
@@ -304,6 +305,32 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
         )}
         {!own && !look.neon && <BirthButton post={post} style={{ position: 'absolute', right: 14, top: 14 }} />}
       </View>
+    </View>
+  );
+}
+
+/** 撮った人のアイコンを、写真と同じ位置関係で並べる（2人=左右、3人=左に1人・右に2人、4人=四角）。row=アルバムは写真ごとに人が違うので、横1列。押すとその人のプロフィール */
+function Faces({ ids, row }: { ids: string[]; row: boolean }) {
+  const st = useStore();
+  const nav = useNav();
+  const n = ids.length, three = n === 3 && !row;
+  const size = n > 2 ? 32 : 40;
+  const face = (id: string, d = size) => {
+    const f = st.friend(id);
+    if (!f) return <View key={id} style={{ width: d, height: d }} />;
+    return (
+      <Pressable key={id} disabled={id === 'me'} hitSlop={2} onPress={() => { fx.tap(); nav.open({ kind: 'profile', id }); }} accessibilityRole="button" accessibilityLabel={`${f.name}のプロフィール`}>
+        <Avatar f={f} size={d} />
+      </Pressable>
+    );
+  };
+  let at = 0;
+  const rows = row ? [Math.min(n, 8)] : n === 4 ? [2, 2] : rowsOf(n);
+  return (
+    <View style={{ alignItems: 'center', gap: 4, paddingBottom: 12 }}>
+      {three ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{face(ids[0], 48)}<View style={{ gap: 4 }}>{face(ids[1])}{face(ids[2])}</View></View>
+      ) : rows.map((k, i) => { const from = at; at += k; return <View key={i} style={{ flexDirection: 'row', gap: 4 }}>{ids.slice(from, from + k).map((id) => face(id))}</View>; })}
     </View>
   );
 }
