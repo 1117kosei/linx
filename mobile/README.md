@@ -94,4 +94,4 @@ Web版とデモを開いた人数は、書き出しのときに入れる短い�
 - `src/store.tsx` 画面が使うデータの形と見本データ版、`src/live/` 本物のサーバー版、`src/data.ts` 見本データ、`src/fx.ts` 振動と効果音（鳴らすところは `src/sound.ts`・`src/sound.web.ts`）、`src/theme.ts` 色
 - `src/filmColor.ts` フィルムの色の式（Web版）。スマホアプリ版は同じ式を `src/filmShader.ts` でGPUに計算させる
 - `src/flipVideo.ts` 裏返る動画。スマホアプリ版は `src/components/FlipMovieDom.tsx`（アプリの中の小さなブラウザ）で同じものを動かす
-- `assets/sounds/` Linx の効果音（flip は Kenney「RPG Audio」の bookFlip1、neon-on は freesound.org/s/232446（mmaruska）の15秒あたりの高い音をけずったもの、どちらも CC0。ほかは計算で作った音）
+- `assets/sounds/` Linx の効果音（flip は Kenney「RPG Audio」の bookFlip1、neon-on は freesound.org/s/232446（mmaruska）の15秒あたりの高い音をけずったもの、match は freesound.org の 237390 と 398448 を重ねたもの、どれも CC0。ほかは計算で作った音）

@@ -201,6 +201,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   return (
     <View style={{ flex: 1, backgroundColor: side === 'back' ? neonLook.bg : C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
       <FlipPage ref={flip} side={side} enabled nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={neonLook.bg}
+        backSound={!party ? 'neon' : writers > 0 && !out ? 'match' : 'flip'}
         onSide={(x, hand) => { setSide(x); if (hand && !swiped) { localStorage.setItem('linx.swiped', '1'); setSwiped(true); } if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
