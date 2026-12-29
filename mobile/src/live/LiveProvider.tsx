@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { Ctx, PokeWhy, REMOTE_UNLOCK, Store } from '../store';
-import type { Anniversary, ChatMessage, Friend, LinkRecord, Photo, Post, Shape, Wish } from '../data';
-import { uid } from '../data';
+import type { Anniversary, ChatMessage, Friend, Group, LinkRecord, Photo, Post, Shape, Wish } from '../data';
+import { GROUP_MAX, uid } from '../data';
 import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
 import { call, sb } from './supabase';
 import { forgetNear, NEAR, resumeNear } from './near';
@@ -33,6 +33,17 @@ type Far = {
   /** 遠隔で撮った投稿の id */
   posts: string[];
 };
+/** グループ（supabase/migrations の group_state）。people=友達でないメンバーと、抜けた人 */
+type Groups = {
+  /** today=今日はもう遠隔リンクで撮った、open=今だれかが待っていて自分も入れる */
+  groups: { id: string; name: string; members: string[]; today: boolean; open: boolean }[];
+  people: Person[];
+  /** from が空なら、だれかが入った・抜けたなどのお知らせ */
+  messages: { id: string; group: string; from: string | null; text: string; at: string }[];
+  calls: { id: string; group: string; from: string; here: boolean }[];
+  missed: { id: string; group: string; from: string; at: string }[];
+};
+const NO_GROUPS: Groups = { groups: [], people: [], messages: [], calls: [], missed: [] };
 /** 近くにいる友達のお知らせ（supabase/migrations の near_state）。アプリ版だけ */
 type Near = { picks: string[]; hits: { from: string; at: string }[] };
 /** つつく（supabase/migrations の poke_state）。block=友達ごとの、つつけない理由（null=つつける） */
@@ -58,12 +69,14 @@ export type LiveApi = {
   refresh: () => Promise<void>;
   /** リンク中の集まりに変化があったときに呼ばれる */
   onLink: (f: () => void) => () => void;
-  /** 今かかってきている遠隔リンク。here=相手が画面を開いて待っている */
-  calls: { id: string; from: Friend; here: boolean }[];
+  /** 今かかってきている遠隔リンク。here=相手が画面を開いて待っている。group=グループからのとき */
+  calls: { id: string; from: Friend; here: boolean; group?: Group }[];
   /** 出られなかった遠隔リンク（3日前まで） */
-  missed: { id: string; from: Friend; at: number }[];
+  missed: { id: string; from: Friend; at: number; group?: Group }[];
   refreshCalls: () => Promise<void>;
-  decline: (call: string) => Promise<void>;
+  decline: (call: string, group?: boolean) => Promise<void>;
+  /** このグループで今だれかが待っていて、呼ぶ人をえらばずに入れる */
+  groupOpen: (id: string) => boolean;
   /** picks=お知らせをオンにした友達、hits=近くにいたかもしれない友達（1日前まで） */
   near: { picks: string[]; hits: { from: Friend; at: number }[]; pick: (id: string, on: boolean) => Promise<void> };
   signOut: () => void;
@@ -112,6 +125,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
   const [far, setFar] = useState<Far | null>(null);
   const [near, setNear] = useState<Near>(NO_NEAR);
   const [pokes, setPokes] = useState<Pokes>(NO_POKES);
+  const [rooms, setRooms] = useState<Groups>(NO_GROUPS);
   const [failed, setFailed] = useState(false);
   const linkSubs = useRef(new Set<() => void>()).current;
 
@@ -120,14 +134,15 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
   const next = useRef<Promise<void> | null>(null);
   const load = useCallback(async () => {
     try {
-      const [s, r, n, k] = await Promise.all([call<State | null>('linx_state'), call<Far>('remote_state'), NEAR ? call<Near>('near_state').catch(() => null) : null, call<Pokes>('poke_state').catch(() => null)]);
+      const [s, r, n, k, g] = await Promise.all([call<State | null>('linx_state'), call<Far>('remote_state'), NEAR ? call<Near>('near_state').catch(() => null) : null, call<Pokes>('poke_state').catch(() => null), call<Groups>('group_state').catch(() => null)]);
       if (s) {
         await loadUrls([s.me.photo, ...s.friends.flatMap((f) => [f.photo, ...f.pins.flatMap((p) => p.photos ?? [])]), ...s.people.map((p) => p.photo),
-          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => [...p.people.flatMap((x) => [x.photo, x.back]), ...(p.album ?? []).flat().map((x) => x.photo)])]);
+          ...s.requests.map((p) => p.photo), ...(g?.people ?? []).map((p) => p.photo), ...s.posts.flatMap((p) => [...p.people.flatMap((x) => [x.photo, x.back]), ...(p.album ?? []).flat().map((x) => x.photo)])]);
       }
       setFar(r);
       if (n) setNear(n);
       if (k) setPokes(k);
+      if (g) setRooms(g);
       setState(s);
       setFailed(false);
     } catch {
@@ -162,16 +177,16 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
     return () => { off = true; clearInterval(t); sub.remove(); if (ch) sb.removeChannel(ch); };
   }, [myId, refresh, linkSubs]);
 
-  const refreshCalls = useCallback(async () => { try { setFar(await call<Far>('remote_state')); } catch { /* 次に取り直す */ } }, []);
+  const refreshCalls = useCallback(async () => { try { const [r, g] = await Promise.all([call<Far>('remote_state'), call<Groups>('group_state')]); setFar(r); setRooms(g); } catch { /* 次に取り直す */ } }, []);
 
   if (state === undefined || (state && !far)) return <WaitScreen failed={failed} onRetry={refresh} />;
   if (state === null) return <ProfileSetup onDone={refresh} name={name} />;
-  return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} far={far!} near={near} setNear={setNear} pokes={pokes} setPokes={setPokes} refreshCalls={refreshCalls} linkSubs={linkSubs}>{children}</Ready>;
+  return <Ready myId={myId} state={state} setState={setState as Ready['setState']} refresh={refresh} far={far!} near={near} setNear={setNear} pokes={pokes} setPokes={setPokes} rooms={rooms} setRooms={setRooms} refreshCalls={refreshCalls} linkSubs={linkSubs}>{children}</Ready>;
 }
 
-type Ready = { myId: string; state: State; setState: React.Dispatch<React.SetStateAction<State>>; refresh: () => Promise<void>; far: Far; near: Near; setNear: React.Dispatch<React.SetStateAction<Near>>; pokes: Pokes; setPokes: React.Dispatch<React.SetStateAction<Pokes>>; refreshCalls: () => Promise<void>; linkSubs: Set<() => void>; children: React.ReactNode };
+type Ready = { myId: string; state: State; setState: React.Dispatch<React.SetStateAction<State>>; refresh: () => Promise<void>; far: Far; near: Near; setNear: React.Dispatch<React.SetStateAction<Near>>; pokes: Pokes; setPokes: React.Dispatch<React.SetStateAction<Pokes>>; rooms: Groups; setRooms: React.Dispatch<React.SetStateAction<Groups>>; refreshCalls: () => Promise<void>; linkSubs: Set<() => void>; children: React.ReactNode };
 
-function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setPokes, refreshCalls, linkSubs, children }: Ready) {
+function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setPokes, rooms, setRooms, refreshCalls, linkSubs, children }: Ready) {
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = useCallback((text: string) => {
@@ -220,6 +235,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     [...state.messages].reverse().forEach((m) => {
       (chats[m.from === myId ? m.to : m.from] ??= []).unshift({ id: m.id, from: id(m.from), text: m.text });
     });
+    rooms.messages.forEach((m) => { (chats[m.group] ??= []).push({ id: m.id, from: m.from ? id(m.from) : 'system', text: m.text }); });
     const wishes: Record<string, Wish[]> = {};
     // 添えた写真は、本人と書いた人にだけ届く。どちらも写っている投稿なので、posts の中にある
     state.wishes.forEach((w) => {
@@ -228,13 +244,13 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       (wishes[to] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at), shots });
     });
     const requests = state.requests.map((r) => ({ ...toFriend(r), at: Date.parse(r.at) }));
-    const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...far.missed.map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)), ...pokes.got.map((k) => Date.parse(k.at)),
+    const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...[...far.missed, ...rooms.missed].map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)), ...pokes.got.map((k) => Date.parse(k.at)),
       ...posts.filter((p) => p.from === 'me').flatMap((p) => [...p.reactions, ...(p.comments ?? [])].filter((x) => x.who !== 'me').map((x) => x.at ?? 0)));
     return {
-      me: { ...toFriend(state.me), id: 'me' }, friends, people: state.people.map(toFriend), posts, links, chats, wishes, requests, newest,
+      me: { ...toFriend(state.me), id: 'me' }, friends, people: [...state.people, ...rooms.people].map(toFriend), posts, links, chats, wishes, requests, newest,
       annivs: state.annivs.map((a) => ({ ...a, who: id(a.who) })), pins: state.me.pins.map((p) => `l:${p}`),
     };
-  }, [state, far, near, pokes, myId, reported]);
+  }, [state, far, near, pokes, rooms, myId, reported]);
 
   /** 画面を先に変えてから送る。失敗したら取り直して元に戻す */
   const send = useCallback(async (fn: string, args: Record<string, unknown>, ahead?: (s: State) => State) => {
@@ -253,6 +269,21 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     if (fs.length <= 3) return fs.map((f) => f.name).join('・');
     return `${fs.slice(0, 2).map((f) => f.name).join('・')}ほか${fs.length - 2}人`;
   }, [friend]);
+  // 名前を付けていないグループは、自分のほかのメンバーの名前をならべる
+  const groups = useMemo(() => rooms.groups.map((g): Group => ({ id: g.id, name: g.name || names(g.members) || 'グループ', members: g.members })), [rooms, names]);
+  const group = useCallback((id: string) => groups.find((g) => g.id === id), [groups]);
+  /** グループを変える。画面は、終わって取り直してから変わる */
+  const change = async <T,>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
+    let made: T | null = null;
+    try {
+      made = await call<T>(fn, args);
+    } catch (e) {
+      const m = (e as Error).message;
+      show(m === 'bad_words' ? BAD_WORDS : m === 'group_full' ? `グループは自分も入れて${GROUP_MAX}人まで` : m === 'group_blocked' ? 'いっしょのグループに入れない人がいます' : m === 'not_friends' ? '入れられるのは友達だけです' : FAIL);
+    }
+    await refresh();
+    return made;
+  };
   const now = () => new Date().toISOString();
 
   const live: LiveApi = {
@@ -266,10 +297,17 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     request: async (id) => { const r = await call<'friend' | 'sent'>('request_friend', { p_id: id }); await refresh(); return r; },
     unfriend: (id) => send('unfriend', { p_id: id }),
     block: (id) => send('block_person', { p_id: id }),
-    calls: far.calls.flatMap((c) => { const from = friend(c.from); return from ? [{ ...c, from }] : []; }),
-    missed: far.missed.flatMap((c) => { const from = friend(c.from); return from ? [{ id: c.id, from, at: Date.parse(c.at) }] : []; }),
+    calls: [...far.calls.map((c) => ({ ...c, group: undefined })), ...rooms.calls].flatMap((c) => {
+      const from = friend(c.from), g = c.group ? group(c.group) : undefined;
+      return from && !c.group === !g ? [{ ...c, from, group: g }] : [];
+    }),
+    missed: [...far.missed.map((c) => ({ ...c, group: undefined })), ...rooms.missed].flatMap((c) => {
+      const from = friend(c.from), g = c.group ? group(c.group) : undefined;
+      return from && !c.group === !g ? [{ id: c.id, from, at: Date.parse(c.at), group: g }] : [];
+    }),
+    groupOpen: (id) => !!rooms.groups.find((g) => g.id === id)?.open,
     refreshCalls,
-    decline: async (id) => { await call('remote_answer', { p_call: id, p_ok: false }).catch(() => {}); await refreshCalls(); },
+    decline: async (id, inGroup) => { await call(inGroup ? 'group_answer' : 'remote_answer', { p_call: id, p_ok: false }).catch(() => {}); await refreshCalls(); },
     onLink: (f) => { linkSubs.add(f); return () => { linkSubs.delete(f); }; },
     near: {
       picks: near.picks,
@@ -307,6 +345,8 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     },
   };
 
+  // 友達でない人（グループのメンバーなど）も、まず会ってリンクしてから
+  const remoteLeft = (id: string) => (id in far.block && far.block[id] !== 'meet' ? 0 : REMOTE_UNLOCK);
   const value: Store = {
     ...data, live, friend, names, show, toast, birthTaught, shareId, setShareId, skyBg, setSkyBg,
     setBirthTaught: (v) => { localStorage.setItem('linx.birthTaught', v ? '1' : ''); setTaught(v); },
@@ -348,7 +388,14 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       await refresh();
       return true;
     },
-    send: (to, text) => { send('send_message', { p_to: to, p_text: text }, (s) => ({ ...s, messages: [...s.messages, { id: uid(), from: myId, to, text, at: now() }] })); },
+    send: (to, text) => {
+      if (group(to)) {
+        setRooms((r) => ({ ...r, messages: [...r.messages, { id: uid(), group: to, from: myId, text, at: now() }] }));
+        send('send_group_message', { p_group: to, p_text: text });
+        return;
+      }
+      send('send_message', { p_to: to, p_text: text }, (s) => ({ ...s, messages: [...s.messages, { id: uid(), from: myId, to, text, at: now() }] }));
+    },
     pokes: pokes.got.map((k) => ({ ...k, at: Date.parse(k.at) })), pokeRest: pokes.rest, pokeWhy: (id) => pokes.block[id],
     poke: async (id) => {
       const name = friend(id)?.name ?? '';
@@ -383,11 +430,22 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     addAnniversary: (a) => { send('add_anniv', { p_title: a.title, p_month: a.month, p_day: a.day, p_emoji: a.emoji }, (s) => ({ ...s, annivs: [...s.annivs, { ...a, id: uid(), who: myId }] })); },
     notifSeen: data.newest <= seenAt,
     setNotifSeen: () => { localStorage.setItem('linx.seenAt', String(Date.now())); setSeenAt(Math.max(Date.now(), data.newest)); },
-    // グループは次の段階
-    groups: [], group: () => undefined, addGroup: notYet, renameGroup: notYet, addMembers: notYet, leaveGroup: notYet,
-    remoteToday: (id) => far.block[id] === 'today', remoteLeft: (id) => (far.block[id] === 'meet' ? REMOTE_UNLOCK : 0),
+    groups, group,
+    addGroup: async (name, members) => { const id = await change<string>('create_group', { p_name: name, p_ids: members }); return id ? { id, name, members } : null; },
+    renameGroup: (id, name) => { change('rename_group', { p_group: id, p_name: name }); },
+    addMembers: (id, members) => { change('add_group_members', { p_group: id, p_ids: members }); },
+    leaveGroup: (id) => {
+      setRooms((r) => ({ ...r, groups: r.groups.filter((g) => g.id !== id), messages: r.messages.filter((m) => m.group !== id) }));
+      change('leave_group', { p_group: id });
+    },
+    remoteToday: (id) => far.block[id] === 'today', remoteLeft,
     remoteBlock: (id) => (id in far.block ? remoteWhy(far.block[id], friend(id)?.name ?? '') : 'まだ友達ではありません'),
-    groupRemoteBlock: () => 'グループは準備中です',
+    groupRemoteBlock: (id) => {
+      const g = rooms.groups.find((x) => x.id === id);
+      if (!g) return 'グループが見つかりません';
+      if (g.today) return 'このグループでは今日もう遠隔リンクしました（1日1回まで）';
+      return g.open || g.members.filter((x) => !remoteLeft(x)).length >= 2 ? null : `会って${REMOTE_UNLOCK}回リンクした人が2人いると、グループで遠隔リンクできます`;
+    },
     addLinkPost: notYet, addRemotePost: notYet, addFriend: notYet,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

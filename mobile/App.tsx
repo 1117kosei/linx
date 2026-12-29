@@ -53,7 +53,7 @@ function Root() {
   const [pages, setPages] = useState<Page[]>([]);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkCode, setLinkCode] = useState<string>();
-  const [far, setFar] = useState<{ id: string; call?: string }>();
+  const [far, setFar] = useState<{ id: string; call?: string; group?: boolean }>();
   const [opened, setOpened] = useState(0); // 閉じる動きの途中で開き直しても、最初から始める
   const { toast, posts, shareId, setShareId } = useStore();
   const nav: Nav = {
@@ -62,7 +62,7 @@ function Root() {
     open: (p) => setPages((ps) => [...ps, p]),
     back: () => setPages((ps) => ps.slice(0, -1)),
     openLink: (code) => { setFar(undefined); setLinkCode(code); setOpened((n) => n + 1); setLinkOpen(true); },
-    openRemote: (id, call) => { setFar({ id, call }); setOpened((n) => n + 1); setLinkOpen(true); },
+    openRemote: (id, call, group) => { setFar({ id, call, group }); setOpened((n) => n + 1); setLinkOpen(true); },
   };
   // メッセージ・「つつかれてます」・「近くにいるかも」の通知を押したら、そのチャットを開く（撮っている途中なら何もしない）
   const busy = useRef(false);

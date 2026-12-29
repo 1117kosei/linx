@@ -21,7 +21,8 @@ export type Store = {
   /** チャットのグループ（新しい順） */
   groups: Group[];
   group: (id: string) => Group | undefined;
-  addGroup: (name: string, members: string[]) => Group;
+  /** 作れなかったら null */
+  addGroup: (name: string, members: string[]) => Promise<Group | null>;
   renameGroup: (id: string, name: string) => void;
   addMembers: (id: string, members: string[]) => void;
   leaveGroup: (id: string) => void;
@@ -218,7 +219,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const notice = useCallback((to: string, text: string) => {
     setChats((c) => ({ ...c, [to]: [...(c[to] || []), { id: uid(), from: 'system', text }] }));
   }, []);
-  const addGroup = useCallback((name: string, members: string[]) => {
+  const addGroup = useCallback(async (name: string, members: string[]) => {
     const g: Group = { id: `g_${uid()}`, name: name || names(members), members: members.slice(0, GROUP_MAX - 1) };
     setGroups((gs) => [g, ...gs]);
     notice(g.id, `${names(g.members)}とのグループを作りました`);
