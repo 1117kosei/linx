@@ -62,7 +62,7 @@ export function EditProfileScreen() {
       await st.updateMe({ ...d, name: d.name.trim(), bio: (d.bio || '').trim() });
     } catch (e) {
       setBusy(false);
-      st.show((e as Error).message === 'bad_words' ? 'その言葉は、名前や紹介文に使えません' : (e as Error).message.includes('handle') ? 'そのIDはもう使われています' : '保存できませんでした。もう一度ためしてね');
+      st.show((e as Error).message === 'bad_words' ? 'その言葉は、名前や紹介文に使えません' : (e as Error).message === 'stopped_photo' ? 'はだかなどが写っているかもしれないので、この写真は使えません。ほかの写真にしてね' : (e as Error).message.includes('handle') ? 'そのIDはもう使われています' : '保存できませんでした。もう一度ためしてね');
       return;
     }
     st.show('プロフィールを保存しました');
