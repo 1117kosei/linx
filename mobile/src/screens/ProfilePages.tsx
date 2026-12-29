@@ -119,7 +119,7 @@ export function EditProfileScreen() {
 
 const BIOS = ['カフェめぐりと写真', '週末はだいたい海', '映画と夜ふかし', '甘いものに目がない', 'バンドでベース弾いてます', 'のんびり生きてる'];
 
-/** 友達のプロフィール: ヒーロー・2人の関係・寄せ書き/欲しいもの/チャット・思い出 */
+/** 友達のプロフィール: ヒーロー・2人の関係・寄せ書き/チャット・思い出 */
 export function FriendProfileScreen({ id }: { id: string }) {
   const st = useStore();
   const nav = useNav();
@@ -136,7 +136,6 @@ export function FriendProfileScreen({ id }: { id: string }) {
   // 友達が自分でえらんだピン留め（見本データでは、一緒に撮った写真から数枚）
   const pins: Pin[] = f.pins?.map((x) => ({ key: x.id, title: x.title || 'リンクして撮った写真', date: shortDate(x.dayOffset), photo: x.photo })) ?? all.filter((x) => x.photo).filter((_, i) => i % 3 === 0).slice(0, 6)
     .map((x) => ({ key: `l:${x.id}`, title: x.title || 'リンクして撮った写真', date: shortDate(x.dayOffset), photo: x.photo }));
-  const soon = () => st.show('この機能は準備中です');
 
   const [sure, setSure] = useState('');
   const [bad, setBad] = useState(false); // 通報を書いているところ
@@ -162,7 +161,6 @@ export function FriendProfileScreen({ id }: { id: string }) {
         {isFriend ? <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => { fx.tap(); setStory(0); }}><UIText className="text-sm">寄せ書き</UIText></Button>
-          <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={soon}><UIText className="text-sm">欲しいもの</UIText></Button>
           <Button variant="outline" className="flex-1 h-11 rounded-xl px-1" onPress={() => nav.open({ kind: 'chat', id })}><UIText className="text-sm">チャット</UIText></Button>
         </View>
 
