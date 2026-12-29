@@ -265,23 +265,32 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
   const nav = useNav();
   const look = useLook();
   const sub = [s.sub, { color: look.muted }];
-  const u = st.friend(post.from);
   const own = isMine(post);
   const album = post.album;
+  const ids = [...new Set([post.from, ...(album ? album.flatMap((x) => x.with) : post.with)])];
+  const people = ids.flatMap((x) => st.friend(x) ?? []);
   const [hidden, toggleHidden] = useBirthHidden(post.id);
   const canHide = own && !look.neon && post.reactions.some((r) => r.who !== 'me');
   return (
     <View style={{ marginBottom: 34 }}>
+      {/* 写真の上: 撮った人のアイコンと名前。アイコンを押すと、その人のプロフィール */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingBottom: 12 }}>
+        <View style={{ flexDirection: 'row' }}>
+          {people.slice(0, people.length > 4 ? 3 : 4).map((f, i) => (
+            <Pressable key={f.id} disabled={f.id === 'me'} onPress={() => { fx.tap(); nav.open({ kind: 'profile', id: f.id }); }} accessibilityRole="button" accessibilityLabel={`${f.name}のプロフィール`}
+              style={{ marginLeft: i ? -10 : 0, borderRadius: 20, borderWidth: 2, borderColor: look.bg, backgroundColor: look.bg }}>
+              <Avatar f={f} size={36} />
+            </Pressable>
+          ))}
+        </View>
+        <Text style={[s.b, { color: look.ink, flex: 1 }]} numberOfLines={1}>{st.names(ids)}</Text>
+        {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
+        <Text style={sub}>{agoText(post.minutesAgo)}</Text>
+      </View>
       {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
       {album ? <AlbumScatter post={post} own={own} hidden={own && hidden} /> : look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
-        <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
-          <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...(album ? new Set(album.flatMap((x) => x.with)) : post.with)])}</Text>
-          {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
-          <Text style={sub}>{agoText(post.minutesAgo)}</Text>
-        </Pressable>
-        {!album && <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>}
+        {!album && <Text style={[s.title, { color: look.ink, marginRight: canHide ? 80 : 0 }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>}
         {post.text ? <Text style={[s.body, { color: look.ink }]}>{post.text}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
           {own && <Arrived post={post} />}
