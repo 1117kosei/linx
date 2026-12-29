@@ -23,6 +23,8 @@ export type Shape = 'heart' | 'star' | 'birth';
 /** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
 /** 寄せ書きに添えられる写真の枚数と、言葉の長さの上限（サーバーの add_wish と同じ） */
 export const WISH_SHOTS = 6, WISH_TEXT = 200;
+/** 誕生日のアルバムにまとめられる枚数（サーバーの post_album と同じ） */
+export const ALBUM_SHOTS = 10;
 export type Wish = {
   id: string; from: string; stamp: string; text: string; at?: number;
   /** 添えた思い出の写真（ふたりで撮ったもの）。誕生日の本人と、書いた人にだけ見える */
@@ -69,6 +71,8 @@ export type Post = {
   cast?: string[];
   reactions: Reaction[];
   comments?: Comment[];
+  /** 誕生日の人が、友達と撮った写真を何枚かまとめて1人で出した投稿。with=その写真に写っている友達。photo は1枚目と同じ */
+  album?: { photo: Photo; with: string[] }[];
   /** 遠隔リンク（会わずに電話みたいに呼んで同時に撮った）。リンク回数・Skyの星には数えない */
   remote?: boolean;
   /** グループ遠隔リンクで撮ったときのグループ */
@@ -208,10 +212,13 @@ export function makeSeed(party = false) {
     { id: uid(), from: 'aoi.a', with: ['itsuki_i'], title: 'レポート完走', text: '図書館で2人でレポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: CP(4, 2), reactions: [] },
     { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(8, 4),
       reactions: [] },
+    // りくは今日が誕生日なので、友達と撮った写真をまとめて1人で出している
+    { id: uid(), from: 'riku_r', with: [], title: '', text: '', dayOffset: 0, minutesAgo: 240, photo: CP(3, 2), reactions: [],
+      album: [['ren_r', 1], ['hinata.h', 6], ['aoi.a', 8], ['kaito_k', 4], ['sota88', 9], ['itsuki_i', 3]].map(([who, n]) => ({ photo: CP(n as number, 2), with: [who as string] })) },
     { id: uid(), from: 'haruto.k', with: ['ren_r'], title: '夜の散歩', text: '', dayOffset: 1, minutesAgo: 720, photo: CP(1, 2), reactions: [] },
   ];
 
-  posts.forEach((p) => { p.back = sampleBack([p.from, ...p.with]); });
+  posts.filter((p) => !p.album).forEach((p) => { p.back = sampleBack([p.from, ...p.with]); });
 
   const annivs: Anniversary[] = [
     { id: uid(), who: 'me', title: 'れんと付き合った日', month: 6, day: 14, emoji: '🎡' },

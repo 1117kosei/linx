@@ -123,7 +123,7 @@ export default function ProfileScreen({ covered }: { covered: boolean }) {
   const [detail, setDetail] = useState<Pin | null>(null);
   const [pw, setPw] = useState(330);
   // 続いている日数: 今日（まだなら昨日）からさかのぼって、毎日撮っている間だけ数える
-  const days = new Set(st.posts.filter((p) => p.from === 'me' && !p.remote).map((p) => p.dayOffset));
+  const days = new Set(st.posts.filter((p) => p.from === 'me' && !p.remote && !p.album).map((p) => p.dayOffset));
   let run = 0;
   for (let d = st.postedToday ? 0 : 1; days.has(d); d++) run++;
   const streak = st.live ? run || undefined : 5 + (st.postedToday ? 1 : 0);

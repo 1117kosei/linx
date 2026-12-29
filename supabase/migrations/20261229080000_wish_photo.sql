@@ -23,7 +23,56 @@ end $$;
 revoke all on function public.add_wish(uuid, text, text, uuid[]) from public, anon;
 grant execute on function public.add_wish(uuid, text, text, uuid[]) to authenticated;
 
--- 前と違うのは 'wishes' の 'posts' だけ
+-- 誕生日の人が、友達と撮った写真を何枚かまとめて1人で出す投稿（アルバム）。album=まとめた投稿の id（見せる順）。
+-- 写っている人（post_people）は出した人だけで、photo は空。友達は「いっしょに撮った」ことにならないので、リンク回数やつつくには数えない
+alter table app.posts add column album uuid[] not null default '{}' check (cardinality(album) <= 10);
+create index on app.posts using gin (album);
+
+-- アルバムの中のこの1枚を、x が見てよいか。出した人がまだ持っていて、写っている人とブロックの関係がないものだけ
+create function app.can_see_album(owner uuid, p uuid, x uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.post_people where post_id = p and user_id = owner and not gone)
+    and not exists (select 1 from app.post_people where post_id = p and app.blocked(user_id, x));
+$$;
+
+create or replace function app.can_see_photo(path text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select path like 'avatar/%'
+    or path like 'link/%/' || auth.uid() || '/%'
+    or exists (select 1 from app.link_members m where m.user_id = auth.uid() and path like 'link/' || m.session_id || '/%')
+    or exists (select 1 from app.post_people pp where pp.photo = path and app.can_see_post(pp.post_id, auth.uid()))
+    or exists (select 1 from app.post_people pp where pp.back = path and app.can_see_post(pp.post_id, auth.uid())
+      and (app.back_open(auth.uid(), pp.user_id) or exists (select 1 from app.post_people i where i.post_id = pp.post_id and i.user_id = auth.uid())))
+    or exists (select 1 from app.post_people pp join app.posts a on a.album @> array[pp.post_id] join app.post_people o on o.post_id = a.id
+      where pp.photo = path and app.can_see_post(a.id, auth.uid()) and app.can_see_album(o.user_id, pp.post_id, auth.uid()));
+$$;
+
+-- アルバムを出しただけでは「今日撮った」にならない
+create or replace function app.shot_today(x uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.post_people pp join app.posts p on p.id = pp.post_id
+    where pp.user_id = x and not pp.gone and p.album = '{}' and (p.created_at at time zone 'Asia/Tokyo')::date = app.today());
+$$;
+
+-- 出せるのは自分の誕生日の日だけで、1日1つ。まとめられるのは、自分が写っていて消していない投稿
+create function public.post_album(p_posts uuid[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.need_me(); new_id uuid;
+begin
+  perform pg_advisory_xact_lock(76011);
+  if not exists (select 1 from app.profiles where id = me and app.next_birthday(month, day) = app.today()) then raise exception 'not_birthday'; end if;
+  if exists (select 1 from app.posts p join app.post_people pp on pp.post_id = p.id and pp.user_id = me
+    where p.album <> '{}' and (p.created_at at time zone 'Asia/Tokyo')::date = app.today()) then raise exception 'done'; end if;
+  if coalesce(cardinality(p_posts), 0) = 0 or exists (select 1 from unnest(p_posts) x where not exists (
+    select 1 from app.post_people pp join app.posts p on p.id = pp.post_id where pp.post_id = x and pp.user_id = me and not pp.gone and p.album = '{}')) then raise exception 'not_found'; end if;
+  insert into app.posts (album) values (p_posts) returning id into new_id;
+  insert into app.post_people (post_id, user_id, pos) values (new_id, me, 0);
+  perform app.nudge(app.post_audience(new_id), 'state');
+end $$;
+revoke all on function app.can_see_album(uuid, uuid, uuid), public.post_album(uuid[]) from public, anon;
+grant execute on function public.post_album(uuid[]) to authenticated;
+
+-- 前と違うのは 'wishes' の 'posts' と、'posts' の 'album'（と、その写真に写っている人を 'people' に入れること）だけ
 create or replace function public.linx_state() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -50,6 +99,7 @@ begin
   others := array(
     select x from (
       select user_id as x from app.post_people where post_id = any (seen)
+      union select pp.user_id from app.posts a cross join unnest(a.album) k join app.post_people pp on pp.post_id = k where a.id = any (seen)
       union select user_id from app.comments where post_id = any (seen)
       union select r.user_id from app.reactions r join app.post_people pp on pp.post_id = r.post_id and pp.user_id = me where r.post_id = any (seen)
       union select from_id from app.wishes where (to_id = me or to_id = any (fs)) and deliver_on <= app.today()
@@ -70,6 +120,8 @@ begin
       from app.requests r join app.profiles q on q.id = r.from_id where r.to_id = me), '[]'::jsonb),
     'posts', coalesce((
       select jsonb_agg(jsonb_build_object('id', po.id, 'at', po.created_at,
+        'album', coalesce((select jsonb_agg((select jsonb_agg(jsonb_build_object('id', pp.user_id, 'photo', pp.photo) order by pp.user_id <> o.user_id, pp.pos) from app.post_people pp where pp.post_id = k.pid) order by k.n)
+          from unnest(po.album) with ordinality k(pid, n) join app.post_people o on o.post_id = po.id where app.can_see_album(o.user_id, k.pid, me)), '[]'::jsonb),
         'people', (select jsonb_agg(jsonb_build_object('id', pp.user_id, 'photo', pp.photo, 'back', case when po.id = any (mine) or pp.user_id = any (lit) then pp.back end,
             'locked', pp.back is not null and not (po.id = any (mine) or pp.user_id = any (lit)), 'title', pp.title, 'gone', pp.gone) order by pp.pos) from app.post_people pp where pp.post_id = po.id),
         -- 反応（誕生日の数字）は、写っている人だけが全部見られる。ほかの人には自分のだけで、人数も渡さない。

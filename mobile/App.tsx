@@ -24,6 +24,7 @@ import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
 import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
 import WishScreen from './src/screens/WishScreen';
+import AlbumScreen from './src/screens/AlbumScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
@@ -94,12 +95,13 @@ function Root() {
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
               {page.kind === 'wish' && <WishScreen id={page.id} />}
+              {page.kind === 'album' && <AlbumScreen />}
               {page.kind === 'near' && <NearScreen />}
               {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote' || page.kind === 'wish')) && <TabBar shoot={!page} neon={dark} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote' || page.kind === 'wish' || page.kind === 'album')) && <TabBar shoot={!page} neon={dark} />}
         {LIVE && <OpenedInvite />}
         {LIVE && !linkOpen && !shareId && <IncomingCall />}
         {toast && <Toast text={toast} neon={dark} />}

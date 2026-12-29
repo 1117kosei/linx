@@ -34,6 +34,24 @@ select pg_temp.ok('1枚でもだめな写真があれば送れない', pg_temp.w
 select pg_temp.ok('7枚は送れない', pg_temp.wish(2, 1, variadic array_fill(pg_temp.post(1), array[7])) is not null);
 select pg_temp.ok('長い言葉も送れる', pg_temp.long(200) is null and pg_temp.long(201) is not null);
 select pg_temp.ok('書き直しても1人1つ', jsonb_array_length(pg_temp.got(1)) = 2);
+-- アルバム: 1が、2と撮った写真をまとめて出す。3は1の友達、4は1の友達ではない
+create function pg_temp.album(n int, variadic posts uuid[]) returns text language plpgsql as $$ begin perform pg_temp.be(n); return pg_temp.fails(format('select public.post_album(%L)', posts)); end $$;
+create function pg_temp.sees(n int, path text) returns boolean language plpgsql as $$ begin perform pg_temp.be(n); return app.can_see_photo(path); end $$;
+create function pg_temp.albums(n int) returns jsonb language plpgsql as $$ begin perform pg_temp.be(n); return jsonb_path_query_array(public.linx_state(), '$.posts[*].album[*]'); end $$;
+update app.posts set created_at = now() - interval '90 days' where id = pg_temp.post(1);
+select pg_temp.ok('誕生日でない人は、アルバムを出せない', pg_temp.album(2, pg_temp.post(1)) = 'not_birthday');
+select pg_temp.ok('自分が写っていない写真は、まとめられない', pg_temp.album(1, pg_temp.post(1), pg_temp.post(2)) = 'not_found');
+select pg_temp.ok('空では出せない', pg_temp.album(1, variadic '{}') = 'not_found');
+select pg_temp.ok('誕生日の人は出せる', pg_temp.album(1, pg_temp.post(1)) is null);
+select pg_temp.ok('アルバムは1日1つ', pg_temp.album(1, pg_temp.post(1)) = 'done');
+select pg_temp.ok('アルバムだけでは、今日撮ったことにならない', not app.shot_today(pg_temp.u(1)));
+select pg_temp.ok('友達にアルバムが届く', jsonb_array_length(pg_temp.albums(3)) = 1 and jsonb_array_length(pg_temp.albums(3) -> 0) = 2);
+select pg_temp.ok('友達はアルバムの写真を開ける', pg_temp.sees(3, 'link/test/12.jpg'));
+select pg_temp.ok('出した人の友達でなければ、アルバムは届かない', not exists (select 1 from app.posts where album <> '{}' and app.can_see_post(id, pg_temp.u(4))));
+insert into app.blocks select pg_temp.u(2), pg_temp.u(3);
+select pg_temp.ok('写っている人とブロックの関係なら、その写真は届かない', pg_temp.albums(3) = '[]' and not pg_temp.sees(3, 'link/test/12.jpg'));
+delete from app.blocks where true;
+
 select pg_temp.wish(2, 1, pg_temp.post(1));
 delete from app.posts where id = pg_temp.post(1);
 select pg_temp.ok('写真が消えても、言葉は残る', pg_temp.got(1) @> format('[{"from": "%s", "text": "おめでとう"}]', pg_temp.u(2))::jsonb);

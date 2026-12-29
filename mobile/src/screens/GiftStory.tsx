@@ -9,7 +9,7 @@ import { C } from '../theme';
 import { CardBack, CardFront, useCard, wishSize } from '../components/WishCard';
 
 /** 自分の誕生日に届いた寄せ書き。風船を割ると出てくる。1人ずつ、思い出の写真を順に見て、最後の1枚を裏返すと、うらに言葉がある */
-export function GiftStory({ onClose }: { onClose: () => void }) {
+export function GiftStory({ onClose, onEnd }: { onClose: () => void; /** 最後まで見た */ onEnd: () => void }) {
   const st = useStore();
   const insets = useSafeAreaInsets();
   const card = useCard();
@@ -34,7 +34,7 @@ export function GiftStory({ onClose }: { onClose: () => void }) {
   const go = (d: number) => {
     if (d > 0) {
       fx.tap();
-      if (!back) setAt({ i: at.i, k: at.k + 1 }); else if (at.i + 1 < ws.length) setAt({ i: at.i + 1, k: 0 }); else onClose();
+      if (!back) setAt({ i: at.i, k: at.k + 1 }); else if (at.i + 1 < ws.length) setAt({ i: at.i + 1, k: 0 }); else onEnd();
     } else if (at.k > 0) { fx.tap(); setAt({ i: at.i, k: at.k - 1 }); } else if (at.i > 0) { fx.tap(); setAt({ i: at.i - 1, k: 0 }); }
   };
   const from = st.friend(w.from), name = from?.name ?? '友達';

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
-import { isMyDay, useStore } from '../store';
+import { albumDone, allShots, isMyDay, useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, Wish, onToday, shortDate, today } from '../data';
@@ -24,6 +24,7 @@ import { dayLayout } from '../birthdayGL';
 import { BirthdayNumber } from '../components/BirthdayNumber';
 import { micGranted, useBlow } from '../blow';
 import { GiftStory } from './GiftStory';
+import { AlbumScatter } from '../components/AlbumScatter';
 import { RemoteMark } from './RemoteLink';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -60,8 +61,10 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
 
   // 昼12時までは、昨日の写真も今日の写真の下に続く
   const posts = st.posts.filter(onToday);
+  // 誕生日の日は、友達と撮った写真を何枚かまとめて出せる（1日1つ）
+  const canAlbum = party && !albumDone(st) && allShots(st).length > 0;
   // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
-  const mine = posts.find((p) => p.from === 'me' && p.dayOffset === 0);
+  const mine = posts.find((p) => p.from === 'me' && p.dayOffset === 0 && !p.album);
   const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
   // 裏はいつでも見られる。内カメで撮っていない写真は、裏でも外カメの写真を出す
   const neonLook = useNeonLook(side === 'back', party ? BIRTHDAY : seasonOf(t));
@@ -74,7 +77,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const lists = { front: useRef<React.ComponentRef<typeof ScrollView>>(null), back: useRef<React.ComponentRef<typeof ScrollView>>(null) };
   const [ownOpen, setOwnOpen] = useState(false);
   // 使い方は、まだ1回も送っていない時に、最初の「友達の投稿」だけに出す
-  const hintId = st.birthTaught ? undefined : posts.find((p) => !isMine(p))?.id;
+  const hintId = st.birthTaught ? undefined : posts.find((p) => !isMine(p) && !p.album)?.id;
 
   // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（振動と、水滴の音）
   const scroll = useRef(new Animated.Value(0)).current;
@@ -167,6 +170,12 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
                   <Text style={b}>{!writers || (on === 'back' && mic && !out) ? '' : on === 'front' ? '割る' : out ? 'もう一度' : '息で消す'}</Text>
                 </Pressable>
               )}
+              {canAlbum && (
+                <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} hitSlop={{ left: 20, right: 20 }} accessibilityRole="button" onPress={() => { fx.tap(); nav.open({ kind: 'album' }); }}>
+                  <Text style={[s.sub, { flex: 1, color: look.muted }]}>友達との写真を、まとめて今日に</Text>
+                  <Text style={b}>のせる</Text>
+                </Pressable>
+              )}
               {near.map((f) => <BirthdayRow key={f.id} f={f} />)}
               {on === 'back' && party && out && <Opened wishes={got} />}
             </View>
@@ -192,7 +201,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
         onSide={(x) => { setSide(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
-      {gifts && <GiftStory onClose={() => setGifts(false)} />}
+      {gifts && <GiftStory onClose={() => setGifts(false)} onEnd={() => { setGifts(false); if (canAlbum) nav.open({ kind: 'album' }); }} />}
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
         {own && <Together photo={side === 'back' ? ownBack ?? own : own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
@@ -258,20 +267,21 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
   const sub = [s.sub, { color: look.muted }];
   const u = st.friend(post.from);
   const own = isMine(post);
+  const album = post.album;
   const [hidden, toggleHidden] = useBirthHidden(post.id);
   const canHide = own && !look.neon && post.reactions.some((r) => r.who !== 'me');
   return (
     <View style={{ marginBottom: 34 }}>
       {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
-      {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
+      {album ? <AlbumScatter post={post} own={own} hidden={own && hidden} /> : look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
-          <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...post.with])}</Text>
+          <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...(album ? new Set(album.flatMap((x) => x.with)) : post.with)])}</Text>
           {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
           <Text style={sub}>{agoText(post.minutesAgo)}</Text>
         </Pressable>
-        <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>
+        {!album && <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>}
         {post.text ? <Text style={[s.body, { color: look.ink }]}>{post.text}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
           {own && <Arrived post={post} />}
@@ -279,9 +289,9 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
           {own && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
               <DeletePost id={post.id} color={look.muted} />
-              <Pressable onPress={() => { fx.tap(); st.setShareId(post.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="シェア">
+              {!album && <Pressable onPress={() => { fx.tap(); st.setShareId(post.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="シェア">
                 <Text style={[s.b, { color: look.ink }]}>シェア</Text>
-              </Pressable>
+              </Pressable>}
             </View>
           )}
         </View>
