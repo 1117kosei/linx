@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DemoProvider, useStore } from './src/store';
+import { DemoProvider, isParty, useStore } from './src/store';
 import { LIVE } from './src/live/supabase';
 import { LiveProvider } from './src/live/LiveProvider';
 import { onNearTap } from './src/live/near';
@@ -16,7 +16,7 @@ import { IncomingCall } from './src/screens/LiveCall';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
 import { NEON } from './src/look';
-import { pale, seasonOf } from './src/seasons';
+import { BIRTHDAY, pale, seasonOf } from './src/seasons';
 import { today } from './src/data';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
@@ -124,7 +124,7 @@ function RemoteFromSky({ id }: { id: string }) {
 function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
-  const { wall, button } = seasonOf(today());
+  const { wall, button } = isParty(useStore()) ? BIRTHDAY : seasonOf(today());
   const item = (t: Tab) => {
     const on = tab === t;
     return (

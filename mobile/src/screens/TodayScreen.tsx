@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
-import { photosWith, useStore } from '../store';
+import { isParty, photosWith, useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, Wish, onToday, shortDate, today } from '../data';
@@ -50,7 +50,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   // 誕生日の日は、表の数字が風船（割るとストーリー）、裏の数字がろうそく（寄せ書きを書いた人の数だけ火がつく）になる
   const born = st.friends.filter((f) => daysUntil(f.month, f.day) === 0);
   const mineToday = !!st.me.month && daysUntil(st.me.month, st.me.day) === 0;
-  const party = mineToday || born.length > 0;
+  const party = isParty(st);
   const writers = [...new Set((mineToday ? ['me'] : born.map((f) => f.id)).flatMap((id) => (st.wishes[id] || []).map((w) => w.from)))];
   const [gifts, setGifts] = useState(false);
   const popped = () => {

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, today, sampleBack, lockBacks } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, today, daysUntil, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** つつけない理由: 今日もうつついた・相手が今日もう撮った・相手がつつかれ休み・夜（0〜7時） */
@@ -251,6 +251,9 @@ export function useStore() {
   if (!s) throw new Error('StoreProvider がありません');
   return s;
 }
+
+/** 今日が、自分か友達の誕生日か（「今日」が風船とろうそくになる日） */
+export const isParty = (st: Store) => [st.me, ...st.friends].some((f) => f.month > 0 && daysUntil(f.month, f.day) === 0);
 
 /** その人といっしょに撮った写真（新しい順）。遠隔リンクの写真も入れる（リンク回数には数えない） */
 export function photosWith(st: Store, id: string): LinkRecord[] {
