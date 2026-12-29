@@ -61,6 +61,12 @@ export const resumePush: typeof Native.resumePush = async () => {
   if (readPush() === 'on') await register();
 };
 
+export const clearChat: typeof Native.clearChat = async (id) => {
+  if (!can()) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  (await reg?.getNotifications({ tag: `chat-${id}` }))?.forEach((n) => n.close());
+};
+
 // ---------- 通知を押したとき（sw.js） ----------
 // 閉じていたとき: ?chat=友達 で開く。ログインを待つ間に消えないように、最初に読んでおく
 let opened = new URLSearchParams(location.search).get('chat');
@@ -70,7 +76,7 @@ export const onPushTap: typeof Native.onPushTap = (f) => {
   if (opened) { f(opened); opened = null; }
   if (!('serviceWorker' in navigator)) return () => {};
   // 開いたまま: sw.js から合図が来る
-  const hear = (e: MessageEvent) => { if (e.data?.kind === 'poke' && typeof e.data.id === 'string') f(e.data.id); };
+  const hear = (e: MessageEvent) => { if ((e.data?.kind === 'poke' || e.data?.kind === 'chat') && typeof e.data.id === 'string') f(e.data.id); };
   navigator.serviceWorker.addEventListener('message', hear);
   return () => navigator.serviceWorker.removeEventListener('message', hear);
 };

@@ -78,6 +78,9 @@ export type Store = {
   /** 今日はつつかれ休み（次の日に自然に終わる） */
   pokeRest: boolean;
   setPokeRest: (on: boolean) => void;
+  /** チャットのメッセージも通知するか */
+  chatPush: boolean;
+  setChatPush: (on: boolean) => void;
   /** 誕生日の数字の送り方を見せ終わったか（1回送るまで出す） */
   birthTaught: boolean;
   setBirthTaught: (v: boolean) => void;
@@ -207,6 +210,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   // 見本では、みおからつつかれている。夜の決まりは見本では使わない
   const [poked, setPoked] = useState<string[]>([]);
   const [pokeRest, setPokeRest] = useState(false);
+  const [chatPush, setChatPush] = useState(true);
   const pokes = useMemo(() => [{ from: 'mio.mio', at: Date.now() - 36e5, today: true }], []);
   const poke = useCallback((id: string) => { setPoked((p) => [...p, id]); show(`${friend(id)?.name ?? ''}をつつきました`); }, [friend, show]);
   const pokeWhy = useCallback((id: string): PokeWhy | null => (poked.includes(id) ? 'done' : posts.some((p) => p.from === id && p.dayOffset === 0 && !p.album) ? 'posted' : null), [poked, posts]);
@@ -249,7 +253,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, postAlbum, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
-    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send, poke, pokeWhy, pokes, pokeRest, setPokeRest,
+    show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send, poke, pokeWhy, pokes, pokeRest, setPokeRest, chatPush, setChatPush,
     birthTaught, setBirthTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

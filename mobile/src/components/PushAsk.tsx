@@ -25,7 +25,7 @@ export function usePush() {
     setBusy(true);
     try {
       const r = on ? await turnOnPush() : (await turnOffPush(), readPush());
-      if (on) st.show(r === 'on' ? 'つつかれたら、スマホに通知します' : WHY[r] ?? '');
+      if (on) st.show(r === 'on' ? 'メッセージが届いたとき・つつかれたときに通知します' : WHY[r] ?? '');
     } catch {
       st.show('うまくいきませんでした。もう一度ためしてね');
     }
@@ -43,8 +43,8 @@ export function PushAsk() {
   return (
     <View style={s.ask}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={s.title}>つつかれたら、スマホに通知</Text>
-        <Sub style={s.sub}>{state === 'install' ? HOW : '「◯◯からつつかれてます」と届きます'}</Sub>
+        <Text style={s.title}>メッセージが届いたら、スマホに通知</Text>
+        <Sub style={s.sub}>{state === 'install' ? HOW : '友達からのメッセージと、つつかれたときに届きます'}</Sub>
       </View>
       {state === 'off' && (
         <Pressable onPress={() => { fx.tap(); turn(true); }} disabled={busy} style={({ pressed }) => [s.on, (busy || pressed) && { opacity: 0.6 }]} accessibilityRole="button">
@@ -70,15 +70,20 @@ function Row({ title, sub, children }: { title: string; sub: string; children: R
   );
 }
 
-/** 設定の中の、つつくのところ */
-export function PokeSettings() {
+/** 設定の中の、通知とつつくのところ */
+export function PushSettings() {
   const st = useStore();
   const { state, busy, turn } = usePush();
   return (
     <View style={{ gap: 14, paddingVertical: 6 }}>
-      <Row title="つつかれたら通知" sub={state === 'on' || state === 'off' ? 'スマホに「◯◯からつつかれてます」と届きます' : WHY[state]!}>
-        {(state === 'on' || state === 'off') && <Toggle on={state === 'on'} busy={busy} label="つつかれたら通知" onChange={turn} />}
+      <Row title="スマホに通知" sub={state === 'on' || state === 'off' ? '友達からのメッセージと、つつかれたときに届きます' : WHY[state]!}>
+        {(state === 'on' || state === 'off') && <Toggle on={state === 'on'} busy={busy} label="スマホに通知" onChange={turn} />}
       </Row>
+      {state === 'on' && (
+        <Row title="メッセージの通知" sub="オフにすると、つつかれたときだけ届きます">
+          <Toggle on={st.chatPush} label="メッセージの通知" onChange={st.setChatPush} />
+        </Row>
+      )}
       <Row title="今日はつつかれ休み" sub="友達には「お休み中」と出ます。明日になると終わります">
         <Toggle on={st.pokeRest} label="今日はつつかれ休み" onChange={st.setPokeRest} />
       </Row>

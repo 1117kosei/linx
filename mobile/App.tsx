@@ -63,7 +63,7 @@ function Root() {
     openLink: (code) => { setFar(undefined); setLinkCode(code); setOpened((n) => n + 1); setLinkOpen(true); },
     openRemote: (id, call, group) => { setFar({ id, call, group }); setOpened((n) => n + 1); setLinkOpen(true); },
   };
-  // 「つつかれてます」「近くにいるかも」の通知を押したら、その友達とのチャットを開く（撮っている途中なら何もしない）
+  // メッセージ・「つつかれてます」・「近くにいるかも」の通知を押したら、そのチャットを開く（撮っている途中なら何もしない）
   const busy = useRef(false);
   busy.current = linkOpen || !!shareId;
   useEffect(() => {
