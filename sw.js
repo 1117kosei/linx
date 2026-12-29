@@ -27,11 +27,14 @@ self.addEventListener('fetch', e => {
 });
 
 // 通知（supabase/functions/push が送る）。つつかれたとき（アイコンに今日つつかれた人数もつける）と、チャットのメッセージが届いたとき
+let shown = Promise.resolve();
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data.json(); } catch { /* 中身が読めなくても、通知は必ず出す決まり */ }
   const badge = m.count && self.navigator.setAppBadge ? self.navigator.setAppBadge(m.count).catch(() => {}) : null;
-  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || 'Linx', { body: m.body || '', tag: m.tag, renotify: m.kind === 'chat' && !!m.tag, icon: 'icons/icon-192.png', data: { kind: m.kind, id: m.id } })]));
+  // 続けて届いたときに前のメッセージが上に残らないように、届いた順に1つずつ出す
+  shown = shown.then(() => self.registration.showNotification(m.title || 'Linx', { body: m.body || '', tag: m.tag, renotify: m.kind === 'chat' && !!m.tag, icon: 'icons/icon-192.png', data: { kind: m.kind, id: m.id } })).catch(() => {});
+  e.waitUntil(Promise.all([badge, shown]));
 });
 
 self.addEventListener('notificationclick', e => {
