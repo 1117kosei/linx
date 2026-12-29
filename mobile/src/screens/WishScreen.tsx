@@ -56,7 +56,7 @@ export default function WishScreen({ id }: { id: string }) {
             <Text style={s.head}>思い出の写真を添える</Text>
             {all.length > 0 && <Text style={s.sub}>{picks.length}/{WISH_SHOTS}枚</Text>}
           </View>
-          <Text style={s.sub}>{all.length ? `写真は${f.name}にだけ見えます。メッセージは${f.name}の友達にも見えます` : `${f.name}とリンクして撮ると、その写真を添えられます`}</Text>
+          <Text style={s.sub}>{all.length ? `写真は${f.name}だけに届きます（${f.name}が「今日」にのせると、友達にも見えます）。メッセージは${f.name}の友達にも見えます` : `${f.name}とリンクして撮ると、その写真を添えられます`}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} onLayout={(e) => setGw(e.nativeEvent.layout.width)}>
             {all.map((x) => {
               const k = picks.indexOf(x.id);
