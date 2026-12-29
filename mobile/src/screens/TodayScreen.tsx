@@ -156,20 +156,19 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
               </BirthdayNumber>
             ) : on === 'back' ? <NeonNumber day={t.getDate()} photo={ownBack ?? own} onPress={pressDay} label={label} />
               : <DayNumber day={t.getDate()} photo={own} hold={covered} onPress={pressDay} label={label} />}
-            {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
+            {/* 日付の下: 「裏を見る」（指でめくれるまで）と、誕生日の人（今日・明日・明後日だけ） */}
             <View style={{ paddingTop: 20, paddingBottom: look.neon?.season.tops ? 38 : 22 }}>
-              <View style={s.row}>
-                <Text style={[b, { flex: 1 }]}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text>
-                <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={swiped ? 0 : 12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、秘密基地を見る' : '表に戻す'}
-                  style={swiped && s.readOnly}>
+              <View style={swiped ? s.readOnly : [s.row, { justifyContent: 'flex-end' }]}>
+                <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={swiped ? 0 : 12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、秘密基地を見る' : '表に戻す'}>
                   <Text style={b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
                 </Pressable>
               </View>
-              {party && (
+              {/* 風船は文字を出さない（押すと割れる）。ろうそくは、消し方と結果を出す */}
+              {party && on === 'back' && (
                 <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} hitSlop={{ left: 20, right: 20 }} accessibilityRole="button"
-                  onPress={() => { if (on === 'front') popped(); else if (out) setOut(false); else if (writers) { fx.tap(); setMic(true); } }}>
-                  <Text style={[s.sub, { flex: 1, color: look.muted }]}>{on === 'front' ? 'お誕生日おめでとう。風船を割ってみて' : out ? '寄せ書きがひらきました' : mic ? '画面に息を吹きかけて' : `${writers}人が火をつけた`}</Text>
-                  <Text style={b}>{!writers || (on === 'back' && mic && !out) ? '' : on === 'front' ? '割る' : out ? 'もう一度' : '息で消す'}</Text>
+                  onPress={() => { if (out) setOut(false); else if (writers) { fx.tap(); setMic(true); } }}>
+                  <Text style={[s.sub, { flex: 1, color: look.muted }]}>{out ? '寄せ書きがひらきました' : mic ? '画面に息を吹きかけて' : `${writers}人が火をつけた`}</Text>
+                  <Text style={b}>{!writers || (mic && !out) ? '' : out ? 'もう一度' : '息で消す'}</Text>
                 </Pressable>
               )}
               {canAlbum && (
