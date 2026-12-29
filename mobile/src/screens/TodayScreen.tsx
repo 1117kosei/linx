@@ -5,7 +5,7 @@ import Svg from 'react-native-svg';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { agoText, daysUntil, Friend, Photo, Post, shortDate, today } from '../data';
+import { agoText, daysUntil, Friend, Photo, Post, onToday, shortDate, today } from '../data';
 import { Avatar, Logo, Sub, Together } from '../components/ui';
 import { BirthButton, BirthReact, birthOf, useBirthHidden } from '../components/BirthReact';
 import { DayNumber } from '../components/DayNumber';
@@ -46,9 +46,10 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const [story, setStoryState] = useState<{ list: typeof people; i: number } | null>(null);
   const setStory = (i: number) => { fx.tap(); setStoryState({ list: people, i }); };
 
-  const posts = st.posts.filter((p) => p.dayOffset === 0);
+  // 昼12時までは、昨日の写真も今日の写真の下に続く
+  const posts = st.posts.filter(onToday);
   // 日付に入れるのは、自分が今日いちばん新しく撮った写真（一緒に撮った写真の1枚目が自分の分）
-  const mine = posts.find((p) => p.from === 'me');
+  const mine = posts.find((p) => p.from === 'me' && p.dayOffset === 0);
   const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
   // 裏はいつでも見られる。内カメで撮っていない写真は、裏でも外カメの写真を出す
   const [side, setSide] = useState<Side>('front');
