@@ -92,10 +92,7 @@ export function AddFriendScreen() {
 }
 
 type Notif = { key: string; who: Friend; text: string; when: string; at?: number; go?: () => void };
-const ago = (at?: number) => {
-  const m = at ? Math.floor((Date.now() - at) / 6e4) : 0;
-  return m >= 1440 ? `${Math.floor(m / 1440)}日前` : agoText(m);
-};
+const ago = (at?: number) => agoText(at ? Math.floor((Date.now() - at) / 6e4) : 0);
 
 /** お知らせ: 自分の投稿への反応・コメント、誕生日、リンク記念日、つつかれた、友達追加 */
 export function NotifsScreen() {

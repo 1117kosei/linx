@@ -136,7 +136,12 @@ export function daysUntil(month: number, day: number) {
   return 365;
 }
 export const agoText = (min: number) =>
-  min <= 0 ? 'たった今' : min < 60 ? `${min}分前` : `${Math.floor(min / 60)}時間前`;
+  min <= 0 ? 'たった今' : min < 60 ? `${min}分前` : min < 1440 ? `${Math.floor(min / 60)}時間前` : `${Math.floor(min / 1440)}日前`;
+/**
+ * 投稿が「今日」に並んでいるか。撮った次の日の昼12時に消える（夜に撮った写真も、次の朝に見られるように）。自分が写っている投稿は、そのあとも思い出に残る。
+ * いちばん長いのは夜0時に撮った36時間で、サーバー（linx_state・remote_state）が友達の投稿を返すのも36時間。長くするときは、サーバーも変えること
+ */
+export const onToday = (p: Post) => p.dayOffset === 0 || (p.dayOffset === 1 && new Date().getHours() < 12);
 
 // ---------- ダミーデータ ----------
 const PAST_TITLES = ['深夜のファミレス', 'フィルム現像しに行った', 'はじめての遠出', '新しいカフェ見つけた', '6時に起きれた',
@@ -196,6 +201,7 @@ export function makeSeed() {
     { id: uid(), from: 'aoi.a', with: ['itsuki_i'], title: 'レポート完走', text: '図書館で2人でレポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: CP(4, 2), reactions: [] },
     { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(8, 4),
       reactions: [] },
+    { id: uid(), from: 'haruto.k', with: ['ren_r'], title: '夜の散歩', text: '', dayOffset: 1, minutesAgo: 720, photo: CP(1, 2), reactions: [] },
   ];
 
   posts.forEach((p) => { p.back = sampleBack([p.from, ...p.with]); });
