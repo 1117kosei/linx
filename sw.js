@@ -1,5 +1,5 @@
 // Linx: オフラインでも開けるようにアプリ本体をキャッシュする
-const CACHE = 'linx-v132';
+const CACHE = 'linx-v133';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -26,12 +26,12 @@ self.addEventListener('fetch', e => {
   }
 });
 
-// 通知（supabase/functions/push が送る）。つつかれたら出して、アイコンに今日つつかれた人数をつける
+// 通知（supabase/functions/push が送る）。つつかれたとき（アイコンに今日つつかれた人数もつける）と、チャットのメッセージが届いたとき
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data.json(); } catch { /* 中身が読めなくても、通知は必ず出す決まり */ }
   const badge = m.count && self.navigator.setAppBadge ? self.navigator.setAppBadge(m.count).catch(() => {}) : null;
-  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || 'Linx', { body: m.body || '', tag: m.tag, icon: 'icons/icon-192.png', data: { kind: m.kind, id: m.id } })]));
+  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || 'Linx', { body: m.body || '', tag: m.tag, renotify: m.kind === 'chat' && !!m.tag, icon: 'icons/icon-192.png', data: { kind: m.kind, id: m.id } })]));
 });
 
 self.addEventListener('notificationclick', e => {

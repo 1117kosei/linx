@@ -19,6 +19,7 @@ import { GroupAvatar, GroupRoomScreen } from './GroupScreens';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { fx } from '../fx';
 import { useDraft } from '../draft';
+import { useLooking } from '../live/looking';
 
 const NUM_GROUP = 58; // グループのアイコンの大きさ（誕生日の数字と同じ高さ）
 
@@ -61,6 +62,7 @@ export function ChatListScreen() {
 }
 
 export function ChatRoomScreen({ id }: { id: string }) {
+  useLooking(id);
   const g = useStore().group(id);
   return g ? <GroupRoomScreen g={g} /> : <FriendRoom id={id} />;
 }

@@ -118,7 +118,7 @@ async function register(): Promise<boolean> {
   }
 }
 
-export const onNearTap = (f: (friendId: string) => void) => onTap('near', f);
+export const onNearTap = (f: (friendId: string) => void) => onTap(['near'], f);
 
 // ---------- 設定 ----------
 export type TurnOn = 'ok' | 'expo-go' | 'location' | 'always' | 'notify' | 'token';
