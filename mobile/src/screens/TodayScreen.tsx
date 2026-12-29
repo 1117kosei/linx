@@ -201,7 +201,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
         onSide={(x) => { setSide(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
-      {gifts && <GiftStory onClose={() => setGifts(false)} onEnd={() => { setGifts(false); if (canAlbum) nav.open({ kind: 'album' }); }} />}
+      {gifts && <GiftStory onClose={() => setGifts(false)} onPost={canAlbum ? () => { setGifts(false); nav.open({ kind: 'album' }); } : undefined} />}
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
         {own && <Together photo={side === 'back' ? ownBack ?? own : own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}

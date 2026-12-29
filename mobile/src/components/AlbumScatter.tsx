@@ -6,7 +6,7 @@ import { fx } from '../fx';
 import { C } from '../theme';
 import { useLook } from '../look';
 import { BirthReact } from './BirthReact';
-import { Together } from './ui';
+import { Together, togetherRatio } from './ui';
 
 const RATIO = 0.8; // 全体の形（幅÷高さ）
 const PRINT = 0.7; // 手前の1枚の幅（全体の幅を1として）
@@ -48,7 +48,8 @@ export function AlbumScatter({ post, own, hidden }: { post: Post; own: boolean; 
 }
 
 function Print({ photo, name, slot, w, glow, onPress }: { photo: Photo; name: string; slot: number; w: number; glow?: string; onPress: () => void }) {
-  const wide = w * PRINT, high = (wide - EDGE * 2) / 1.5 + EDGE + FOOT;
+  // 写真は切らずに見せる（人数で形が違う）。縦に長いものは、高さをそろえて幅をせまくする
+  const ratio = togetherRatio(photo), full = w * PRINT - EDGE * 2, ph = Math.min(full / ratio, full * 0.86), wide = ph * ratio + EDGE * 2, high = ph + EDGE + FOOT;
   const [x, y, r, k] = SLOTS[slot % SLOTS.length];
   const at = useRef(new Animated.ValueXY({ x, y })).current, rot = useRef(new Animated.Value(r)).current, size = useRef(new Animated.Value(k)).current;
   const calm = useRef(false); // 「視差効果を減らす」の設定
@@ -63,7 +64,7 @@ function Print({ photo, name, slot, w, glow, onPress }: { photo: Photo; name: st
       transform: [{ translateX: Animated.multiply(at.x, w) }, { translateY: Animated.multiply(at.y, w / RATIO) }, { rotate: rot.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] }) }, { scale: size }] }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}との写真。押すと${slot ? '手前に来る' : '次の写真'}`}
         style={[s.paper, { boxShadow: glow ? `0 0 10px ${glow}, 0 0 26px ${glow}88` : '0 2px 4px rgba(0,0,0,.14), 0 10px 22px rgba(0,0,0,.18)' }]}>
-        <Together photo={photo} style={{ width: '100%', height: (wide - EDGE * 2) / 1.5, aspectRatio: undefined }} />
+        <Together photo={photo} />
         <Text style={s.name} numberOfLines={1}>{name}</Text>
       </Pressable>
     </Animated.View>
