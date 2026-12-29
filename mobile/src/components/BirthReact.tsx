@@ -3,7 +3,8 @@ import { type GestureResponderEvent, PanResponder, Platform, Pressable, StyleShe
 import Svg, { Path } from 'react-native-svg';
 import { useStore } from '../store';
 import { fx } from '../fx';
-import type { Friend, Post, Reaction } from '../data';
+import type { Friend, Photo, Post, Reaction } from '../data';
+import { type Sheet, togetherSheet } from '../photoSheets';
 import { useLook } from '../look';
 import { birthShape, birthWidth } from './BirthPhoto';
 import { BirthMarks, type Mark, sticking } from './BirthMarks';
@@ -44,10 +45,11 @@ function apart(marks: Mark[], box: { w: number; h: number }) {
  * 写真（children）の上に、誕生日の数字をつける。写真を押すと自分の数字がそこにつき（1人1個、もうあれば動く）、数字は指でも動かせる。
  * 写っている人（own）には全員の数字が見えて、押すと名前が出る（hidden なら写真だけ）。ほかの人に見えるのは自分の数字だけ
  */
-export function BirthReact({ post, own, hidden, still, children }: { post: Post; own: boolean; hidden?: boolean; /** 写真を押しても数字を送らない（右の「送る」だけ） */ still?: boolean; children: React.ReactNode }) {
+export function BirthReact({ post, photo, pile, own, hidden, still, children }: { post: Post; /** children が Together のときの写真 */ photo?: Photo; /** ちらした写真のときの、幅 w での置き方 */ pile?: (w: number) => Sheet[]; own: boolean; hidden?: boolean; /** 写真を押しても数字を送らない（右の「送る」だけ） */ still?: boolean; children: React.ReactNode }) {
   const st = useStore();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const sheets = useMemo(() => (pile ? pile(box.w) : photo ? [togetherSheet(photo, box.w)] : []), [pile, photo, box.w]);
   const seen = hidden ? [] : post.reactions.filter((r) => (own ? r.who !== 'me' : r.who === 'me'));
   const unit = Math.min(box.w / 393, 1.4);
   const size = unit * (own ? (seen.length > 6 ? 34 : 40) : 48);
@@ -80,7 +82,7 @@ export function BirthReact({ post, own, hidden, still, children }: { post: Post;
   return (
     <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {children}
-      {marks.length > 0 && <BirthMarks marks={marks} w={box.w} h={box.h} still={!!drag} />}
+      {marks.length > 0 && <BirthMarks marks={marks} w={box.w} h={box.h} still={!!drag} sheets={sheets} />}
       {!own && !still && (
         <Pressable style={StyleSheet.absoluteFill} onPress={press} accessibilityRole="button"
           accessibilityLabel={seen.length ? '写真。押すと、自分の誕生日がそこへ動く' : '写真。押すと、自分の誕生日を送る'} />

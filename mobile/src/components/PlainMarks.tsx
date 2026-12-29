@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import type { Sheet } from '../photoSheets';
 import { birthShape } from './BirthPhoto';
 import { H, TOP } from './DayNumber';
 
 /** 写真の上の数字1つ。key=投稿と人、who=人、x, y=まん中の場所、size=高さ、w=幅、rot=かたむき（ラジアン） */
 export type Mark = { key: string; who: string; month: number; day: number; x: number; y: number; w: number; size: number; rot: number };
 /** still=指で動かしている間（ふくらむ動きをつけない） */
-export type MarksProps = { marks: Mark[]; w: number; h: number; still: boolean };
+export type MarksProps = { marks: Mark[]; w: number; h: number; still: boolean; /** 下の写真の並び。奥から順 */ sheets: Sheet[] };
 
 /** もう1回見せた数字と、アプリを開いてすぐの（前からある）数字は、動かさずに出す */
 const known = new Set<string>();
@@ -31,7 +32,7 @@ export function useLanded(marks: Mark[], still: boolean, onLand: (moved: Mark[],
   }, [marks, still, onLand]);
 }
 
-/** 透ける白い数字。アプリ版と、ガラスを描けないブラウザで使う。Web版のガラスは BirthMarks.web.tsx */
+/** 透ける白い数字。ガラスを描けないときだけ使う。ガラスは BirthMarks.tsx（アプリ版）と BirthMarks.web.tsx */
 export function PlainMarks({ marks, still }: MarksProps) {
   const [wave, setWave] = useState<{ x: number; y: number; n: number } | null>(null);
   useLanded(marks, still, useCallback((_, at) => { if (at) setWave((w) => ({ x: at.x, y: at.y, n: (w?.n ?? 0) + 1 })); }, []));

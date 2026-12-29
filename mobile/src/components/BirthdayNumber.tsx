@@ -9,8 +9,8 @@ import { BirthdayCanvas } from './BirthdayCanvas';
 import { H } from './DayNumber';
 import { srcOf } from './Neon';
 
-/** 割れてから onPress までの時間。Web版は膜が裂けた瞬間、スマホアプリ版は破片が消えてから */
-const WAIT = Platform.OS === 'web' ? SWELL + 0.02 : POP;
+/** 割れてから onPress までの時間（秒）。膜が裂けた瞬間。スマホアプリ版で膜が描けないときだけ、破片が消えてから（POP） */
+const WAIT = SWELL + 0.02;
 /** 画面の中の、数字の枠の場所 */
 export type Frame = { x: number; y: number; w: number; h: number };
 
@@ -25,13 +25,19 @@ export function BirthdayNumber({ kind, layout, flat, photos, color, lit = 0, out
   const box = useRef<React.ComponentRef<typeof View>>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (wait.current) clearTimeout(wait.current); }, []);
+  const frame = useRef(() => new Promise<Frame>((ok) => { box.current?.measureInWindow((x, y, w, h) => ok({ x, y, w, h })); })).current;
+  const open = (after: number) => {
+    if (wait.current) clearTimeout(wait.current);
+    wait.current = setTimeout(() => { wait.current = null; if (onPress) frame().then(onPress); }, after * 1000);
+  };
   const uris = useUris(kind === 'balloon' ? photos : NONE);
   const pct = (v: number) => `${v * 100}%` as const;
   return (
     <View ref={box} style={{ width: '100%', aspectRatio: W / H }} onLayout={(e) => { wide.current = e.nativeEvent.layout.width || 1; }}>
       <View style={[StyleSheet.absoluteFill, { opacity: ready ? 0 : 1 }]} aria-hidden={ready} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{children}</View>
       <View pointerEvents="none" style={{ position: 'absolute', left: pct(-SIDE / BOX), right: pct(-SIDE / BOX), top: pct(-UP / high), bottom: pct(-DOWN / high) }}>
-        {uris && <BirthdayCanvas kind={kind} layout={layout} flat={flat} photos={uris} color={color} lit={lit} out={out} wind={wind} active={active} pop={pop} onReady={() => { setReady(true); onReady?.(true); }} />}
+        {uris && <BirthdayCanvas kind={kind} layout={layout} flat={flat} photos={uris} color={color} lit={lit} out={out} wind={wind} active={active} pop={pop} onReady={() => { setReady(true); onReady?.(true); }}
+          frame={frame} onTorn={() => { if (wait.current) open(WAIT); }} />}
       </View>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={label}
         onPress={(e) => {
@@ -40,7 +46,7 @@ export function BirthdayNumber({ kind, layout, flat, photos, color, lit = 0, out
           fx.pop();
           const x = (e.nativeEvent.locationX || 0) / wide.current, y = (e.nativeEvent.locationY || 0) / wide.current;
           setPop((p) => ({ x, y, n: (p?.n ?? 0) + 1 }));
-          wait.current = setTimeout(() => { wait.current = null; if (box.current && onPress) box.current.measureInWindow((fx0, fy, w, h) => onPress({ x: fx0, y: fy, w, h })); }, WAIT * 1000);
+          open(Platform.OS === 'web' ? WAIT : POP); // スマホアプリ版は、膜が出たと知らせが来たら早める（onTorn）
         }} />
     </View>
   );

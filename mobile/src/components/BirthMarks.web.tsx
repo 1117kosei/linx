@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { drawGlass, type GlassMark, WAVE, waveAt } from '../glass';
+import { drawGlass } from '../glass';
+import { type GlassMark, POP, swell, WAVE, waveAt } from '../glassField';
+import { localUri } from '../localPhoto';
+import type { Sheet } from '../photoSheets';
 import { type MarksProps, PlainMarks, useLanded } from './PlainMarks';
 
 export { type Mark, sticking } from './PlainMarks';
 
-/** 出てきた数字がふくらんで、少しゆれて止まるまで（秒） */
-const POP = 1.1;
-const swell = (t: number) => Math.max(0, 1 - Math.exp(-6.5 * t) * Math.cos(17 * t));
 const loaded = new Map<string, Promise<HTMLImageElement>>();
 const load = (src: string) => {
   let p = loaded.get(src);
@@ -52,11 +52,35 @@ async function copyPhotos(photo: Element, w: number, h: number, dpr: number) {
   let face: HTMLCanvasElement | null = null;
   return { under: make(false), face: () => (face ??= make(true)) };
 }
+
+/** ちらした写真（アルバム）は、かたむきと重なりがあるので、置き方を受け取って描く */
+async function copyPile(sheets: Sheet[], w: number, h: number, dpr: number) {
+  const ims = await Promise.all(sheets.map((s) => Promise.all(s.cells.map((c) => (c.src ? localUri(c.src).then(load) : null)))));
+  const make = (line: boolean) => {
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const c = cv.getContext('2d')!;
+    sheets.forEach((s, k) => {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.translate(s.x, s.y); c.rotate(s.rot); c.scale(s.k, s.k); c.translate(-s.w / 2, -s.h / 2);
+      c.fillStyle = s.bg; c.fillRect(0, 0, s.w, s.h);
+      s.cells.forEach((b, i) => {
+        const im = ims[k][i], [l, t, r, d] = line ? [0, 0, 0, 0] : b.gap;
+        if (!im) return;
+        const z = Math.max(b.w / im.width, b.h / im.height), sw = b.w / z, sh = b.h / z;
+        c.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, b.x - l, b.y - t, b.w + l + r, b.h + t + d);
+      });
+    });
+    return cv;
+  };
+  let face: HTMLCanvasElement | null = null;
+  return { under: make(false), face: () => (face ??= make(true)) };
+}
 type Photos = NonNullable<Awaited<ReturnType<typeof copyPhotos>>>;
 
 /** 写真の上の誕生日の数字（ガラス）。描けないブラウザでは、透ける白い数字にする */
 export function BirthMarks(props: MarksProps) {
-  const { marks, w, h, still } = props;
+  const { marks, w, h, still, sheets } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   const [plain, setPlain] = useState(false);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -92,7 +116,8 @@ export function BirthMarks(props: MarksProps) {
     const photo = ref.current?.previousElementSibling;
     if (plain || !photo) return;
     let on = true;
-    const copy = () => copyPhotos(photo, w, h, dpr).then((cv) => {
+    const pile = sheets.length > 1;
+    const copy = () => (pile ? copyPile(sheets, w, h, dpr) : copyPhotos(photo, w, h, dpr)).then((cv) => {
       if (!on || !cv) return;
       const s = live.current;
       // 写真を待っている間に貼られた分は、ここから動かしはじめる
@@ -101,10 +126,11 @@ export function BirthMarks(props: MarksProps) {
       paint();
     }).catch(() => { if (on) setPlain(true); });
     copy();
+    if (pile) return () => { on = false; };
     const watch = new MutationObserver(copy);
     watch.observe(photo, { childList: true, subtree: true });
     return () => { on = false; watch.disconnect(); };
-  }, [w, h, dpr, plain, paint]);
+  }, [w, h, dpr, plain, paint, sheets]);
 
   // 新しくついた数字と、押して動いた数字はふくらませる。貼った所からは波紋を広げる
   useLanded(marks, still, useCallback((moved, at) => {
