@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { BOX, DOWN, type Kind, POP, SIDE, UP } from '../birthdayGL';
+import { BOX, DOWN, type Kind, type Layout, POP, SIDE, UP } from '../birthdayGL';
 import type { Photo } from '../data';
 import { localUri } from '../localPhoto';
 import { fx } from '../fx';
 import { BirthdayCanvas } from './BirthdayCanvas';
-import { digitsOf, H } from './DayNumber';
+import { H } from './DayNumber';
 import { srcOf } from './Neon';
 
-/** 友達（か自分）の誕生日の日付。表は風船（押すと割れて、少しあとに onPress）、裏はろうそく（押すとすぐ onPress）。描く用意ができるまで（と、描けないスマホでは）children のふつうの数字を出しておく */
-export function BirthdayNumber({ kind, day, photos, color, lit = 0, out = false, wind = 0, active, label, onPress, children }: {
-  kind: Kind; day: number; photos: Photo[]; color: string; lit?: number; out?: boolean; wind?: number; active: boolean; label: string; onPress: () => void; children: React.ReactNode;
+/** 友達（か自分）の誕生日の数字。風船（押すと割れて、少しあとに onPress）、ろうそく（押すとすぐ onPress）。描く用意ができるまで（と、描けないスマホでは）children のふつうの数字を出しておく */
+export function BirthdayNumber({ kind, layout, flat, photos, color, lit = 0, out = false, wind = 0, active, label, onPress, onReady, children }: {
+  kind: Kind; layout: Layout; flat?: number; photos: Photo[]; color: string; lit?: number; out?: boolean; wind?: number; active: boolean; label: string; onPress?: () => void; /** 描けるようになった */ onReady?: (v: boolean) => void; children?: React.ReactNode;
 }) {
-  const { W } = digitsOf(day), high = (BOX * H) / W;
+  const { W } = layout, high = (BOX * H) / W;
   const [ready, setReady] = useState(false);
   const [pop, setPop] = useState<{ x: number; n: number }>();
   const wide = useRef(1);
@@ -24,16 +24,16 @@ export function BirthdayNumber({ kind, day, photos, color, lit = 0, out = false,
     <View style={{ width: '100%', aspectRatio: W / H }} onLayout={(e) => { wide.current = e.nativeEvent.layout.width || 1; }}>
       <View style={[StyleSheet.absoluteFill, { opacity: ready ? 0 : 1 }]} aria-hidden={ready} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{children}</View>
       <View pointerEvents="none" style={{ position: 'absolute', left: pct(-SIDE / BOX), right: pct(-SIDE / BOX), top: pct(-UP / high), bottom: pct(-DOWN / high) }}>
-        {uris && <BirthdayCanvas kind={kind} day={day} photos={uris} color={color} lit={lit} out={out} wind={wind} active={active} pop={pop} onReady={() => setReady(true)} />}
+        {uris && <BirthdayCanvas kind={kind} layout={layout} flat={flat} photos={uris} color={color} lit={lit} out={out} wind={wind} active={active} pop={pop} onReady={() => { setReady(true); onReady?.(true); }} />}
       </View>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={label}
         onPress={(e) => {
-          if (kind === 'candle' || !ready) { onPress(); return; }
+          if (kind === 'candle' || !ready) { onPress?.(); return; }
           if (wait.current) return;
           fx.pop();
           const x = (e.nativeEvent.locationX || 0) / wide.current;
           setPop((p) => ({ x, n: (p?.n ?? 0) + 1 }));
-          wait.current = setTimeout(() => { wait.current = null; onPress(); }, POP * 1000);
+          wait.current = setTimeout(() => { wait.current = null; onPress?.(); }, POP * 1000);
         }} />
     </View>
   );

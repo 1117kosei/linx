@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
-import { useStore } from '../store';
+import { photosWith, useStore } from '../store';
 import { AddFriendGlyph } from '../components/IconBtn';
 import { BirthPhoto } from '../components/BirthPhoto';
 import { C, PALETTE } from '../theme';
@@ -78,10 +78,14 @@ export function PinTile({ pin, onPress, on, wide, w, flat }: { pin: Pin; onPress
 export function Hero({ f, onAdd, children }: { f: Friend; onAdd?: () => void; children?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const st = useStore();
+  // 今日が誕生日なら、数字が風船になる。いっしょに撮った新しい写真の色が映る
+  const shot = f.id === 'me' ? undefined : photosWith(st, f.id)[0]?.photo;
+  const shine: Photo[] | undefined = f.month > 0 && daysUntil(f.month, f.day) === 0 ? [...(shot ? [shot] : []), ...(f.photo ? [{ kind: 'uri', uri: f.photo } as Photo] : [])] : undefined;
   const photo = Math.round(insets.top + Math.min((width * 290) / 390, 420));
   return (
     <View>
-      <BirthPhoto f={f} id={`hero_${f.id.replace(/[^a-z0-9]/gi, '')}`} width={width} photo={photo} pad={20} num={{ fit: Math.min(width - 40, 480) }} top={0.4} />
+      <BirthPhoto f={f} id={`hero_${f.id.replace(/[^a-z0-9]/gi, '')}`} width={width} photo={photo} pad={20} num={{ fit: Math.min(width - 40, 480) }} top={0.4} shine={shine} />
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top, height: photo - insets.top }}>
         {children}
         {!f.photo && onAdd && (
@@ -98,11 +102,11 @@ export function Hero({ f, onAdd, children }: { f: Friend; onAdd?: () => void; ch
 export function NameRow({ f, right }: { f: Friend; right?: React.ReactNode }) {
   return (
     <View style={s.row}>
-      <Text style={[s.b, { flexShrink: 1 }]} numberOfLines={1}>{f.name}</Text>
-      <Text style={[s.sub, { flexShrink: 1 }]} numberOfLines={1}>@{f.handle}</Text>
-      {f.month > 0 && daysUntil(f.month, f.day) === 0 && <Text style={s.crown}>👑 今日が誕生日</Text>}
-      <View style={{ flex: 1 }} />
-      {right}
+      <Text style={[s.b, { flexShrink: 0, maxWidth: '50%' }]} numberOfLines={1}>{f.name}</Text>
+      <Text style={[s.sub, { flexShrink: 1, minWidth: 0 }]} numberOfLines={1}>@{f.handle}</Text>
+      {f.month > 0 && daysUntil(f.month, f.day) === 0 && <Text style={[s.crown, { flexShrink: 0 }]} numberOfLines={1}>👑 今日が誕生日</Text>}
+      <View style={{ flexGrow: 1 }} />
+      {right && <View style={{ flexShrink: 0 }}>{right}</View>}
     </View>
   );
 }

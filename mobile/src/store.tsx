@@ -33,8 +33,8 @@ export type Store = {
   skyBg: string | null;
   setSkyBg: (uri: string | null) => void;
   togglePin: (key: string) => boolean;
-  /** 寄せ書きを送る。shot=添える写真（その人といっしょに撮ったもの） */
-  addWish: (to: string, stamp: string, text: string, shot?: LinkRecord) => void;
+  /** 寄せ書きを送る（もう送ってあれば書き直す）。shots=添える写真（その人といっしょに撮ったもの） */
+  addWish: (to: string, stamp: string, text: string, shots: LinkRecord[]) => void;
   friend: (id: string) => Friend | undefined;
   history: (id: string) => LinkRecord[];
   names: (ids: string[]) => string;
@@ -231,8 +231,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => { const { [id]: _, ...rest } = c; return rest; });
   }, []);
 
-  const addWish = useCallback((to: string, stamp: string, text: string, shot?: LinkRecord) => {
-    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text, photo: shot?.photo, dayOffset: shot?.dayOffset }, ...(w[to] || [])] }));
+  const addWish = useCallback((to: string, stamp: string, text: string, shots: LinkRecord[]) => {
+    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text, shots }, ...(w[to] || []).filter((x) => x.from !== 'me')] }));
   }, []);
 
   const seen = useMemo(() => lockBacks(posts), [posts]);
@@ -252,8 +252,8 @@ export function useStore() {
   return s;
 }
 
-/** 今日が、自分か友達の誕生日か（「今日」が風船とろうそくになる日） */
-export const isParty = (st: Store) => [st.me, ...st.friends].some((f) => f.month > 0 && daysUntil(f.month, f.day) === 0);
+/** 今日が自分の誕生日か（「今日」が風船とろうそくになる日。友達の画面は変えない） */
+export const isMyDay = (st: Store) => st.me.month > 0 && daysUntil(st.me.month, st.me.day) === 0;
 
 /** その人といっしょに撮った写真（新しい順）。遠隔リンクの写真も入れる（リンク回数には数えない） */
 export function photosWith(st: Store, id: string): LinkRecord[] {

@@ -10,8 +10,10 @@ create function pg_temp.be(n int) returns void language sql as $$
 create function pg_temp.fails(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
 create function pg_temp.post(n int) returns uuid language sql as $$ select ('00000000-0000-4000-8000-0000000000f' || n)::uuid $$;
 create function pg_temp.got(n int) returns jsonb language plpgsql as $$ begin perform pg_temp.be(n); return public.linx_state() -> 'wishes'; end $$;
-create function pg_temp.wish(n int, too int, post uuid) returns text language plpgsql as $$ begin perform pg_temp.be(n);
-  return pg_temp.fails(format('select public.add_wish(%L, %L, %L, %L)', pg_temp.u(too), '🎂', 'おめでとう', post)); end $$;
+create function pg_temp.wish(n int, too int, variadic posts uuid[]) returns text language plpgsql as $$ begin perform pg_temp.be(n);
+  return pg_temp.fails(format('select public.add_wish(%L, %L, %L, %L)', pg_temp.u(too), '🎂', 'おめでとう', posts)); end $$;
+create function pg_temp.long(k int) returns text language plpgsql as $$ begin perform pg_temp.be(2);
+  return pg_temp.fails(format('select public.add_wish(%L, %L, %L)', pg_temp.u(1), '🎂', repeat('あ', k))); end $$;
 
 -- 1は今日が誕生日。2と3は1の友達、4は2だけの友達。投稿1は1と2、投稿2は2と3が写っている
 insert into auth.users (id, email) select pg_temp.u(n), 'wish' || n || '@example.com' from generate_series(1, 4) n;
@@ -22,12 +24,17 @@ insert into app.post_people (post_id, user_id, pos, photo) select pg_temp.post(p
 
 select pg_temp.ok('相手が写っていない写真は添えられない', pg_temp.wish(2, 1, pg_temp.post(2)) = 'not_found');
 select pg_temp.ok('自分が写っていない写真は添えられない', pg_temp.wish(3, 1, pg_temp.post(1)) = 'not_found');
-select pg_temp.ok('友達でない人には送れない', pg_temp.wish(4, 1, null) = 'not_friends');
+select pg_temp.ok('友達でない人には送れない', pg_temp.wish(4, 1, variadic '{}') = 'not_friends');
 select pg_temp.ok('ふたりの写真は添えられる', pg_temp.wish(2, 1, pg_temp.post(1)) is null);
 select pg_temp.be(3), public.add_wish(pg_temp.u(1), '🎉', '前の版からでも送れる');
-select pg_temp.ok('本人に写真が届く', pg_temp.got(1) @> format('[{"from": "%s", "post": "%s"}]', pg_temp.u(2), pg_temp.post(1))::jsonb and jsonb_array_length(pg_temp.got(1)) = 2);
-select pg_temp.ok('書いた人にも見える', pg_temp.got(2) @> format('[{"from": "%s", "post": "%s"}]', pg_temp.u(2), pg_temp.post(1))::jsonb);
-select pg_temp.ok('ほかの友達には言葉だけ', pg_temp.got(3) @> format('[{"from": "%s", "post": null}]', pg_temp.u(2))::jsonb);
+select pg_temp.ok('本人に写真が届く', pg_temp.got(1) @> format('[{"from": "%s", "posts": ["%s"]}]', pg_temp.u(2), pg_temp.post(1))::jsonb and jsonb_array_length(pg_temp.got(1)) = 2);
+select pg_temp.ok('書いた人にも見える', pg_temp.got(2) @> format('[{"from": "%s", "posts": ["%s"]}]', pg_temp.u(2), pg_temp.post(1))::jsonb);
+select pg_temp.ok('ほかの友達には言葉だけ', pg_temp.got(3) @> format('[{"from": "%s", "posts": []}]', pg_temp.u(2))::jsonb);
+select pg_temp.ok('1枚でもだめな写真があれば送れない', pg_temp.wish(2, 1, pg_temp.post(1), pg_temp.post(2)) = 'not_found');
+select pg_temp.ok('7枚は送れない', pg_temp.wish(2, 1, variadic array_fill(pg_temp.post(1), array[7])) is not null);
+select pg_temp.ok('長い言葉も送れる', pg_temp.long(200) is null and pg_temp.long(201) is not null);
+select pg_temp.ok('書き直しても1人1つ', jsonb_array_length(pg_temp.got(1)) = 2);
+select pg_temp.wish(2, 1, pg_temp.post(1));
 delete from app.posts where id = pg_temp.post(1);
-select pg_temp.ok('写真が消えても、言葉は残る', pg_temp.got(1) @> format('[{"from": "%s", "post": null}]', pg_temp.u(2))::jsonb);
+select pg_temp.ok('写真が消えても、言葉は残る', pg_temp.got(1) @> format('[{"from": "%s", "text": "おめでとう"}]', pg_temp.u(2))::jsonb);
 rollback;

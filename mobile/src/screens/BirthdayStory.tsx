@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { photosWith, useStore } from '../store';
 import { fx } from '../fx';
+import { useNav } from '../nav';
 import { daysUntil, Friend, LinkRecord, shortDate } from '../data';
 import { PhotoView } from '../components/ui';
 
-const STAMPS = ['🎉', '🎂', '💐', '🎁', '✨'];
 const DURATION = 6000;
 
 /** ふたりで撮った写真（新しい4枚まで）で画面をうめる。1枚は全面、2枚は左右、3枚は左に1枚と右に2枚、4枚は2×2。なければその人の写真か色に、大きな誕生日 */
@@ -40,9 +40,9 @@ function Photos({ f, shots }: { f: Friend; shots: LinkRecord[] }) {
   );
 }
 
-/** ストーリーの枠: 写真、上の進み具合と名前、左右タップ。時間がたつと次へ進む（hold の間は止まる） */
-function Frame({ keys, i, name, hold, onGo, onClose, photo, children }: {
-  keys: string[]; i: number; name: string; hold: boolean; onGo: (d: number) => void; onClose: () => void; photo: React.ReactNode; children: React.ReactNode;
+/** ストーリーの枠: 写真、上の進み具合と名前、左右タップ。時間がたつと次へ進む */
+function Frame({ keys, i, name, onGo, onClose, photo, children }: {
+  keys: string[]; i: number; name: string; onGo: (d: number) => void; onClose: () => void; photo: React.ReactNode; children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const prog = useRef(new Animated.Value(0)).current;
@@ -51,18 +51,15 @@ function Frame({ keys, i, name, hold, onGo, onClose, photo, children }: {
   const page = useRef(i);
   useEffect(() => {
     if (page.current !== i) { page.current = i; prog.setValue(0); }
-    if (hold) return;
-    let left = 1;
-    prog.stopAnimation((v) => { left = 1 - v; });
-    const a = Animated.timing(prog, { toValue: 1, duration: DURATION * Math.max(left, 0.05), easing: Easing.linear, useNativeDriver: false });
+    const a = Animated.timing(prog, { toValue: 1, duration: DURATION, easing: Easing.linear, useNativeDriver: false });
     a.start(({ finished }) => { if (finished) go.current(1); });
     return () => a.stop();
-  }, [i, hold, prog]);
+  }, [i, prog]);
   const tap = (d: number) => { if (d < 0 && i === 0) prog.setValue(0); else { fx.tap(); onGo(d); } };
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
         {/* 写真。左右タップで移動 */}
         <View style={{ flex: 1 }}>
           {photo}
@@ -95,73 +92,26 @@ function Frame({ keys, i, name, hold, onGo, onClose, photo, children }: {
         </View>
 
         <View style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: insets.bottom + 20, gap: 18 }}>{children}</View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
-/** 自分の誕生日に届いた寄せ書きのストーリー。1人ずつ、添えてくれた思い出の写真（なければその人の写真か色）に言葉をのせる。風船を割ると出てくる */
-export function GiftStory({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const st = useStore();
-  const [i, setI] = useState(0);
-  useEffect(() => { if (open) setI(0); }, [open]);
-  // 写真を添えてくれた人から先に
-  const ws = [...(st.wishes.me ?? [])].sort((a, b) => Number(!!b.photo) - Number(!!a.photo));
-  const w = ws[i], f = w && st.friend(w.from);
-  if (!open || !w) return null;
-  const go = (d: number) => { if (i + d >= ws.length) onClose(); else setI(Math.max(0, i + d)); };
-  const from = f ?? { id: w.from, name: '友達', handle: '', color: '#3B3B42', month: 0, day: 0, close: false };
-  return (
-    <Frame keys={ws.map((x) => x.id)} i={i} name={from.name} hold={false} onGo={go} onClose={onClose}
-      photo={<Photos f={from} shots={w.photo ? [{ id: w.id, with: w.from, dayOffset: w.dayOffset ?? 0, title: '', photo: w.photo }] : []} />}>
-      <Text style={{ color: '#fff', fontSize: 28, lineHeight: 38, fontWeight: '900' }}>{w.text} {w.stamp}</Text>
-      <Text style={{ color: '#d6d6d6', fontSize: 14 }}>{ws.length}人からの寄せ書き{w.photo ? '。写真はあなたと送った人にだけ見えます' : ''}</Text>
-    </Frame>
-  );
-}
-
-/** 誕生日の人のストーリー。左右タップで人を移動、下から寄せ書きを送る（ふたりで撮った写真を1枚添えられる） */
+/** 誕生日の人のストーリー。左右タップで人を移動、下のボタンで寄せ書きを書くページへ */
 export function BirthdayStory({ people, start, onClose }: { people: Friend[]; start: number | null; onClose: () => void }) {
   const st = useStore();
+  const nav = useNav();
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
-  const [stamp, setStamp] = useState(STAMPS[0]);
-  const [typing, setTyping] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
-  const open = start !== null;
-
-  useEffect(() => { if (start !== null) { setI(start); setPick(null); setText(''); } }, [start]);
-
-  const go = (d: number) => {
-    const n = i + d;
-    if (n >= people.length) { onClose(); return; }
-    setText('');
-    setPick(null);
-    setI(Math.max(0, n));
-  };
-
-  if (!open) return null;
+  useEffect(() => { if (start !== null) setI(start); }, [start]);
   const p = people[i];
-  if (!p) return null;
+  if (start === null || !p) return null;
+  const go = (d: number) => { if (i + d >= people.length) onClose(); else setI(Math.max(0, i + d)); };
   const n = daysUntil(p.month, p.day);
   const ws = st.wishes[p.id] || [];
-  const all = photosWith(st, p.id);
-  const sent = ws.find((w) => w.from === 'me');
-  const chosen = all.find((x) => x.id === pick);
-  const big: LinkRecord[] = sent?.photo ? [{ id: sent.id, with: p.id, dayOffset: sent.dayOffset ?? 0, title: '', photo: sent.photo }] : chosen ? [chosen] : all.slice(0, 4);
+  const sent = ws.some((w) => w.from === 'me');
   const note = [ws.length ? `${ws.length}人が書きました` : '', n === 0 ? (ws.length ? '' : 'まだだれも書いていません') : '寄せ書きは当日に届きます'].filter(Boolean).join('。');
-
-  const send = () => {
-    const t = text.trim() || 'おめでとう！';
-    st.addWish(p.id, stamp, t, chosen);
-    fx.pop();
-    st.show(n === 0 ? `${p.name}さんに寄せ書きを送りました（${p.name}さんのページで見られます）` : `${p.name}さんの誕生日に届くよう予約しました（${p.name}さんのページで見られます）`);
-    setText('');
-    setTyping(false);
-  };
-
   return (
-    <Frame keys={people.map((q) => q.id)} i={i} name={p.name} hold={typing || !!chosen} onGo={go} onClose={onClose} photo={<Photos f={p} shots={big} />}>
+    <Frame keys={people.map((q) => q.id)} i={i} name={p.name} onGo={go} onClose={onClose} photo={<Photos f={p} shots={photosWith(st, p.id).slice(0, 4)} />}>
       {/* 下: あと何日と、寄せ書き */}
       <View style={{ gap: 6 }}>
         <Text style={s.big}>{n === 0 ? '今日が誕生日' : `あと${n}日`}</Text>
@@ -177,34 +127,9 @@ export function BirthdayStory({ people, start, onClose }: { people: Friend[]; st
           ))}
         </ScrollView>
       )}
-      {!sent && all.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: '#d6d6d6', fontSize: 13 }}>{chosen ? `${p.name}さんにだけ見えます` : '思い出の写真を1枚添える'}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-            {all.slice(0, 30).map((x) => (
-              <Pressable key={x.id} onPress={() => { fx.tap(); setPick(x.id === pick ? null : x.id); }} style={[s.thumb, x.id === pick && { borderColor: '#fff' }]}
-                accessibilityRole="button" accessibilityState={{ selected: x.id === pick }} accessibilityLabel={`${shortDate(x.dayOffset)}の写真を${x.id === pick ? 'やめる' : '添える'}`}>
-                <PhotoView photo={x.photo!} style={{ borderRadius: 8, overflow: 'hidden', backgroundColor: '#000' }} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-      {sent ? (
-        <View style={s.done}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>寄せ書きを{n === 0 ? '送りました' : '予約しました'}</Text></View>
-      ) : (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={s.field}>
-            <TextInput value={text} onChangeText={setText} placeholder={`${p.name}へ寄せ書き`} placeholderTextColor="#b4b4bb" style={s.input}
-              onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onSubmitEditing={send} returnKeyType="send" maxLength={80} />
-            <Pressable style={s.stamp} onPress={() => { fx.tap(); setStamp(STAMPS[(STAMPS.indexOf(stamp) + 1) % STAMPS.length]); }}
-              accessibilityRole="button" accessibilityLabel={`スタンプを変える（いまは${stamp}）`}>
-              <Text style={{ fontSize: 20 }}>{stamp}</Text>
-            </Pressable>
-          </View>
-          <Pressable style={s.send} onPress={send} accessibilityRole="button"><Text style={{ color: '#111', fontWeight: '800', fontSize: 15 }}>{n === 0 ? '送る' : '予約'}</Text></Pressable>
-        </View>
-      )}
+      <Pressable style={s.send} accessibilityRole="button" onPress={() => { fx.tap(); onClose(); nav.open({ kind: 'wish', id: p.id }); }}>
+        <Text style={{ color: '#111', fontWeight: '800', fontSize: 16 }}>{sent ? '書いた寄せ書きを見る' : '寄せ書きを書く'}</Text>
+      </Pressable>
     </Frame>
   );
 }
@@ -218,11 +143,5 @@ const s = StyleSheet.create({
   date: { position: 'absolute', left: 12, bottom: 10, color: '#fff', fontSize: 16, fontWeight: '800', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
   birth: { color: '#fff', fontSize: 128, lineHeight: 140, fontWeight: '900', letterSpacing: -6, paddingHorizontal: 20, paddingBottom: 8 },
   big: { color: '#fff', fontSize: 40, lineHeight: 50, fontWeight: '900' },
-  field: { flex: 1, height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: '#29292e' },
-  // 16より小さいと、iPhoneのSafariが書くときに画面を拡大する
-  input: { flex: 1, minWidth: 0, height: 52, paddingLeft: 18, color: '#fff', fontSize: 16 },
-  stamp: { width: 48, height: 52, alignItems: 'center', justifyContent: 'center' },
-  send: { height: 52, paddingHorizontal: 24, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  thumb: { width: 54, height: 72, borderRadius: 11, borderWidth: 2, borderColor: 'transparent', padding: 1 },
-  done: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#29292e' },
+  send: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
 });

@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DemoProvider, isParty, useStore } from './src/store';
+import { DemoProvider, isMyDay, useStore } from './src/store';
 import { LIVE } from './src/live/supabase';
 import { LiveProvider } from './src/live/LiveProvider';
 import { onNearTap } from './src/live/near';
@@ -23,6 +23,7 @@ import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
 import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
+import WishScreen from './src/screens/WishScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
@@ -92,12 +93,13 @@ function Root() {
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
+              {page.kind === 'wish' && <WishScreen id={page.id} />}
               {page.kind === 'near' && <NearScreen />}
               {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} neon={dark} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote' || page.kind === 'wish')) && <TabBar shoot={!page} neon={dark} />}
         {LIVE && <OpenedInvite />}
         {LIVE && !linkOpen && !shareId && <IncomingCall />}
         {toast && <Toast text={toast} neon={dark} />}
@@ -124,7 +126,7 @@ function RemoteFromSky({ id }: { id: string }) {
 function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
-  const { wall, button } = isParty(useStore()) ? BIRTHDAY : seasonOf(today());
+  const { wall, button } = isMyDay(useStore()) ? BIRTHDAY : seasonOf(today());
   const item = (t: Tab) => {
     const on = tab === t;
     return (

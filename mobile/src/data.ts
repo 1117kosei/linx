@@ -21,10 +21,12 @@ export type Friend = {
 export type Shape = 'heart' | 'star' | 'birth';
 
 /** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
+/** 寄せ書きに添えられる写真の枚数と、言葉の長さの上限（サーバーの add_wish と同じ） */
+export const WISH_SHOTS = 6, WISH_TEXT = 200;
 export type Wish = {
   id: string; from: string; stamp: string; text: string; at?: number;
-  /** 添えた思い出の写真（ふたりで撮ったもの）と、何日前に撮ったか。誕生日の本人と、書いた人にだけ見える */
-  photo?: Photo; dayOffset?: number;
+  /** 添えた思い出の写真（ふたりで撮ったもの）。誕生日の本人と、書いた人にだけ見える */
+  shots?: LinkRecord[];
 };
 
 /** 誕生日の数字の反応。x, y=写真の左上を0、右下を1とした場所。month, day=友達でない人から届いたとき用 */
@@ -238,8 +240,8 @@ export function makeSeed(party = false) {
     const say: [string, string, string][] = [['yui_yui', '🎂', '誕生日おめでとう！今年もいっぱいカフェ行こうね'], ['haruto.k', '🎉', 'おめでとう！最高の1年に'], ['mio.mio', '💐', '生まれてきてくれてありがとう'],
       ['ren_r', '🎶', 'HBD！歌うね'], ['sota88', '🎁', 'ラーメンおごるわ'], ['hinata.h', '✨', 'また猫に会いにきて']];
     wishes.me = say.map(([from, stamp, text], i) => {
-      const shot = links.find((l) => l.with === from);
-      return { ...W(from, stamp, text), ...(shot && i < 4 ? { photo: CP([1, 4, 8, 2][i], 2), dayOffset: shot.dayOffset } : {}) };
+      const mine = links.filter((l) => l.with === from).slice(0, [3, 2, 1, 1, 0, 0][i]);
+      return { ...W(from, stamp, text), shots: mine.map((l, k) => ({ ...l, photo: CP([1, 4, 8, 2, 7, 0][(i + k * 2) % 6], 2) })) };
     });
   }
   return { friends, links, posts, annivs, chats, groups, wishes };
