@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -14,8 +14,13 @@ import { invited, outsideUrl } from '../live/invite';
 import { Agree } from '../components/Rules';
 import { AppleLogin } from '../components/AppleLogin';
 import { goGoogle, googleError, googleOn, inApp } from '../live/google';
+import { resetter, sendCode } from '../live/reset';
 
 const RED = '#d92d3a';
+const EMAIL = /^\S+@\S+\.\S+$/;
+const RETRY = 'うまくいきませんでした。電波のいいところでもう一度ためしてください';
+const WAIT = '少し時間をおいて、もう一度ためしてください';
+const WEAK = 'もう少し長くて推測されにくいパスワードにしてください';
 
 export function WaitScreen({ failed, onRetry }: { failed?: boolean; onRetry?: () => void }) {
   return (
@@ -92,16 +97,95 @@ function GoogleLogin({ onError }: { onError: (s: string) => void }) {
   );
 }
 
+const TextLink = ({ onPress, disabled, children }: { onPress: () => void; disabled?: boolean; children: string }) => (
+  <Pressable onPress={() => { fx.tap(); onPress(); }} disabled={disabled} hitSlop={6} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button"><Sub>{children}</Sub></Pressable>
+);
+
+/** 送り直せるようになるまでの秒数（サーバーも、同じ人へは60秒に1回しか送らない） */
+const AGAIN = 60;
+
+/** パスワードを忘れた: メールに番号を送る → 番号と新しいパスワードを入れる → そのままログイン */
+function ForgotScreen({ email, setEmail, onBack }: { email: string; setEmail: (s: string) => void; onBack: () => void }) {
+  const [sent, setSent] = useState(false);
+  const [left, setLeft] = useState(0);
+  const [code, setCode] = useState('');
+  const [pass, setPass] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const reset = useRef(resetter()).current;
+  const to = email.trim();
+  const ok = sent ? /^\d{6,10}$/.test(code) && pass.length >= 8 && again === pass : EMAIL.test(to);
+  const differs = !!again && !pass.startsWith(again);
+  useEffect(() => {
+    if (!left) return;
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+
+  const run = async (job: () => Promise<void>) => {
+    if (busy) return;
+    fx.tap();
+    setBusy(true);
+    setErr('');
+    await job().catch(() => setErr(RETRY));
+    setBusy(false);
+  };
+  const send = () => run(async () => {
+    const error = await sendCode(to);
+    if (error) { setErr(error.status === 429 ? WAIT : RETRY); return; }
+    setCode('');
+    setSent(true);
+    setLeft(AGAIN);
+  });
+  // うまくいくとログインした画面に切りかわる
+  const save = () => run(async () => {
+    const error = await reset(to, code, pass);
+    if (error) setErr(error.code === 'otp_expired' ? '番号が違うか、時間が切れています。いちばん新しいメールの番号を入れてください' : error.code === 'weak_password' ? WEAK : error.status === 429 ? WAIT : RETRY);
+  });
+  const go = () => { if (ok) (sent ? save : send)(); };
+
+  return (
+    <Frame title={sent ? 'メールを見てください' : 'パスワードを忘れたとき'}
+      sub={sent ? `${to} が登録されていれば、番号が届きます。届かないときは、迷惑メールも見てください` : '登録したメールアドレスに、番号を送ります'}>
+      {sent ? (
+        <>
+          <Field label="メールの番号">
+            <Input value={code} onChangeText={(t) => setCode(t.normalize('NFKC').replace(/\D/g, ''))} maxLength={12} placeholder="届いた番号" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" />
+          </Field>
+          <Field label="新しいパスワード">
+            <Input value={pass} onChangeText={setPass} secureTextEntry placeholder="8文字以上" autoCapitalize="none" autoComplete="new-password" onSubmitEditing={go} />
+          </Field>
+          <Field label="新しいパスワード（もう一度）">
+            <Input value={again} onChangeText={setAgain} secureTextEntry placeholder="同じパスワードを入れてください" autoCapitalize="none" autoComplete="new-password" onSubmitEditing={go} />
+            {differs && <Sub style={{ color: RED }}>上のパスワードと違います</Sub>}
+          </Field>
+        </>
+      ) : (
+        <Field label="メールアドレス">
+          <Input value={email} onChangeText={setEmail} placeholder="name@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" onSubmitEditing={go} />
+        </Field>
+      )}
+      {err ? <Text style={{ color: RED, lineHeight: 20 }} accessibilityRole="alert">{err}</Text> : null}
+      <Button size="lg" disabled={!ok || busy} onPress={go}><UIText>{busy ? '少し待ってね…' : sent ? 'パスワードを変えて入る' : '番号を送る'}</UIText></Button>
+      {sent && <TextLink disabled={busy || left > 0} onPress={send}>{left ? `番号をもう一度送る（あと${left}秒）` : '番号をもう一度送る'}</TextLink>}
+      <Pressable onPress={() => { fx.tap(); if (sent) { setSent(false); setErr(''); } else onBack(); }} disabled={busy} hitSlop={10} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button">
+        <Text style={{ color: C.ink, fontWeight: '700' }}>{sent ? 'メールアドレスを直す' : 'ログインにもどる'}</Text>
+      </Pressable>
+    </Frame>
+  );
+}
+
 /** 新しく始める / ログイン */
 export function AuthScreen() {
-  const [mode, setMode] = useState<'new' | 'login'>('new');
+  const [mode, setMode] = useState<'new' | 'login' | 'forgot'>('new');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(googleError);
   const isNew = mode === 'new';
-  const ok = /^\S+@\S+\.\S+$/.test(email.trim()) && pass.length >= 8 && (!isNew || again === pass);
+  const ok = EMAIL.test(email.trim()) && pass.length >= 8 && (!isNew || again === pass);
   // 打っている途中では出さず、違う文字になったところで知らせる
   const differs = !!again && !pass.startsWith(again);
 
@@ -116,15 +200,16 @@ export function AuthScreen() {
     if (error) {
       setErr(error.code === 'user_already_exists' ? 'このメールアドレスはもう登録されています。「ログイン」から入ってください'
         : error.code === 'invalid_credentials' ? 'メールアドレスかパスワードが違います'
-          : error.code === 'weak_password' ? 'もう少し長くて推測されにくいパスワードにしてください'
+          : error.code === 'weak_password' ? WEAK
             : error.code === 'email_address_invalid' ? 'このメールアドレスは使えません'
-              : error.status === 429 ? '少し時間をおいて、もう一度ためしてください'
-                : 'うまくいきませんでした。電波のいいところでもう一度ためしてください');
+              : error.status === 429 ? WAIT
+                : RETRY);
     } else if (!data.session) {
       setErr('いまは登録を受けつけていません。Linxを教えてくれた人に知らせてください');
     }
   };
 
+  if (mode === 'forgot') return <ForgotScreen email={email} setEmail={setEmail} onBack={() => setMode('login')} />;
   return (
     <Frame title={isNew ? '会った日を、\nいっしょに残そう' : 'おかえりなさい'}
       sub={isNew ? (invited() ? '友達から招待が届いています。アカウントを作ると友達申請を送れます' : '友達とつながって、いっしょに撮るためのアカウントを作ります') : '登録したメールアドレスで入れます'}>
@@ -139,12 +224,13 @@ export function AuthScreen() {
       {isNew && (
         <Field label="パスワード（もう一度）">
           <Input value={again} onChangeText={setAgain} secureTextEntry placeholder="同じパスワードを入れてください" autoCapitalize="none" autoComplete="new-password" onSubmitEditing={go} />
-          <Sub style={{ color: differs ? RED : C.muted }}>{differs ? '上のパスワードと違います' : 'パスワードの再設定はまだできないので、忘れないようにしてください'}</Sub>
+          <Sub style={{ color: differs ? RED : C.muted }}>{differs ? '上のパスワードと違います' : '忘れたときは上のメールアドレスに番号を送るので、届くものにしてください'}</Sub>
         </Field>
       )}
       {err ? <Text style={{ color: RED, lineHeight: 20 }} accessibilityRole="alert">{err}</Text> : null}
       {isNew && <Agree />}
       <Button size="lg" disabled={!ok || busy} onPress={go}><UIText>{busy ? '少し待ってね…' : isNew ? 'アカウントを作る' : 'ログイン'}</UIText></Button>
+      {!isNew && <TextLink onPress={() => { setErr(''); setPass(''); setMode('forgot'); }}>パスワードを忘れた</TextLink>}
       <Pressable onPress={() => { fx.tap(); setErr(''); setAgain(''); setMode(isNew ? 'login' : 'new'); }} hitSlop={10} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button">
         <Text style={{ color: C.ink, fontWeight: '700' }}>{isNew ? 'もうアカウントがある人はログイン' : '新しくアカウントを作る'}</Text>
       </Pressable>
