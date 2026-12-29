@@ -1,0 +1,33 @@
+-- 寄せ書きに添えた写真が、誕生日の本人と書いた人だけに届くかを確かめる。最後に全部取り消すので、データは残らない。
+-- 使い方: 全部の migrations を流したテスト用サーバーで psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/wish.sql
+\set QUIET on
+begin;
+create function pg_temp.ok(name text, good boolean) returns void language plpgsql as $$
+begin if good is not true then raise exception 'NG  %', name; end if; raise notice 'ok  %', name; end $$;
+create function pg_temp.u(n int) returns uuid language sql as $$ select ('00000000-0000-4000-8000-00000000001' || n)::uuid $$;
+create function pg_temp.be(n int) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(n), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true); select $$;
+create function pg_temp.fails(q text) returns text language plpgsql as $$ begin execute q; return null; exception when others then return sqlerrm; end $$;
+create function pg_temp.post(n int) returns uuid language sql as $$ select ('00000000-0000-4000-8000-0000000000f' || n)::uuid $$;
+create function pg_temp.got(n int) returns jsonb language plpgsql as $$ begin perform pg_temp.be(n); return public.linx_state() -> 'wishes'; end $$;
+create function pg_temp.wish(n int, too int, post uuid) returns text language plpgsql as $$ begin perform pg_temp.be(n);
+  return pg_temp.fails(format('select public.add_wish(%L, %L, %L, %L)', pg_temp.u(too), '🎂', 'おめでとう', post)); end $$;
+
+-- 1は今日が誕生日。2と3は1の友達、4は2だけの友達。投稿1は1と2、投稿2は2と3が写っている
+insert into auth.users (id, email) select pg_temp.u(n), 'wish' || n || '@example.com' from generate_series(1, 4) n;
+select pg_temp.be(n), public.create_profile('ひと' || n, 'wish_test_' || n, extract(month from app.today() + (n - 1) * 40)::int, extract(day from app.today() + (n - 1) * 40)::int, '#12B886') from generate_series(1, 4) n;
+select app.befriend(pg_temp.u(a), pg_temp.u(b)) from (values (1, 2), (1, 3), (2, 3), (2, 4)) t(a, b);
+insert into app.posts (id) select pg_temp.post(n) from generate_series(1, 2) n;
+insert into app.post_people (post_id, user_id, pos, photo) select pg_temp.post(p), pg_temp.u(n), n, 'link/test/' || p || n || '.jpg' from (values (1, 1), (1, 2), (2, 2), (2, 3)) t(p, n);
+
+select pg_temp.ok('相手が写っていない写真は添えられない', pg_temp.wish(2, 1, pg_temp.post(2)) = 'not_found');
+select pg_temp.ok('自分が写っていない写真は添えられない', pg_temp.wish(3, 1, pg_temp.post(1)) = 'not_found');
+select pg_temp.ok('友達でない人には送れない', pg_temp.wish(4, 1, null) = 'not_friends');
+select pg_temp.ok('ふたりの写真は添えられる', pg_temp.wish(2, 1, pg_temp.post(1)) is null);
+select pg_temp.be(3), public.add_wish(pg_temp.u(1), '🎉', '前の版からでも送れる');
+select pg_temp.ok('本人に写真が届く', pg_temp.got(1) @> format('[{"from": "%s", "post": "%s"}]', pg_temp.u(2), pg_temp.post(1))::jsonb and jsonb_array_length(pg_temp.got(1)) = 2);
+select pg_temp.ok('書いた人にも見える', pg_temp.got(2) @> format('[{"from": "%s", "post": "%s"}]', pg_temp.u(2), pg_temp.post(1))::jsonb);
+select pg_temp.ok('ほかの友達には言葉だけ', pg_temp.got(3) @> format('[{"from": "%s", "post": null}]', pg_temp.u(2))::jsonb);
+delete from app.posts where id = pg_temp.post(1);
+select pg_temp.ok('写真が消えても、言葉は残る', pg_temp.got(1) @> format('[{"from": "%s", "post": null}]', pg_temp.u(2))::jsonb);
+rollback;

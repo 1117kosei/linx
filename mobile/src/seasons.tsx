@@ -86,6 +86,12 @@ export const PLAIN: Season = {
   id: 'plain', left: '#FF3DB8', right: '#2FD9FF', button: '#B26BFF', wall: '#0C0A14', pattern: brick('#0B0911', '#1B1826', '#211D2E'), glow: '#9B5CFF',
 };
 
+/** 誕生日の日は、ろうそくの明かりだけの暗い部屋（イベントの時期でも、こちらが先） */
+export const BIRTHDAY: Season = {
+  id: 'birthday', left: '#FFA24D', right: '#FF7A3D', button: '#FF8A3D', wall: '#090504', glow: '#FF7A2E',
+  pattern: (id) => <Pattern id={id} width={40} height={40} patternUnits="userSpaceOnUse"><Rect width={40} height={40} fill="#090504" /></Pattern>,
+};
+
 export const SEASONS: Season[] = [
   {
     id: 'newyear', from: [1, 1], to: [1, 3], left: '#FF4438', right: '#FFC23D', button: '#FF4438', wall: '#160606', pattern: waves, glow: '#FF4438',

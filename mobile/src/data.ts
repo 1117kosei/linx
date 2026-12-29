@@ -21,7 +21,11 @@ export type Friend = {
 export type Shape = 'heart' | 'star' | 'birth';
 
 /** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
-export type Wish = { id: string; from: string; stamp: string; text: string; at?: number };
+export type Wish = {
+  id: string; from: string; stamp: string; text: string; at?: number;
+  /** 添えた思い出の写真（ふたりで撮ったもの）と、何日前に撮ったか。誕生日の本人と、書いた人にだけ見える */
+  photo?: Photo; dayOffset?: number;
+};
 
 /** 誕生日の数字の反応。x, y=写真の左上を0、右下を1とした場所。month, day=友達でない人から届いたとき用 */
 export type Reaction = { who: string; shape: Shape; x?: number; y?: number; month?: number; day?: number; at?: number };
@@ -149,7 +153,8 @@ const PAST_TITLES = ['深夜のファミレス', 'フィルム現像しに行っ
 
 export const ME: Friend = { id: 'me', name: 'あなた', handle: 'you', color: '#7D92FF', month: 4, day: 12, close: false };
 
-export function makeSeed() {
+/** party=自分の誕生日が今日（デモ版の画面を確かめるとき） */
+export function makeSeed(party = false) {
   const names: [string, string, boolean][] = [
     ['ゆい', 'yui_yui', true], ['はると', 'haruto.k', true], ['みお', 'mio.mio', true], ['れん', 'ren_r', true],
     ['そうた', 'sota88', true], ['さくら', 'sakura_0412', false], ['ひなた', 'hinata.h', false], ['かいと', 'kaito_k', false],
@@ -229,5 +234,13 @@ export function makeSeed() {
       W('mio.mio', '💐', 'おめでとう〜！今度写真撮らせて📷'), W('sota88', '🎁', 'おめでとう！ラーメン奢るわ')],
     riku_r: [W('ren_r', '🎶', 'HBD！歌うね🎸'), W('hinata.h', '✨', 'りくおめでとう！')],
   };
+  if (party) {
+    const say: [string, string, string][] = [['yui_yui', '🎂', '誕生日おめでとう！今年もいっぱいカフェ行こうね'], ['haruto.k', '🎉', 'おめでとう！最高の1年に'], ['mio.mio', '💐', '生まれてきてくれてありがとう'],
+      ['ren_r', '🎶', 'HBD！歌うね'], ['sota88', '🎁', 'ラーメンおごるわ'], ['hinata.h', '✨', 'また猫に会いにきて']];
+    wishes.me = say.map(([from, stamp, text], i) => {
+      const shot = links.find((l) => l.with === from);
+      return { ...W(from, stamp, text), ...(shot && i < 4 ? { photo: CP([1, 4, 8, 2][i], 2), dayOffset: shot.dayOffset } : {}) };
+    });
+  }
   return { friends, links, posts, annivs, chats, groups, wishes };
 }

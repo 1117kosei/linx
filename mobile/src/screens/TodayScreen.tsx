@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg from 'react-native-svg';
-import { useStore } from '../store';
+import { photosWith, useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { agoText, daysUntil, Friend, Photo, Post, onToday, shortDate, today } from '../data';
+import { agoText, daysUntil, Friend, Photo, Post, Wish, onToday, shortDate, today } from '../data';
 import { Avatar, Logo, Sub, Together } from '../components/ui';
 import { BirthButton, BirthReact, birthOf, useBirthHidden } from '../components/BirthReact';
 import { DayNumber } from '../components/DayNumber';
@@ -13,14 +13,16 @@ import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
 import { DeletePost } from '../components/DeletePost';
 import { AddFriendGlyph, BellGlyph } from '../components/IconBtn';
 import { NeonNumber, NeonTogether, NeonWall, SeasonArt, SeasonFall } from '../components/Neon';
-import { seasonOf } from '../seasons';
+import { BIRTHDAY, seasonOf } from '../seasons';
 import { LookProvider, PAPER, useLook, useNeonLook } from '../look';
 import { useNav } from '../nav';
 import { Button } from '../components/nativecn/Button';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { Sheet, SheetTitle } from '../components/nativecn/Sheet';
-import { BirthdayStory } from './BirthdayStory';
+import { BirthdayNumber } from '../components/BirthdayNumber';
+import { micGranted, useBlow } from '../blow';
+import { BirthdayStory, GiftStory } from './BirthdayStory';
 import { RemoteMark } from './RemoteLink';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -44,6 +46,27 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const people = [...stars, ...soon];
   // 開いた時点の並びを覚えておく（送って上から消えても、ストーリーの途中で順番がずれないように）
   const [story, setStoryState] = useState<{ list: typeof people; i: number } | null>(null);
+  const [side, setSide] = useState<Side>('front');
+  // 誕生日の日は、表の数字が風船（割るとストーリー）、裏の数字がろうそく（寄せ書きを書いた人の数だけ火がつく）になる
+  const born = st.friends.filter((f) => daysUntil(f.month, f.day) === 0);
+  const mineToday = !!st.me.month && daysUntil(st.me.month, st.me.day) === 0;
+  const party = mineToday || born.length > 0;
+  const writers = [...new Set((mineToday ? ['me'] : born.map((f) => f.id)).flatMap((id) => (st.wishes[id] || []).map((w) => w.from)))];
+  const [gifts, setGifts] = useState(false);
+  const popped = () => {
+    if (!mineToday) { setStoryState({ list: born, i: Math.max(0, born.findIndex((f) => !wrote(f.id))) }); return; }
+    if (st.wishes.me?.length) setGifts(true); else st.show('友達から寄せ書きが届くと、風船の中に入ります');
+  };
+  // ろうそくを消せるのは本人だけ。消したことは、その日の間スマホに覚えておく
+  const stamp = `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}`;
+  const [out, setOutState] = useState(() => localStorage.getItem('linx.blown') === stamp);
+  const setOut = (v: boolean) => { fx.pop(); setOutState(v); setWind(0); if (v) localStorage.setItem('linx.blown', stamp); else localStorage.removeItem('linx.blown'); };
+  const [mic, setMic] = useState(false);
+  const [wind, setWind] = useState(0);
+  const front = covered || !!story || gifts;
+  const canBlow = mineToday && side === 'back' && !front && !out && writers.length > 0;
+  useEffect(() => { if (canBlow) micGranted().then((ok) => { if (ok) setMic(true); }).catch(() => {}); else { setMic(false); setWind(0); } }, [canBlow]);
+  useBlow(canBlow && mic, { onWind: setWind, onBlown: () => setOut(true), onFail: () => { setMic(false); st.show('マイクが使えないので、ろうそくを押して消してください'); } });
   const setStory = (i: number) => { fx.tap(); setStoryState({ list: people, i }); };
 
   // 昼12時までは、昨日の写真も今日の写真の下に続く
@@ -52,10 +75,13 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const mine = posts.find((p) => p.from === 'me' && p.dayOffset === 0);
   const own = mine && (mine.photo.kind === 'composite' ? mine.photo.parts[0] : mine.photo);
   // 裏はいつでも見られる。内カメで撮っていない写真は、裏でも外カメの写真を出す
-  const [side, setSide] = useState<Side>('front');
-  const neonLook = useNeonLook(side === 'back', seasonOf(t));
+  const neonLook = useNeonLook(side === 'back', party ? BIRTHDAY : seasonOf(t));
   useEffect(() => { onNeon(side === 'back'); return () => onNeon(false); }, [side, onNeon]);
   const ownBack = mine?.back && (mine.back.kind === 'composite' ? mine.back.parts[0] : mine.back);
+  // 風船に映すのは、いっしょに撮った新しい写真（なければその人の写真、それもなければ色）
+  const star = mineToday ? undefined : born[0];
+  const shine: Photo[] = !party ? [] : star ? [...photosWith(st, star.id).slice(0, 1).map((x) => x.photo!), ...(star.photo ? [{ kind: 'uri', uri: star.photo } as Photo] : [])]
+    : [...(st.wishes.me ?? []).flatMap((w) => (w.photo ? [w.photo] : [])).slice(0, 1), ...(st.me.photo ? [{ kind: 'uri', uri: st.me.photo } as Photo] : [])];
   const flip = useRef<FlipHandle>(null);
   const [knows, setKnows] = useState(() => localStorage.getItem('linx.flipped') === '1'); // 1回でも裏返したことがある
   const lists = { front: useRef<React.ComponentRef<typeof ScrollView>>(null), back: useRef<React.ComponentRef<typeof ScrollView>>(null) };
@@ -131,7 +157,14 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
           onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; scroll.setValue(scrollY.current); }}>
           {on === 'back' && <SeasonArt top={46} />}
           <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-            {on === 'back' ? <NeonNumber day={t.getDate()} photo={ownBack ?? own} onPress={pressDay} label={label} />
+            {party ? (
+              <BirthdayNumber kind={on === 'back' ? 'candle' : 'balloon'} day={t.getDate()} photos={shine} color={born[0]?.color ?? st.me.color} lit={writers.length} out={mineToday && out} wind={wind}
+                active={on === side && !front}
+                label={on === 'front' ? `${date}。誕生日の風船。押すと割れて、${mineToday ? '届いた寄せ書き' : 'お祝いのストーリー'}が出ます` : `${date}。${writers.length}人が火をつけたろうそく。押すと${mineToday ? (out ? 'もう一度つきます' : '消えます') : '寄せ書きを書けます'}`}
+                onPress={on === 'front' || !mineToday ? popped : () => { if (writers.length) setOut(!out); }}>
+                {on === 'back' ? <NeonNumber day={t.getDate()} onPress={() => {}} label="" /> : <DayNumber day={t.getDate()} hold={false} onPress={() => {}} label="" />}
+              </BirthdayNumber>
+            ) : on === 'back' ? <NeonNumber day={t.getDate()} photo={ownBack ?? own} onPress={pressDay} label={label} />
               : <DayNumber day={t.getDate()} photo={own} hold={covered} onPress={pressDay} label={label} />}
             {/* 日付の下: 曜日と、誕生日の人（今日・明日・明後日だけ）。押すと寄せ書きのストーリー */}
             <View style={{ paddingTop: 20, paddingBottom: look.neon?.season.tops ? 38 : 22 }}>
@@ -141,12 +174,20 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
                   <Text style={b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
                 </Pressable>
               </View>
-              {stars.length > 0 && (
-                <BirthdayRow names={st.names(stars.map((f) => f.id))} when="今日" action="寄せ書き" onPress={() => setStory(0)} />
+              {mineToday && (
+                <BirthdayRow names="あなた" note={on === 'front' ? '今日が誕生日。風船を割ってみて' : out ? '寄せ書きがひらきました' : mic ? '画面に息を吹きかけて' : `${writers.length}人が火をつけた`}
+                  action={!writers.length ? '' : on === 'front' ? '割る' : out ? 'もう一度' : mic ? '' : '息で消す'}
+                  onPress={() => { if (on === 'front') popped(); else if (out) setOut(false); else if (writers.length) { fx.tap(); setMic(true); } }} />
+              )}
+              {on === 'back' && !mineToday && born.length > 0 ? (
+                <BirthdayRow names={st.names(born.map((f) => f.id))} note={writers.length ? `${writers.length}人が火をつけた` : '今日が誕生日'} action={stars.length ? '火をつける' : ''} onPress={popped} />
+              ) : stars.length > 0 && (
+                <BirthdayRow names={st.names(stars.map((f) => f.id))} note="今日が誕生日" action="寄せ書き" onPress={() => setStory(0)} />
               )}
               {soon.map((f) => (
-                <BirthdayRow key={f.id} names={f.name} when={daysUntil(f.month, f.day) === 1 ? '明日' : '明後日'} action="予約" onPress={() => setStory(people.indexOf(f))} />
+                <BirthdayRow key={f.id} names={f.name} note={`${daysUntil(f.month, f.day) === 1 ? '明日' : '明後日'}が誕生日`} action="予約" onPress={() => setStory(people.indexOf(f))} />
               ))}
+              {on === 'back' && mineToday && out && <Opened wishes={st.wishes.me ?? []} />}
             </View>
           </View>
           {posts.map((p) => <PostCard key={p.id} post={p} photo={on === 'back' ? p.back ?? p.photo : p.photo} hint={p.id === hintId} />)}
@@ -171,6 +212,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
       <BirthdayStory people={story?.list ?? people} start={story ? story.i : null} onClose={() => setStoryState(null)} />
+      <GiftStory open={gifts} onClose={() => setGifts(false)} />
       <Sheet open={ownOpen && !!own} onClose={() => setOwnOpen(false)}>
         <SheetTitle>{mine?.title || 'きょうの投稿'}</SheetTitle>
         {own && <Together photo={side === 'back' ? ownBack ?? own : own} style={{ width: '88%', alignSelf: 'center', borderRadius: 14 }} />}
@@ -180,15 +222,36 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   );
 }
 
-function BirthdayRow({ names, when, action, onPress }: { names: string; when: string; action: string; onPress: () => void }) {
+/** ろうそくを消すとひらく、みんなの寄せ書き。煙が上がってから、1つずつ出る */
+function Opened({ wishes }: { wishes: Wish[] }) {
+  const st = useStore();
+  const { ink, muted } = useLook();
+  const show = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const a = Animated.timing(show, { toValue: 1, duration: 1800, delay: 1100, useNativeDriver: true }); a.start(); return () => a.stop(); }, [show]);
+  return (
+    <View style={{ gap: 14, paddingTop: 16 }}>
+      {wishes.map((w, i) => {
+        const from = (i / wishes.length) * 0.6;
+        return (
+          <Animated.View key={w.id} style={{ opacity: show.interpolate({ inputRange: [from, from + 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: show.interpolate({ inputRange: [from, from + 0.4], outputRange: [12, 0], extrapolate: 'clamp' }) }] }}>
+            <Text style={[s.sub, { color: muted }]}>{st.friend(w.from)?.name}</Text>
+            <Text style={[s.b, { color: ink, fontSize: 17, lineHeight: 25 }]}>{w.text} {w.stamp}</Text>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+function BirthdayRow({ names, note, action, onPress }: { names: string; note: string; action: string; onPress: () => void }) {
   const { ink, muted } = useLook();
   const b = [s.b, { color: ink }];
   return (
     <Pressable style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]} onPress={onPress} hitSlop={{ left: 20, right: 20 }} accessibilityRole="button"
-      accessibilityLabel={`${when}は${names}の誕生日。押すと寄せ書きを${action === '予約' ? '予約' : '送れます'}`}>
+      accessibilityLabel={`${names}。${note}。${action}`}>
       <Text style={[b, { flexShrink: 1 }]} numberOfLines={1}>{names}</Text>
-      <Text style={[s.sub, { flex: 1, color: muted }]}>{when}が誕生日</Text>
-      <Text style={b}>{action}</Text>
+      <Text style={[s.sub, { flex: 1, color: muted }]}>{note}</Text>
+      {action ? <Text style={b}>{action}</Text> : null}
     </Pressable>
   );
 }

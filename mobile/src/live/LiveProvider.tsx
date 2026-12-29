@@ -21,7 +21,7 @@ type State = {
   posts: { id: string; at: string; people: { id: string; photo: string | null; back: string | null; locked?: boolean; title: string; gone: boolean }[];
     reactions: { who: string | null; shape: Shape; at: string; x?: number | null; y?: number | null; month?: number; day?: number }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
-  wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
+  wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string; post?: string | null }[];
   annivs: (Omit<Anniversary, 'who'> & { who: string })[];
 };
 /** 遠隔リンクのこと（supabase/migrations の remote_state） */
@@ -211,7 +211,11 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       (chats[m.from === myId ? m.to : m.from] ??= []).unshift({ id: m.id, from: id(m.from), text: m.text });
     });
     const wishes: Record<string, Wish[]> = {};
-    state.wishes.forEach((w) => (wishes[id(w.to)] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at) }));
+    // 添えた写真は、本人と書いた人にだけ届く。どちらも写っている投稿なので、posts の中にある
+    state.wishes.forEach((w) => {
+      const shot = w.post ? posts.find((p) => p.id === w.post) : undefined;
+      (wishes[id(w.to)] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at), photo: shot?.photo, dayOffset: shot?.dayOffset });
+    });
     const requests = state.requests.map((r) => ({ ...toFriend(r), at: Date.parse(r.at) }));
     const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...far.missed.map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)), ...pokes.got.map((k) => Date.parse(k.at)),
       ...posts.filter((p) => p.from === 'me').flatMap((p) => [...p.reactions, ...(p.comments ?? [])].filter((x) => x.who !== 'me').map((x) => x.at ?? 0)));
@@ -324,7 +328,10 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       await refresh();
     },
     setPokeRest: (on) => { setPokes((k) => ({ ...k, rest: on })); send('poke_rest', { p_on: on }); },
-    addWish: (to, stamp, text) => { send('add_wish', { p_to: to, p_stamp: stamp, p_text: text }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now() }, ...s.wishes] })); },
+    addWish: (to, stamp, text, shot) => {
+      const post = shot?.postId;
+      send('add_wish', { p_to: to, p_stamp: stamp, p_text: text, ...(post && { p_post: post }) }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now(), post }, ...s.wishes] }));
+    },
     addAnniversary: (a) => { send('add_anniv', { p_title: a.title, p_month: a.month, p_day: a.day, p_emoji: a.emoji }, (s) => ({ ...s, annivs: [...s.annivs, { ...a, id: uid(), who: myId }] })); },
     notifSeen: data.newest <= seenAt,
     setNotifSeen: () => { localStorage.setItem('linx.seenAt', String(Date.now())); setSeenAt(Math.max(Date.now(), data.newest)); },

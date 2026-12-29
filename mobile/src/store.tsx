@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, today, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** つつけない理由: 今日もうつついた・相手が今日もう撮った・相手がつつかれ休み・夜（0〜7時） */
@@ -33,7 +33,8 @@ export type Store = {
   skyBg: string | null;
   setSkyBg: (uri: string | null) => void;
   togglePin: (key: string) => boolean;
-  addWish: (to: string, stamp: string, text: string) => void;
+  /** 寄せ書きを送る。shot=添える写真（その人といっしょに撮ったもの） */
+  addWish: (to: string, stamp: string, text: string, shot?: LinkRecord) => void;
   friend: (id: string) => Friend | undefined;
   history: (id: string) => LinkRecord[];
   names: (ids: string[]) => string;
@@ -85,7 +86,9 @@ export const REMOTE_UNLOCK = 1;
 export const Ctx = createContext<Store | null>(null);
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const seed = useMemo(makeSeed, []);
+  // デモ版をアドレスの最後に #birthday を付けて開くと、今日が自分の誕生日になる
+  const party = useMemo(() => (globalThis as { location?: { hash?: string } }).location?.hash === '#birthday', []);
+  const seed = useMemo(() => makeSeed(party), [party]);
   const [friends, setFriends] = useState(seed.friends);
   const addFriend = useCallback((f: Friend) => setFriends((fs) => (fs.some((x) => x.id === f.id) ? fs : [...fs, f])), []);
   const [notifSeen, setNotifSeen] = useState(false);
@@ -108,7 +111,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [birthTaught, setBirthTaught] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [me, setMe] = useState<Friend>({ ...ME, bio: '写真と記念日が好き。会ったらリンクしよ' });
+  const [me, setMe] = useState<Friend>({ ...ME, ...(party && { month: today().getMonth() + 1, day: today().getDate() }), bio: '写真と記念日が好き。会ったらリンクしよ' });
   const updateMe = useCallback((p: Partial<Friend>) => setMe((m) => ({ ...m, ...p })), []);
   const friend = useCallback((id: string) => (id === 'me' ? me : friends.find((f) => f.id === id)), [friends, me]);
   const history = useCallback(
@@ -228,8 +231,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => { const { [id]: _, ...rest } = c; return rest; });
   }, []);
 
-  const addWish = useCallback((to: string, stamp: string, text: string) => {
-    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
+  const addWish = useCallback((to: string, stamp: string, text: string, shot?: LinkRecord) => {
+    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text, photo: shot?.photo, dayOffset: shot?.dayOffset }, ...(w[to] || [])] }));
   }, []);
 
   const seen = useMemo(() => lockBacks(posts), [posts]);
