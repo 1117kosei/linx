@@ -13,6 +13,7 @@ import { PageHead } from './MemoriesScreen';
 import { Hero, NameRow, Pin, PinTile } from './ProfileScreen';
 import { DAYS, HANDLE, HANDLE_HELP } from '../components/BirthdayPicker';
 import { BirthdayStory } from './BirthdayStory';
+import { ReportForm } from '../components/Report';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -61,7 +62,7 @@ export function EditProfileScreen() {
       await st.updateMe({ ...d, name: d.name.trim(), bio: (d.bio || '').trim() });
     } catch (e) {
       setBusy(false);
-      st.show((e as Error).message.includes('handle') ? 'そのIDはもう使われています' : '保存できませんでした。もう一度ためしてね');
+      st.show((e as Error).message === 'bad_words' ? 'その言葉は、名前や紹介文に使えません' : (e as Error).message.includes('handle') ? 'そのIDはもう使われています' : '保存できませんでした。もう一度ためしてね');
       return;
     }
     st.show('プロフィールを保存しました');
@@ -138,6 +139,7 @@ export function FriendProfileScreen({ id }: { id: string }) {
   const soon = () => st.show('この機能は準備中です');
 
   const [sure, setSure] = useState('');
+  const [bad, setBad] = useState(false); // 通報を書いているところ
   const live = st.live;
   const act = (t: string) => {
     if (!live || t === '制限する') { setMenu(false); st.show(`「${t}」は準備中です`); return; }
@@ -192,14 +194,17 @@ export function FriendProfileScreen({ id }: { id: string }) {
         )}
       </Sheet>
 
-      <Sheet open={menu} onClose={() => { setMenu(false); setSure(''); }}>
+      <Sheet open={menu} onClose={() => { setMenu(false); setSure(''); setBad(false); }}>
+        {bad ? <ReportForm kind="person" id={id} name={f.name} onClose={() => { setMenu(false); setBad(false); }} /> : <>
         <SheetTitle>{f.name}</SheetTitle>
         <SheetDescription>相手には通知されません</SheetDescription>
+        {live && <Button variant="outline" onPress={() => { fx.tap(); setBad(true); }}><UIText>通報する</UIText></Button>}
         {['制限する', '友達から削除', 'ブロック'].map((t) => (
           <Button key={t} variant="outline" onPress={() => act(t)}>
             <UIText className={t === 'ブロック' ? 'text-destructive' : ''}>{sure === t ? `もう一度押すと${t === 'ブロック' ? 'ブロックします' : '友達から外します'}` : t}</UIText>
           </Button>
         ))}
+        </>}
       </Sheet>
       <BirthdayStory people={[f as Friend]} start={story} onClose={() => setStory(null)} />
     </View>

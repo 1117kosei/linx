@@ -25,6 +25,7 @@ import { BirthdayNumber, type Frame } from '../components/BirthdayNumber';
 import { micGranted, useBlow } from '../blow';
 import { GiftStory } from './GiftStory';
 import { AlbumScatter } from '../components/AlbumScatter';
+import { ReportForm, ReportPost } from '../components/Report';
 import { RemoteMark } from './RemoteLink';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -289,6 +290,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
           {own && <Arrived post={post} />}
           <Comments post={post} />
+          {!own && st.live && <ReportPost post={post} color={look.muted} />}
           {own && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
               <DeletePost id={post.id} color={look.muted} />
@@ -375,6 +377,7 @@ function Comments({ post }: { post: Post }) {
   const st = useStore();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [bad, setBad] = useState<string | null>(null); // 通報するコメント
   const { muted } = useLook();
   const cs = post.comments || [];
   const who = (id: string) => (id === 'me' ? 'あなた' : st.friend(id)?.name ?? '');
@@ -390,7 +393,8 @@ function Comments({ post }: { post: Post }) {
       <Pressable onPress={() => { fx.tap(); setOpen(true); }} hitSlop={10} accessibilityLabel={`コメント${cs.length}件を見る・書く`}>
         <Text style={[s.sub, { color: muted }]}>コメント{cs.length || ''}</Text>
       </Pressable>
-      <Sheet open={open} onClose={() => setOpen(false)}>
+      <Sheet open={open} onClose={() => { setOpen(false); setBad(null); }}>
+        {bad ? <ReportForm kind="comment" id={bad} onClose={() => setBad(null)} /> : <>
         <SheetTitle>コメント</SheetTitle>
         <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
           {cs.length ? cs.map((c) => {
@@ -399,6 +403,7 @@ function Comments({ post }: { post: Post }) {
               <View key={c.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 {f ? <Avatar f={f} size={30} /> : <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.accent }} />}
                 <Text style={{ color: C.ink, flex: 1, lineHeight: 20 }}><Text style={{ fontWeight: '800' }}>{who(c.who)}</Text>  {c.text}</Text>
+                {st.live && c.who !== 'me' && <Pressable onPress={() => { fx.tap(); setBad(c.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${who(c.who)}のコメントを通報する`}><Text style={s.sub}>通報</Text></Pressable>}
               </View>
             );
           }) : <Sub>まだコメントはありません</Sub>}
@@ -408,6 +413,7 @@ function Comments({ post }: { post: Post }) {
             onSubmitEditing={send} returnKeyType="send" />
           <Button onPress={send} disabled={!text.trim()}><UIText>送る</UIText></Button>
         </View>
+        </>}
       </Sheet>
     </>
   );

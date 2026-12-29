@@ -29,6 +29,14 @@ export async function emptyTrash(force = false) {
   localStorage.removeItem(TRASH);
 }
 
+/** 写真のファイルを、置き場所から消す（アカウントを消すとき）。1枚でも残ったら失敗にする */
+export async function removeAll(names: string[]) {
+  for (let i = 0; i < names.length; i += 100) {
+    const { error } = await sb.storage.from('photos').remove(names.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
+
 /** 送る前に小さくする（1枚200KBくらい） */
 async function shrink(uri: string, width: number, ratio?: number) {
   let image = await ImageManipulator.manipulate(uri).renderAsync();

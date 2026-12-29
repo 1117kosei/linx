@@ -94,7 +94,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
       ok = true;
     } catch (e) {
       const m = (e as Error).message;
-      setMsg(m === 'bad_code' ? 'その番号の集まりは見つかりませんでした' : m === 'not_ready' ? '全員の準備ができるまで待ってね' : m === 'one_shot' ? '4人以上は撮り直しなしの一発勝負です'
+      setMsg(m === 'bad_words' ? 'その言葉は使えません。言いかえてみてね' : m === 'bad_code' ? 'その番号の集まりは見つかりませんでした' : m === 'not_ready' ? '全員の準備ができるまで待ってね' : m === 'one_shot' ? '4人以上は撮り直しなしの一発勝負です'
         : m === 'call_ended' ? 'この呼び出しは、もう終わっています' : m === 'not_friends' ? '友達とだけ遠隔リンクできます'
         : m === 'remote_meet' || m === 'remote_today' ? remoteWhy(m === 'remote_meet' ? 'meet' : 'today', farName)! : OFFLINE);
     }

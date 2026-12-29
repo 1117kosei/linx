@@ -38,6 +38,10 @@ npx expo start
 - つつく（チャットの右上、電話の横の指のボタン）: 相手のスマホに「◯◯からつつかれてます」と通知（チャットか設定でオンにする。iPhoneのWeb版はホーム画面に追加してから。スマホアプリ版は Expo Go では届かず、下の「スマホの通知を動かす」が要る）。同じ人へは1日1回、相手が今日撮っていたら・0〜7時・つつかれ休みの間はつつけない。通知は3人目まで1人ずつ、4人目からは30分ごとにまとめる
 - 近くにいる友達（プロフィール右上の設定から。アプリ版だけ）: おたがいにオンにした友達が約300m以内にいると、2人に「◯◯が近くにいるかも」と通知。場所や距離は見せない。同じ友達とはだいたい1日1回まで。「今日はオフ」と「鳴らさない場所」（家・学校など。スマホの中だけに保存）がある
 
+- 通報・ブロック: 友達の投稿とコメントの「通報」、プロフィール右上のメニュー。通報した投稿とコメントは、そのスマホには出さなくなる。届いた通報とお問い合わせは、Supabase の SQL Editor で見る（文は `../supabase/migrations/20261230010000_safety.sql` の「通報とお問い合わせ」）。ひどい言葉は、サーバーが止める（同じファイルの `app.bad_words`）
+- アカウントの削除（設定の中）: 写真のファイルも、サーバーの中のものも全部消す
+- 利用のルールとプライバシーポリシー: `../terms.html` と `../privacy.html`
+
 ## まだ見本だけ・準備中のもの
 
 グループチャットと遠隔リンク（本物のサーバーでは「準備中」と出ます）、欲しいものリスト、スマホへの通知（つつく・近くにいる友達のほか）、パスワードの再設定。
@@ -61,11 +65,19 @@ Supabase の Authentication → URL Configuration → Redirect URLs に、次の
 - `linx://auth`（自分のアプリとして入れたとき）
 - `exp://192.168.*.*:*/--/auth`（Expo Go で試すとき。家の Wi‑Fi の番号が 192.168 で始まる場合）
 
+## Appleでサインインを動かす（iPhoneのアプリ版）
+
+App Store では、Googleログインを出すアプリに、ほかのログインも並べるよう求められます。ボタン（`src/components/AppleLogin.tsx`）は、サーバーでオンにすると出ます。
+
+1. Apple Developer Program（有料）に入り、アプリの ID `app.linx.mobile` で Sign In with Apple をオンにする
+2. Supabase の Authentication → Providers → Apple をオンにして、Client IDs に `app.linx.mobile` を入れる（Expo Go でも試すなら `host.exp.Exponent` も）
+3. まだ: アカウントを消したときに、Apple側のつながりも切る（Appleの決まり。Apple の鍵ができてから作る）
+
 ## サーバー
 
 - `../supabase/migrations/` 表と関数。表は `app` スキーマにあって直接は読めず、アプリは `public` の関数だけを呼びます。だれに何が見えるかはこの中で決めています
 - `../supabase/functions/push/` Web版の通知を送る係（Edge Function。公開は verify_jwt = false で、データベースが持つ合言葉で確かめる）。通知の鍵は最初に呼ばれたときに自分で作る。公開したら `select app.push_kick()` を1回流す。決まりのテストは `../supabase/tests/poke.sql`
-- `../supabase/tests/security.mjs` 他人のデータが見えないかを確かめるテスト（使い方はファイルの先頭）。反応は `../supabase/tests/reaction.sql`
+- `../supabase/tests/security.mjs` 他人のデータが見えないかを確かめるテスト（使い方はファイルの先頭）。反応は `../supabase/tests/reaction.sql`、アカウントの削除・通報・使えない言葉は `../supabase/tests/safety.sql`
 - `src/config.ts` に書いてあるのは公開してよい鍵だけです。secret / service_role の鍵はリポジトリに入れないでください
 
 ## Web版を書き出し直す
