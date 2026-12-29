@@ -5,7 +5,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx, linkSound } from '../fx';
-import { Photo, shortDate } from '../data';
+import { Friend, Photo, shortDate } from '../data';
 import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
 import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
@@ -19,14 +19,14 @@ import { loadUrls, uploadShot, urlOf } from '../live/photos';
 import { askMotion, useShake } from '../live/useShake';
 import { Person, remoteWhy, toFriend } from '../live/LiveProvider';
 import { FarCalling } from './LiveCall';
-import { DashedLink, FarTag } from './RemoteLink';
+import { DashedLink, FarTag, GroupRings, PickCallees } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
   now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean; film?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
-  /** 遠隔リンクのときだけ（remote_beat）。here=相手が画面を開いている */
-  call?: { status: 'calling' | 'answered' | 'declined'; here: boolean };
+  /** 遠隔リンクのときだけ（remote_beat）。here=相手が（グループでは全員が）画面を開いている。グループでは、away=閉じている人、ringing=まだ出ていない人 */
+  call?: { status: 'calling' | 'answered' | 'declined'; here: boolean; away?: string[]; ringing?: string[] };
 };
 /** 前の集まりから抜けている途中。すぐ開き直したときに、あとから届いた「抜ける」で新しい集まりが消えないように待つ */
 let leaving: Promise<unknown> = Promise.resolve();
@@ -36,8 +36,9 @@ const OFFLINE = 'サーバーにつながりませんでした。もう一度た
  * 本物のリンク: 全員のスマホが同じ「集まり」（サーバーの link_sessions）を見て動く。
  * 振る・QR・番号でつながる → 全員が「○人で撮る」 → 誰か1人が押すと全員が同じ時刻にシャッター → 投稿（友達になる）
  * far があれば遠隔リンク（声なし）: 友達を呼ぶ、またはかかってきた call に出る → 2人のカメラがついたら、そのあとは同じ
+ * far.group ならグループの遠隔リンク（far.id はグループの id）: 呼ぶ人をえらぶ → 出た人から入る → いる人で同時に撮る
  */
-export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => void; code?: string; far?: { id: string; call?: string } }) {
+export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => void; code?: string; far?: { id: string; call?: string; group?: boolean } }) {
   const st = useStore();
   const live = st.live!;
   const insets = useSafeAreaInsets();
@@ -50,7 +51,13 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const [done, setDone] = useState(false); // 自分のタイトルを決めて「投稿」を押した
   const [busy, setBusy] = useState(false);
   const [farCall, setFarCall] = useState<LinkState['call']>();
-  const farName = (far && st.friend(far.id)?.name) || '';
+  const room = far?.group ? st.group(far.id) : undefined;
+  const pair = !!far && !far.group; // 2人だけの遠隔リンク
+  const farName = (far && (far.group ? room?.name : st.friend(far.id)?.name)) || '';
+  const mates = (room?.members ?? []).map(st.friend).filter((f): f is Friend => !!f);
+  // グループで呼ぶ人をえらぶ画面。出るときと、もうだれかが待っているときは、えらばずに入る
+  const [picking, setPicking] = useState(() => !!far?.group && !far.call && !live.groupOpen(far.id));
+  const [callees, setCallees] = useState(() => mates.filter((f) => !st.remoteLeft(f.id)));
   const shown = useRef(new Set<string>(['me'])).current;
 
   // ---------- サーバーとのやりとり ----------
@@ -96,6 +103,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
       const m = (e as Error).message;
       setMsg(m === 'bad_words' ? 'その言葉は使えません。言いかえてみてね' : m === 'bad_code' ? 'その番号の集まりは見つかりませんでした' : m === 'not_ready' ? '全員の準備ができるまで待ってね' : m === 'one_shot' ? '4人以上は撮り直しなしの一発勝負です'
         : m === 'call_ended' ? 'この呼び出しは、もう終わっています' : m === 'not_friends' ? '友達とだけ遠隔リンクできます'
+        : m === 'remote_group_today' ? 'このグループでは今日もう遠隔リンクしました（1日1回まで）' : m === 'group_busy' ? 'いま、ほかのメンバーが遠隔リンクしています' : m === 'remote_few' ? '呼べる人が2人以上いるときに、もう一度ためしてね'
         : m === 'remote_meet' || m === 'remote_today' ? remoteWhy(m === 'remote_meet' ? 'meet' : 'today', farName)! : OFFLINE);
     }
     setBusy(false);
@@ -110,17 +118,19 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     if (code) await act('link_join', { p_code: code });
   };
   // 遠隔は、開いたらすぐ呼ぶ（または出る）
-  const callFar = async () => {
+  const callFar = async (to?: Friend[]) => {
     if (!far) return;
+    setPicking(false);
     active.current = true;
     await leaving;
-    const ok = await act(far.call ? 'remote_answer' : 'remote_call', far.call ? { p_call: far.call, p_ok: true } : { p_to: far.id });
+    const ok = await (far.call ? act(far.group ? 'group_answer' : 'remote_answer', { p_call: far.call, p_ok: true })
+      : far.group ? act('group_call', { p_group: far.id, p_ids: (to ?? []).map((f) => f.id) }) : act('remote_call', { p_to: far.id }));
     if (!ok) active.current = false;
     else if (!active.current) leaving = call('link_leave').catch(() => {}); // つながる前に閉じた
     live.refreshCalls();
   };
   useEffect(() => {
-    callFar();
+    if (!picking) callFar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const join = (c: string) => { setScan(false); setTyped(''); setAdding(false); act('link_join', { p_code: c }); };
@@ -164,7 +174,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     onReady.current = () => { clearTimeout(giveUp); onReady.current = null; setTimeout(ok, 400); }; // 明るさが合うまで少し待つ
     setLens(to);
   });
-  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const [space, setSpace] = useState({ width: 0, height: 0 });
   const [perm, askPerm] = useCameraPermissions();
   const [count, setCount] = useState(0);
   const [sending, setSending] = useState(false);
@@ -191,6 +201,13 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     return () => { clearTimeout(snap); clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked]);
+  // グループで、あとから出た人が入ってきた
+  const far1 = useRef(0);
+  useEffect(() => {
+    if (room && linked && far1.current >= 2 && n > far1.current) { fx.snap(); linkSound(n); }
+    far1.current = linked ? n : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, linked]);
   const session = ls?.id;
   useEffect(() => {
     if (!take || !ls?.shootAt || !session) return;
@@ -272,23 +289,30 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   }, [postId, done]);
 
   const others = group.slice(1).map((g) => g.name).join('・');
+  const nameOf = (xs: string[]) => xs.map((x) => people.find((p) => p.id === x)?.name ?? st.friend(x)?.name ?? '').filter(Boolean).join('・');
+  const away = room ? (farCall?.away ?? []).filter((x) => x !== live.myId && people.some((p) => p.id === x)) : [];
+  const ringing = room ? (farCall?.ringing ?? []).flatMap((x) => st.friend(x) ?? []) : [];
+  const awayName = room ? nameOf(away) : farName;
+  /** 画面を閉じたままの人を外して、いる人だけで撮る */
+  const skip = async () => { fx.tap(); for (const p_id of away) await act('link_remove', { p_id }); };
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <View style={s.head}>
         <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="閉じる"><Text style={{ color: C.ink, fontSize: 26 }}>×</Text></Pressable>
-        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{isFar ? '遠隔リンク' : 'リンクして撮る'}</Text>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{room ? 'グループ遠隔リンク' : isFar ? '遠隔リンク' : 'リンクして撮る'}</Text>
         <View style={{ width: 26 }} />
       </View>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.ink, backgroundColor: C.surface, padding: 12, marginHorizontal: 20, borderRadius: 12, textAlign: 'center' }}>{msg}</Text> : null}
 
       {step !== 'shoot' && (
         <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          {step === 'idle' && isFar && (
+          {step === 'idle' && picking && <PickCallees silent name={farName} fs={mates} on={callees} setOn={setCallees} onCall={() => { fx.tap(); if (!perm?.granted) askPerm(); callFar(callees); }} onClose={onClose} />}
+          {step === 'idle' && isFar && !picking && (
             <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
               {busy ? <Sub style={{ textAlign: 'center', fontSize: 14 }}>つないでいます…</Sub> : <Button size="lg" variant="outline" onPress={onClose}><UIText>とじる</UIText></Button>}
             </View>
           )}
-          {step === 'far' && far && <FarCalling f={st.friend(far.id)} status={farStep!} onClose={onClose} />}
+          {step === 'far' && far && <FarCalling fs={far.group ? ringing : [st.friend(far.id)].filter((f): f is Friend => !!f)} group={far.group ? farName : undefined} status={farStep!} onClose={onClose} />}
           {step === 'idle' && !isFar && (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
               <BigRings joined={false} />
@@ -338,9 +362,9 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
       {step === 'shoot' && ls && (
         <View style={{ flex: 1 }}>
           {/* 撮り直しですぐ使えるように、確認の画面の間もカメラはつけたまま */}
-          <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setRoom(e.nativeEvent.layout)}>
+          <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setSpace(e.nativeEvent.layout)}>
             {/* 枠は写真と同じ形にして、見えたとおりに写るようにする */}
-            <View style={{ width: Math.min(room.width, room.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
+            <View style={{ width: Math.min(space.width, space.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
               {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing={lens} mirror={lens === 'front'} onCameraReady={() => { camReady.current = true; setCamOn(true); onReady.current?.(); }} /> : (
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
                   <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
@@ -356,12 +380,14 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
             </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
-            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? '裏に入る、あなたの顔を撮ります' : '表に入る写真を撮ります') : sending ? '写真を送っています…' : `${isFar ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${selfie ? (innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります') : ''}`}</Sub> : (
+            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? '裏に入る、あなたの顔を撮ります' : '表に入る写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${selfie ? (innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります') : ''}`}</Sub> : (
               <>
                 <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
-                  {isFar ? (!here ? `${farName}の画面が閉じています。戻ってくると撮れます` : !allReady ? (meReady ? `${farName}のカメラがつくのを待っています` : 'カメラの準備をしています') : 'どちらかが押せばOK。2人のスマホが同時に撮ります') : allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
+                  {isFar ? (!here && awayName ? `${awayName}の画面が閉じています。戻ってくると撮れます` : !allReady ? (meReady ? `${room ? nameOf(people.filter((p) => !p.ready).map((p) => p.id)) : farName}のカメラがつくのを待っています` : 'カメラの準備をしています')
+                    : pair ? 'どちらかが押せばOK。2人のスマホが同時に撮ります' : `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${ringing.length ? `\n${ringing.map((f) => f.name).join('・')}は呼び出し中。撮ると、あとから入れません` : n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}`) : allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
                 </Sub>
-                <SelfieSwitch on={selfie} onChange={setSelfie} label={isFar ? '2人とも内カメも撮る' : undefined} />
+                {away.length > 0 && n - away.length >= 2 && <Button variant="outline" disabled={busy} onPress={skip}><UIText>{awayName}なしで撮る</UIText></Button>}
+                <SelfieSwitch on={selfie} onChange={setSelfie} label={pair ? '2人とも内カメも撮る' : undefined} />
                 {selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
                 <Pressable style={[s.shutter, !(allReady && here) && { opacity: 0.25 }]} disabled={!allReady || !here || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
@@ -370,8 +396,8 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
 
           {isFar && joined && (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
-              {group[1] && <DashedLink a={group[0]} b={group[1]} />}
-              <Text style={s.big}>{farName}とつながりました</Text>
+              {room ? <GroupRings me={group[0]} fs={[...group.slice(1), ...ringing]} joined={group.slice(1)} intro /> : group[1] && <DashedLink a={group[0]} b={group[1]} />}
+              <Text style={s.big}>{room ? group.slice(1).map((g) => g.name).join('・') : farName}とつながりました</Text>
             </View>
           )}
 
@@ -396,12 +422,12 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                 <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
               </Card>
               <Button size="lg" disabled={!(canPost || postId) || busy} onPress={async () => { if (await act('link_post', { p_title: title.trim() })) setDone(true); }}><UIText>{postId ? 'これでOK' : `${n}人の今日の投稿にする`}</UIText></Button>
-              {!postId && canRetake && <SelfieSwitch on={selfie} onChange={setSelfie} label={isFar ? '撮り直すときは、2人とも内カメも撮る' : '撮り直すときは、みんなで内カメも撮る'} />}
+              {!postId && canRetake && <SelfieSwitch on={selfie} onChange={setSelfie} label={pair ? '撮り直すときは、2人とも内カメも撮る' : '撮り直すときは、みんなで内カメも撮る'} />}
               {!postId && canRetake && selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
               {postId ? null : canRetake ? (
-                <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>{isFar ? '2人で撮り直す' : 'みんなで撮り直す'}</UIText></Button>
+                <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>{pair ? '2人で撮り直す' : 'みんなで撮り直す'}</UIText></Button>
               ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
-              <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : isFar ? '\nどちらかが投稿すると、2人の友達に見えます' : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
+              <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : isFar ? `\n${pair ? 'どちらかが投稿すると、2人' : '誰か1人が投稿すると、みんな'}の友達に見えます` : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
             </ScrollView>
           )}
         </View>

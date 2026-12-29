@@ -298,13 +298,13 @@ export function RemoteMark({ size = 16, color = C.accent, ink = C.ink }: { size?
 export const FarTag = () => <View pointerEvents="none" style={s.farTag}><RemoteMark size={14} color="#fff" ink="#fff" /><Text style={s.farText}>とおくから</Text></View>;
 
 /** グループ遠隔リンクの最初の画面: 今日呼ぶ人をえらぶ。会ってリンクした回数が足りない人は、あと何回かを出す */
-function PickCallees({ name, fs, on, setOn, onCall, onClose }:
-  { name: string; fs: Friend[]; on: Friend[]; setOn: (f: Friend[]) => void; onCall: () => void; onClose: () => void }) {
+export function PickCallees({ name, fs, on, setOn, onCall, onClose, silent }:
+  { /** 声なし（本物のサーバー） */ silent?: boolean; name: string; fs: Friend[]; on: Friend[]; setOn: (f: Friend[]) => void; onCall: () => void; onClose: () => void }) {
   const st = useStore();
   return (
     <View style={{ flex: 1, gap: 14 }}>
       <View style={{ gap: 6, marginBottom: 4 }}>
-        <Text style={s.big}>{name}のみんなと{'\n'}電話しながら撮ろう</Text>
+        <Text style={s.big}>{name}のみんなと{'\n'}{silent ? '離れたまま撮ろう' : '電話しながら撮ろう'}</Text>
         <Sub style={{ textAlign: 'center' }}>会って{REMOTE_UNLOCK}回リンクした人を呼べます</Sub>
       </View>
       <View style={{ gap: 8 }}>
@@ -317,14 +317,14 @@ function PickCallees({ name, fs, on, setOn, onCall, onClose }:
         })}
       </View>
       <View style={{ flex: 1 }} />
-      <Button size="lg" disabled={on.length < 2} onPress={onCall}><UIText>{on.length < 2 ? '2人以上えらんでください' : `${on.length}人に電話する`}</UIText></Button>
+      <Button size="lg" disabled={on.length < 2} onPress={onCall}><UIText>{on.length < 2 ? '2人以上えらんでください' : silent ? `${on.length}人を呼ぶ` : `${on.length}人に電話する`}</UIText></Button>
       <Button variant="ghost" onPress={() => { fx.tap(); onClose(); }}><UIText className="text-muted-foreground">やめる</UIText></Button>
     </View>
   );
 }
 
 /** グループの通話中: 点線の輪が人数分ならぶ。まだ出ていない人はうすく「呼び出し中」 */
-function GroupRings({ me, fs, joined, intro }: { me: Friend; fs: Friend[]; joined: Friend[]; intro: boolean }) {
+export function GroupRings({ me, fs, joined, intro }: { me: Friend; fs: Friend[]; joined: Friend[]; intro: boolean }) {
   const D = fs.length <= 3 ? 72 : 62;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 10, columnGap: 8, paddingVertical: 8 }}>
