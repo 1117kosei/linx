@@ -13,7 +13,7 @@ import { Anniversary, daysUntil, Friend, Photo, Post, shortDate } from '../data'
 import { Avatar, Logo, PhotoView, Sub } from '../components/ui';
 import { useNav } from '../nav';
 import { NEAR } from '../live/near';
-import { PokeSettings } from '../components/PushAsk';
+import { PushSettings } from '../components/PushAsk';
 import { Link, openRules } from '../components/Rules';
 import { ContactForm, DeleteAccount } from '../components/Report';
 import { PageHead } from './MemoriesScreen';
@@ -210,7 +210,7 @@ export default function ProfileScreen({ covered }: { covered: boolean }) {
       <Sheet open={settings} onClose={() => { setSettings(false); setPart(null); }}>
         {part === 'contact' ? <ContactForm onClose={() => setPart(null)} /> : part === 'leave' ? <DeleteAccount onClose={() => setPart(null)} /> : <>
         <SheetTitle>設定</SheetTitle>
-        <PokeSettings />
+        <PushSettings />
         {NEAR && <Button variant="outline" onPress={() => { setSettings(false); nav.open({ kind: 'near' }); }}><UIText>近くにいる友達のお知らせ</UIText></Button>}
         <Button variant="outline" onPress={() => { setSettings(false); st.live?.signOut(); }}><UIText>ログアウト</UIText></Button>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, rowGap: 6, paddingTop: 4 }}>

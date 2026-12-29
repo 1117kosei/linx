@@ -36,6 +36,7 @@ npx expo start
 - プロフィール: かんたん版
 
 - つつく（チャットの右上、電話の横の指のボタン）: 相手のスマホに「◯◯からつつかれてます」と通知（チャットか設定でオンにする。iPhoneのWeb版はホーム画面に追加してから。スマホアプリ版は Expo Go では届かず、下の「スマホの通知を動かす」が要る）。同じ人へは1日1回、相手が今日撮っていたら・0〜7時・つつかれ休みの間はつつけない。通知は3人目まで1人ずつ、4人目からは30分ごとにまとめる
+- チャットの通知: メッセージが届くと、スマホに名前と本文（120文字まで）を通知。押すとそのチャットが開く。届け先はつつくと同じで、設定の「メッセージの通知」でメッセージだけオフにできる。そのチャットを見ている間は通知しない（`src/live/looking.ts`）。サーバーの `app.tell_chat` はグループにも使える
 - 近くにいる友達（プロフィール右上の設定から。アプリ版だけ）: おたがいにオンにした友達が約300m以内にいると、2人に「◯◯が近くにいるかも」と通知。場所や距離は見せない。同じ友達とはだいたい1日1回まで。「今日はオフ」と「鳴らさない場所」（家・学校など。スマホの中だけに保存）がある
 
 - 通報・ブロック: 友達の投稿とコメントの「通報」、プロフィール右上のメニュー。通報した投稿とコメントは、そのスマホには出さなくなる。届いた通報とお問い合わせは、Supabase の SQL Editor で見る（文は `../supabase/migrations/20261230010000_safety.sql` の「通報とお問い合わせ」）。ひどい言葉は、サーバーが止める（同じファイルの `app.bad_words`）
@@ -44,13 +45,13 @@ npx expo start
 
 ## まだ見本だけ・準備中のもの
 
-グループチャットと遠隔リンク（本物のサーバーでは「準備中」と出ます）、スマホへの通知（つつく・近くにいる友達のほか）、パスワードの再設定。
+グループチャットと遠隔リンク（本物のサーバーでは「準備中」と出ます）、スマホへの通知（つつく・メッセージ・近くにいる友達のほか）、パスワードの再設定。
 
-## スマホの通知を動かす（つつく・近くにいる友達）
+## スマホの通知を動かす（つつく・メッセージ・近くにいる友達）
 
 Expo Go では動きません（閉じている間の位置と通知が使えないため）。自分のアプリとして入れます。
 
-1. サーバーに `../supabase/migrations/20261227120000_near.sql` と `20261228120000_poke_app.sql` を流す
+1. サーバーに `../supabase/migrations/20261227120000_near.sql` と `20261228120000_poke_app.sql`、`20261230030000_chat_push.sql` を流す
 2. `npx eas-cli@latest init`（無料のExpoアカウント。`app.json` に projectId が入る。通知の届け先を作るのに必要）
 3. 通知の鍵を登録する: iPhone は Apple Developer Program（有料）、Android は Firebase の鍵。`npx eas-cli@latest credentials`
 4. スマホをつないで `npx expo run:ios --device` か `npx expo run:android --device`
@@ -76,7 +77,7 @@ App Store では、Googleログインを出すアプリに、ほかのログイ�
 ## サーバー
 
 - `../supabase/migrations/` 表と関数。表は `app` スキーマにあって直接は読めず、アプリは `public` の関数だけを呼びます。だれに何が見えるかはこの中で決めています
-- `../supabase/functions/push/` Web版の通知を送る係（Edge Function。公開は verify_jwt = false で、データベースが持つ合言葉で確かめる）。通知の鍵は最初に呼ばれたときに自分で作る。公開したら `select app.push_kick()` を1回流す。決まりのテストは `../supabase/tests/poke.sql`
+- `../supabase/functions/push/` Web版の通知を送る係（Edge Function。公開は verify_jwt = false で、データベースが持つ合言葉で確かめる）。通知の鍵は最初に呼ばれたときに自分で作る。公開したら `select app.push_kick()` を1回流す。決まりのテストは `../supabase/tests/poke.sql` と `../supabase/tests/chat_push.sql`
 - `../supabase/tests/security.mjs` 他人のデータが見えないかを確かめるテスト（使い方はファイルの先頭）。反応は `../supabase/tests/reaction.sql`、アカウントの削除・通報・使えない言葉は `../supabase/tests/safety.sql`
 - `src/config.ts` に書いてあるのは公開してよい鍵だけです。secret / service_role の鍵はリポジトリに入れないでください
 
