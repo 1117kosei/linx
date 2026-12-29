@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { fx } from '../fx';
 import { C } from '../theme';
 import type { Frame } from '../components/BirthdayNumber';
+import { Front } from '../components/Front';
 import { CardBack } from '../components/WishCard';
 import { Together, togetherRatio } from '../components/ui';
 
@@ -61,7 +62,7 @@ export function GiftStory({ from: burst, onClose: close, onPost }: { /** 割れ�
   const at = box.w ? spots(items.length, box.w, box.h, big) : [];
   const now = items.find((x) => x.key === open);
   return (
-    <Modal visible transparent animationType="none" onRequestClose={() => (open ? shut() : onClose())} statusBarTranslucent>
+    <Front onBack={() => (open ? shut() : onClose())}>
       <StatusBar style="dark" />
       <Animated.View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 12, overflow: 'hidden', opacity: all }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.surface2, opacity: veil }]} />
@@ -89,7 +90,7 @@ export function GiftStory({ from: burst, onClose: close, onPost }: { /** 割れ�
         )}
         </Animated.View>
       </Animated.View>
-    </Modal>
+    </Front>
   );
 }
 

@@ -277,7 +277,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
       {/* 投稿のまん中の上: 撮った人のアイコン。並びは写真と同じ */}
       <Faces ids={album ? ids : post.cast ?? ids} row={!!album} />
       {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
-      {album ? <AlbumScatter post={post} own={own} hidden={own && hidden} /> : look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
+      {album ? <AlbumScatter post={post} own={own} hidden={own && hidden} /> : look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} photo={photo} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
           <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names(ids)}</Text>

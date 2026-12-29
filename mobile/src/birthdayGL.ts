@@ -198,12 +198,21 @@ const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
   im.src = src;
 });
 
-export type Drawing = { set: (s: Scene) => void; /** 風船を割る。x,y=割った場所（数字の枠の横幅を1とした割合） */ pop: (x: number, y: number) => void; stop: () => void };
+/** 割れた場所。x,y=押した所（数字の枠の中、BOX を横幅とした単位で）、sway=風船のずれ */
+export type Tear = Pick<Parameters<Foil['go']>[0], 'x' | 'y' | 'sway'>;
+/** 膜だけを、別の板に描く用意をする（スマホアプリ版） */
+export async function birthdayFoil(layout: Layout, photos: string[], color: string, onEnd: () => void) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const ims = (await Promise.all(photos.slice(0, 2).map(load))).filter((x) => !!x);
+  return makeFoil({ layout, puffs: layout.items.map((it) => puffOf(it.n)), cell: G, top: TOP, env: ENV, photo: mirror(ims, color), width: BOX, onEnd });
+}
+
+export type Drawing = { set: (s: Scene) => void; /** 風船を割る。x,y=割った場所（数字の枠の横幅を1とした割合） */ pop: (x: number, y: number) => void; /** 別の板に膜が出たので、こちらの風船を消す */ hide: () => void; stop: () => void };
 /** 細かくなる割れ方で、片方が割れてから、もう片方も割れて、破片が消えるまで（秒） */
 export const POP = 0.75;
 
 /** canvas に描きはじめる。最初の1枚が描けたら onReady。描けないスマホでは null（ふつうの数字のままにする） */
-export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, color, flat = 0.067, foil: real = false, onReady }: { kind: Kind; layout: Layout; photos: string[]; color: string; /** ふくらむ前の数字の明るさ（黒0〜白1） */ flat?: number; /** 膜が裂けて落ちる割れ方にする（画面全体に描けるときだけ） */ foil?: boolean; onReady: () => void }, first: Scene): Drawing | null {
+export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, color, flat = 0.067, foil: real = false, tear, onReady }: { kind: Kind; layout: Layout; photos: string[]; color: string; /** ふくらむ前の数字の明るさ（黒0〜白1） */ flat?: number; /** 膜が裂けて落ちる割れ方にする（画面全体に描けるときだけ） */ foil?: boolean; /** 膜を別の板（FoilDom.tsx）に描かせるとき、割れた場所をそこへ知らせる。用意ができていなければ空 */ tear?: () => ((at: Tear) => void) | undefined; onReady: () => void }, first: Scene): Drawing | null {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
   gl.getExtension('OES_texture_float_linear');
@@ -252,15 +261,15 @@ export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, 
   // ---------- 風船の動き ----------
   const body = items.map((_, i) => ({ i, x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, tx: 0, ty: 0, wx: 0, wy: 0, k: 1 }));
   // 次に割れる膜。風船が出てから、手があいたときに作っておく
-  let skin: Foil | null = null, torn = false, later: ReturnType<typeof setTimeout> | undefined;
+  let skin: Foil | null = null, torn = false, held = false, later: ReturnType<typeof setTimeout> | undefined;
   const weave = () => { clearTimeout(later); skin ??= makeFoil({ layout, puffs: shape, cell: G, top: TOP, env: ENV, photo: shown, width: BOX, onEnd: () => {} }); return skin; };
   const prepare = () => { if (!real || calm || kind !== 'balloon') return; clearTimeout(later); skin?.drop(); skin = null; later = setTimeout(weave, 700); };
   let hit = -1, hitAt = 0, from = 0; // 割った風船と時刻、ふくらみはじめた時刻
   const balloon = (now: number, dt: number) => {
     if (hit >= 0 && now > hitAt + POP + 0.7) { hit = -1; from = now; if (torn) { torn = false; canvas.style.visibility = ''; prepare(); } } // 少ししたら、また新しくふくらむ
-    const t = now - from, burst = (i: number) => (hit < 0 ? 0 : Math.max(0, Math.min(1, (now - hitAt - Math.abs(i - hit) * Math.min(0.24, 0.32 / items.length)) / 0.42)));
+    const t = now - from, burst = (i: number) => (hit < 0 || held ? 0 : Math.max(0, Math.min(1, (now - hitAt - Math.abs(i - hit) * Math.min(0.24, 0.32 / items.length)) / 0.42)));
     const e = Math.max(0, t - 0.5), inf = calm ? 1 : Math.max(0, 1 - Math.exp(-3.2 * e) * Math.cos(6 * e)), f = calm ? 0 : Math.min(1, e / 2);
-    for (const b of body) {
+    if (!held) for (const b of body) {
       b.vx += ((Math.sin(t * 0.9 + b.i * 2) * 3 * f - b.x) * 26 - b.vx * 2.6) * dt; b.vy += (((Math.sin(t * 1.25 + b.i * 1.7) * 5 - 1) * f - b.y) * 26 - b.vy * 2.6) * dt;
       b.x += b.vx * dt; b.y += b.vy * dt;
       b.vr += ((Math.sin(t * 0.8 + b.i) * 0.025 * f - b.r) * 22 - b.vr * 2.2 + b.vx * 0.02) * dt; b.r += b.vr * dt;
@@ -357,20 +366,25 @@ export function drawBirthday(canvas: HTMLCanvasElement, { kind, layout, photos, 
   fit(); go();
   if (kind === 'balloon') Promise.all(photos.slice(0, 2).map(load)).then((ims) => { const ok = ims.filter((x) => !!x); if (!dead && ok.length) { reflect(ok); if (ready && !torn) prepare(); go(); } });
 
+  const sway = () => body.map((b) => ({ x: b.x * zoom, y: b.y * zoom, k: b.k }));
+  const hide = () => { if (held) { held = false; canvas.style.visibility = 'hidden'; } };
   return {
     set: (s) => { now = s; if (calm) t = Math.min(t, 0.5); go(); },
     pop: (x, y) => {
       if (hit >= 0) return;
-      const far = boxes.map((b) => Math.abs(b[0] + b[2] / 2 - SIDE - x * BOX));
-      hit = far.indexOf(Math.min(...far)); hitAt = t;
+      const gap = boxes.map((b) => Math.abs(b[0] + b[2] / 2 - SIDE - x * BOX));
+      hit = gap.indexOf(Math.min(...gap)); hitAt = t;
       const film = real && !calm && ready ? weave() : null;
       if (film) {
         const r = canvas.getBoundingClientRect(), unit = r.width / wide;
-        film.go({ left: r.left + SIDE * unit, top: r.top + UP * unit, unit, x: x * BOX, y: y * BOX, sway: body.map((b) => ({ x: b.x * zoom, y: b.y * zoom, k: b.k })) });
+        film.go({ left: r.left + SIDE * unit, top: r.top + UP * unit, unit, x: x * BOX, y: y * BOX, sway: sway() });
         skin = null; torn = true; canvas.style.visibility = 'hidden';
       }
+      const far = calm || !ready ? undefined : tear?.();
+      if (far) { torn = held = true; far({ x: x * BOX, y: y * BOX, sway: sway() }); setTimeout(hide, 350); } // 知らせが来なくても、いつまでも残さない
       go();
     },
+    hide,
     stop: () => { dead = true; clearTimeout(later); skin?.drop(); cancelAnimationFrame(raf); grow.disconnect(); watch.disconnect(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

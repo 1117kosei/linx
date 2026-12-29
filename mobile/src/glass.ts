@@ -1,22 +1,12 @@
 import { birthShape } from './components/BirthPhoto';
 import { H as TALL, TOP } from './components/DayNumber';
+import { CELL, FINE, type GlassMark, packShape, PAD, RANGE, type Wave } from './glassField';
 
 /**
- * 写真の上の誕生日の数字を、ぷっくりしたガラス（Liquid Glass 風）に描く。
+ * 写真の上の誕生日の数字を、ぷっくりしたガラス（Liquid Glass 風）に描く（Web版）。スマホアプリ版は、同じ計算を glassSkia.ts に書いてある。見た目を変えるときは両方直す。
  * Safari は backdrop-filter でうしろをゆがませられないので、写真をもう1枚絵にして渡し、WebGL で自分で曲げる。
  * 同時に使える WebGL の数には限りがあるので、画面に出さない1枚で描いて、投稿ごとの canvas へ写す
  */
-/** 貼った所から広がる波紋: まん中、広がった半径、ゆらす強さ */
-export type Wave = { x: number; y: number; r: number; power: number };
-/** 波紋の見えている長さ（秒）と、t 秒後の形 */
-export const WAVE = 1.5;
-export const waveAt = (x: number, y: number, t: number): Wave => ({ x, y, r: 12 + 300 * t * (1 - t * 0.18), power: 9 * Math.min(1, t * 9) * Math.max(0, 1 - t / WAVE) ** 1.6 });
-
-export type GlassMark = { month: number; day: number; x: number; y: number; size: number; rot: number; scale: number };
-
-const PAD = 0.3; // 影のための余白（数字の高さを1とする）
-const CELL = 200; // 数字の形を持っておく細かさ（高さのピクセル）
-const RANGE = 0.3; // ふちからの距離をどこまで持つか
 
 const VERT = `#version 300 es
   in vec2 p; uniform vec2 res,pos,size; uniform float rot; out vec2 q; out vec2 px;
@@ -51,16 +41,6 @@ const FRAG = `#version 300 es
     float A=mix(shadow,1.,in_); o=vec4(min(col,1.)*in_,A);                                 // かけ算ずみアルファ
   }`;
 
-// 1本の列の距離変換（Felzenszwalb）
-function edt(f: Float64Array, w: number, h: number) {
-  const run = (n: number, at: number, step: number) => { const v = new Int32Array(n), z = new Float64Array(n + 1), g = new Float64Array(n); for (let i = 0; i < n; i++) g[i] = f[at + i * step];
-    let k = 0; z[0] = -1e20; z[1] = 1e20;
-    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (g[q] + q * q - g[r] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
-    for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; f[at + q * step] = (q - v[j]) ** 2 + g[v[j]]; } };
-  for (let x = 0; x < w; x++) run(h, x, w);
-  for (let y = 0; y < h; y++) run(w, y * w, 1);
-}
-
 type Shape = { data: Uint8Array; w: number; h: number; W: number };
 const shapes = new Map<string, Shape>();
 /** 数字の形: R=ふちまでの距離（内側がプラス）、GB=外向きの向き */
@@ -68,33 +48,15 @@ function shapeOf(month: number, day: number): Shape {
   const key = `${month}.${day}`, had = shapes.get(key);
   if (had) return had;
   const { d, W: wide } = birthShape(month, day);
-  const S = 2, k = CELL / TALL, W = wide / TALL;
+  const S = FINE, k = CELL / TALL, W = wide / TALL;
   const w = Math.round((W + 2 * PAD) * CELL), h = Math.round((1 + 2 * PAD) * CELL);
   const cv = document.createElement('canvas');
   cv.width = w * S; cv.height = h * S;
   const c = cv.getContext('2d', { willReadFrequently: true })!;
   c.scale(S, S); c.translate(PAD * CELL, PAD * CELL); c.scale(k, k); c.translate(0, TOP);
   c.fill(new Path2D(d));
-  const im = c.getImageData(0, 0, w * S, h * S).data, N = w * h * S * S;
-  const a = new Float64Array(N), b = new Float64Array(N);
-  for (let i = 0; i < N; i++) { const on = im[i * 4 + 3] > 127; a[i] = on ? 1e9 : 0; b[i] = on ? 0 : 1e9; }
-  edt(a, w * S, h * S); edt(b, w * S, h * S);
-  const D = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let s = 0;
-    for (let v = 0; v < S; v++) for (let t = 0; t < S; t++) { const j = (y * S + v) * w * S + x * S + t; s += Math.sqrt(a[j]) - Math.sqrt(b[j]); }
-    D[y * w + x] = s / (S * S * S * CELL);
-  }
-  const at = (x: number, y: number) => D[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
-  const byte = (v: number) => Math.max(0, Math.min(255, Math.round((v * 0.5 + 0.5) * 255)));
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    // 向きは広めにならして、角に線が出ないようにする
-    let gx = 0, gy = 0;
-    for (let r = 1; r <= 5; r++) for (let s = -r; s <= r; s++) { gx += at(x - r, y + s) - at(x + r, y + s); gy += at(x + s, y - r) - at(x + s, y + r); }
-    const l = Math.hypot(gx, gy) || 1, o = (y * w + x) * 4;
-    data[o] = byte(at(x, y) / RANGE); data[o + 1] = byte(gx / l); data[o + 2] = byte(gy / l); data[o + 3] = 255;
-  }
+  const im = c.getImageData(0, 0, w * S, h * S).data;
+  const data = packShape((i) => im[i * 4 + 3] > 127, w, h);
   const made = { data, w, h, W };
   shapes.set(key, made);
   return made;

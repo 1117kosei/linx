@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Photo, Post } from '../data';
 import { useStore } from '../store';
@@ -6,6 +6,7 @@ import { fx } from '../fx';
 import { C } from '../theme';
 import { useLook } from '../look';
 import { BirthReact } from './BirthReact';
+import { cellsOf, type Sheet } from '../photoSheets';
 import { Together, togetherRatio } from './ui';
 
 const RATIO = 0.8; // 全体の形（幅÷高さ）
@@ -25,7 +26,7 @@ export function AlbumScatter({ post, own, hidden }: { post: Post; own: boolean; 
   const [w, setW] = useState(0);
   // どの場所にどの写真があるか（0番=手前）
   const [order, setOrder] = useState(() => pages.map((_, k) => k));
-  const now = order.length === pages.length ? order : pages.map((_, k) => k);
+  const now = useMemo(() => (order.length === pages.length ? order : pages.map((_, k) => k)), [order, pages]);
   const next = useRef(0);
   const press = (k: number) => {
     if (pages.length < 2) return;
@@ -36,8 +37,16 @@ export function AlbumScatter({ post, own, hidden }: { post: Post; own: boolean; 
     [o[0], o[at]] = [o[at], o[0]];
     setOrder(o);
   };
+  // 上に貼った数字のガラスの中に見える、写真の置き方（奥から順）
+  const pile = useCallback((wide: number): Sheet[] => [
+    { x: wide / 2, y: wide / RATIO / 2, w: wide, h: wide / RATIO, rot: 0, k: 1, bg: neon ? bg : C.surface2, cells: [] },
+    ...[...now.keys()].reverse().map((slot): Sheet => {
+      const { photo } = pages[now[slot]], { ph, ratio, ...size } = printOf(photo, wide), [x, y, r, k] = SLOTS[slot % SLOTS.length];
+      return { x: x * wide, y: (y * wide) / RATIO, w: size.wide, h: size.high, rot: (r * Math.PI) / 180, k, bg: '#fff', cells: cellsOf(photo, ph * ratio, EDGE, EDGE) };
+    }),
+  ], [pages, now, neon, bg]);
   return (
-    <BirthReact post={post} own={own} hidden={hidden || !!neon} still>
+    <BirthReact post={post} pile={pile} own={own} hidden={hidden || !!neon} still>
       <View style={{ width: '100%', aspectRatio: RATIO, overflow: 'hidden', backgroundColor: neon ? bg : C.surface2 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && pages.map((p, k) => (
           <Print key={k} photo={p.photo} name={st.names(p.with)} slot={now.indexOf(k)} w={w} glow={neon?.season.left} onPress={() => press(k)} />
@@ -47,9 +56,14 @@ export function AlbumScatter({ post, own, hidden }: { post: Post; own: boolean; 
   );
 }
 
+/** プリント1枚の大きさ。写真は切らずに見せる（人数で形が違う）。縦に長いものは、高さをそろえて幅をせまくする */
+function printOf(photo: Photo, w: number) {
+  const ratio = togetherRatio(photo), full = w * PRINT - EDGE * 2, ph = Math.min(full / ratio, full * 0.86);
+  return { ratio, ph, wide: ph * ratio + EDGE * 2, high: ph + EDGE + FOOT };
+}
+
 function Print({ photo, name, slot, w, glow, onPress }: { photo: Photo; name: string; slot: number; w: number; glow?: string; onPress: () => void }) {
-  // 写真は切らずに見せる（人数で形が違う）。縦に長いものは、高さをそろえて幅をせまくする
-  const ratio = togetherRatio(photo), full = w * PRINT - EDGE * 2, ph = Math.min(full / ratio, full * 0.86), wide = ph * ratio + EDGE * 2, high = ph + EDGE + FOOT;
+  const { wide, high } = printOf(photo, w);
   const [x, y, r, k] = SLOTS[slot % SLOTS.length];
   const at = useRef(new Animated.ValueXY({ x, y })).current, rot = useRef(new Animated.Value(r)).current, size = useRef(new Animated.Value(k)).current;
   const calm = useRef(false); // 「視差効果を減らす」の設定
