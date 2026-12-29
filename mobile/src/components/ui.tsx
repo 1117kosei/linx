@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
-import type { Friend, Photo, Shape } from '../data';
+import type { Friend, Photo } from '../data';
 import { C, PALETTE } from '../theme';
 import { useLook } from '../look';
 import { sampleFace, samplePhoto } from '../samplePhotos';
@@ -59,26 +59,6 @@ export function Logo({ color }: { color?: string }) {
       <RingsMark size={24} left={ink} right={ink} />
       <Svg width={42.2} height={17.7} viewBox="0 -840 2009 844"><Path d={WORD} fill={ink} /></Svg>
     </View>
-  );
-}
-
-// ハートと星の形（100x100）
-const HEART = 'M50 86 C20 66 6 48 13 30 C20 13 42 11 50 29 C58 11 80 13 87 30 C94 48 80 66 50 86 Z';
-const STAR = (() => {
-  const p: string[] = [];
-  for (let k = 0; k < 10; k++) {
-    const r = k % 2 === 0 ? 42 : 18, a = -Math.PI / 2 + (k * Math.PI) / 5;
-    p.push(`${(50 + r * Math.cos(a)).toFixed(1)} ${(54 + r * Math.sin(a)).toFixed(1)}`);
-  }
-  return `M${p.join(' L')} Z`;
-})();
-
-export function ShapeIcon({ shape, size = 20, color = '#fff', fill = false, stroke = 10 }:
-  { shape: Shape; size?: number; color?: string; fill?: boolean; stroke?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Path d={shape === 'heart' ? HEART : STAR} stroke={color} strokeWidth={stroke} strokeLinejoin="round" fill={fill ? color : 'none'} />
-    </Svg>
   );
 }
 

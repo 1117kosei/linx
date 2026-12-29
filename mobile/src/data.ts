@@ -17,13 +17,14 @@ export type Friend = {
   pins?: { id: string; title: string; dayOffset: number; photo: Photo }[];
 };
 
-export type Shape = 'heart' | 'star';
+/** 反応の形。birth=誕生日の数字。heart と star は前の版で送られたもの（数字にして見せる） */
+export type Shape = 'heart' | 'star' | 'birth';
 
 /** 誕生日の人への寄せ書き。当日なら届き、前なら当日に届くよう予約 */
 export type Wish = { id: string; from: string; stamp: string; text: string; at?: number };
-export const SHAPE_LABEL: Record<Shape, string> = { heart: 'ハート', star: '星' };
 
-export type Reaction = { who: string; shape: Shape; at?: number };
+/** 誕生日の数字の反応。x, y=写真の左上を0、右下を1とした場所。month, day=友達でない人から届いたとき用 */
+export type Reaction = { who: string; shape: Shape; x?: number; y?: number; month?: number; day?: number; at?: number };
 export type Comment = { id: string; who: string; text: string; at?: number };
 
 /** 写真: 自分で撮った写真（uri）以外はダミーの絵 */
@@ -184,17 +185,17 @@ export function makeSeed() {
   const CP = (scene: number, n: number): Photo => ({ kind: 'composite', parts: Array.from({ length: n }, (_, i) => P(scene * 10 + i)) });
   const posts: Post[] = [
     { id: uid(), from: 'yui_yui', with: ['hinata.h'], title: '膝の上の猫', text: 'ひなたの家の猫が初めて膝に乗ってくれた。今日は動けない', dayOffset: 0, minutesAgo: 8, photo: CP(0, 2),
-      reactions: [{ who: 'ren_r', shape: 'heart' }, { who: 'mio.mio', shape: 'star' }],
+      reactions: [],
       comments: [{ id: uid(), who: 'ren_r', text: 'それは動けないやつ' }, { id: uid(), who: 'hinata.h', text: 'うちの子えらい' }] },
     { id: uid(), from: 'mio.mio', with: ['haruto.k'], title: 'フットサル観戦', text: '', dayOffset: 0, minutesAgo: 120,
       photo: CP(9, 2),
-      reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'sota88', shape: 'heart' }, { who: 'ren_r', shape: 'star' }] },
+      reactions: [] },
     { id: uid(), from: 'ren_r', with: ['kaito_k', 'sota88'], title: '1曲、弾けた', text: 'スタジオでずっと練習してた曲、3人で最後まで弾けた', dayOffset: 0, minutesAgo: 60, photo: CP(7, 3),
-      reactions: [{ who: 'yui_yui', shape: 'star' }],
+      reactions: [],
       comments: [{ id: uid(), who: 'yui_yui', text: '今度聴かせて！' }] },
     { id: uid(), from: 'aoi.a', with: ['itsuki_i'], title: 'レポート完走', text: '図書館で2人でレポート提出した。ちょっと寝る', dayOffset: 0, minutesAgo: 130, photo: CP(4, 2), reactions: [] },
     { id: uid(), from: 'sakura_0412', with: ['yui_yui', 'mio.mio', 'riku_r'], title: '誕生日ケーキ', text: 'みんなありがとう！', dayOffset: 0, minutesAgo: 200, photo: CP(8, 4),
-      reactions: [{ who: 'yui_yui', shape: 'heart' }, { who: 'mio.mio', shape: 'heart' }, { who: 'aoi.a', shape: 'heart' }] },
+      reactions: [] },
   ];
 
   posts.forEach((p) => { p.back = sampleBack([p.from, ...p.with]); });

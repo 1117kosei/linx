@@ -151,6 +151,16 @@ check('友達の友達は名前だけ（誕生日は出ない）', sc.people.len
 await c.call('react', { p_post: s.postId, p_shape: 'star' });
 await a.call('add_comment', { p_post: s.postId, p_text: 'いいね' });
 check('だれの反応かは写っている人にだけ', (await b.st()).posts[0].reactions[0].who === c.id);
+await c.call('react', { p_post: s.postId, p_shape: 'birth', p_x: 0.2, p_y: 0.7 });
+await c.call('react', { p_post: s.postId, p_shape: 'birth', p_x: 0.6, p_y: 0.3 });
+let rs = (await b.st()).posts[0].reactions;
+check('誕生日の数字は1人1個で、送り直すと動く', rs.length === 1 && Math.abs(rs[0].x - 0.6) < 1e-4 && rs[0].month === 5 && rs[0].day === 3, rs);
+await b.call('react', { p_post: s.postId, p_shape: 'birth', p_x: 0.1, p_y: 0.1 });
+rs = (await c.st()).posts[0].reactions;
+check('写っていない人には、自分の数字しか届かない（人数もわからない）', rs.length === 1 && rs[0].who === c.id, rs);
+check('写っている人には全員分届く', (await a.st()).posts[0].reactions.length === 2);
+await b.call('react', { p_post: s.postId, p_shape: null });
+check('写真の外には置けない', !!(await c.call('react', { p_post: s.postId, p_shape: 'birth', p_x: 1.5, p_y: 0.3 })).error);
 await a.call('accept_invite', { p_invite: (await c.st()).me.invite });
 
 await a.call('send_message', { p_to: b.id, p_text: 'ひみつの話' });
