@@ -48,7 +48,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const got = st.wishes.me ?? [];
   const writers = new Set(got.map((w) => w.from)).size;
   const [gifts, setGifts] = useState<Frame | true | null>(null); // 割れた風船の場所
-  const popped = (frame?: Frame) => { if (got.length) setGifts(frame ?? true); else st.show('友達から寄せ書きが届くと、風船の中に入ります'); };
+  const popped = (frame?: Frame) => { if (got.some((w) => w.shots?.some((x) => x.photo))) setGifts(frame ?? true); else st.show(got.length ? '写真が届くと、風船の中に入ります。言葉は裏のろうそくで読めます' : '友達から写真が届くと、風船の中に入ります'); };
   // ろうそくを消せるのは本人だけ。消したことは、その日の間スマホに覚えておく
   const stamp = `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}`;
   const [out, setOutState] = useState(() => localStorage.getItem('linx.blown') === stamp);
@@ -151,7 +151,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
           <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
             {party ? (
               <BirthdayNumber kind={on === 'back' ? 'candle' : 'balloon'} layout={dayLayout(t.getDate())} photos={shine} color={st.me.color} lit={writers} out={out} wind={wind} active={on === side && !front}
-                label={on === 'front' ? `${date}。誕生日の風船。押すと割れて、届いた寄せ書きが出ます` : `${date}。${writers}人が火をつけたろうそく。押すと${out ? 'もう一度つきます' : '消えます'}`}
+                label={on === 'front' ? `${date}。誕生日の風船。押すと割れて、届いた写真が出ます` : `${date}。${writers}人が火をつけたろうそく。押すと${out ? 'もう一度つきます' : '消えます'}`}
                 onPress={on === 'front' ? popped : () => { if (writers) setOut(!out); }}>
                 {on === 'back' ? <NeonNumber day={t.getDate()} onPress={() => {}} label="" /> : <DayNumber day={t.getDate()} hold={false} onPress={() => {}} label="" />}
               </BirthdayNumber>

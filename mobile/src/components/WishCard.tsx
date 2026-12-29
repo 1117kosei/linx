@@ -7,10 +7,10 @@ import { birthShape } from './BirthPhoto';
 import { H, TOP } from './DayNumber';
 
 /** 写真のうら。children=言葉（書くときは入力欄）、下に書いた人の名前と誕生日の数字 */
-export function CardBack({ from, name, tight, children }: { from?: Friend; name: string; /** まわりの余白を小さく */ tight?: boolean; children: React.ReactNode }) {
+export function CardBack({ from, name, children }: { from?: Friend; name: string; children: React.ReactNode }) {
   const shape = from?.month ? birthShape(from.month, from.day) : null;
   return (
-    <View style={[s.card, { padding: tight ? 16 : 22 }]}>
+    <View style={[s.card, { padding: 22 }]}>
       <View style={{ flex: 1 }}>{children}</View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: 10 }}>
         <Text style={{ color: C.ink, fontSize: 16, fontWeight: '700' }}>{name}</Text>
