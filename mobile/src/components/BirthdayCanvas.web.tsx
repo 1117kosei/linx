@@ -5,12 +5,12 @@ export type CanvasProps = Scene & {
   kind: Kind; layout: Layout; flat?: number;
   /** 風船に映す写真の場所（2枚まで）と、写真がないときの色 */
   photos: string[]; color: string;
-  /** 割った場所（数字の枠の中の横の割合）。n が変わるたびに1回割れる */
-  pop?: { x: number; n: number }; onReady: () => void;
+  /** 割った場所（数字の枠の横幅を1とした割合）。n が変わるたびに1回割れる */
+  pop?: { x: number; y: number; n: number }; /** 膜が裂けて落ちる割れ方（画面全体に描ける、Web版だけ） */ foil?: boolean; onReady: () => void;
 };
 
 /** 誕生日の日の数字（風船・ろうそく）を描く板。数字の枠より少し広い */
-export function BirthdayCanvas({ kind, layout, flat, photos, color, lit, out, wind, active, pop, onReady }: CanvasProps) {
+export function BirthdayCanvas({ kind, layout, flat, photos, color, lit, out, wind, active, pop, foil = true, onReady }: CanvasProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const live = useRef<Drawing | null>(null);
   const scene = useRef<Scene>({ lit, out, wind, active });
@@ -27,11 +27,11 @@ export function BirthdayCanvas({ kind, layout, flat, photos, color, lit, out, wi
       cv = document.createElement('canvas');
       cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
       box.appendChild(cv);
-      live.current = drawBirthday(cv, { kind, layout: JSON.parse(form), flat, photos: key ? key.split(' ') : [], color, onReady: () => ready.current() }, scene.current);
+      live.current = drawBirthday(cv, { kind, layout: JSON.parse(form), flat, photos: key ? key.split(' ') : [], color, foil, onReady: () => ready.current() }, scene.current);
     }, 60);
     return () => { clearTimeout(wait); live.current?.stop(); live.current = null; cv?.remove(); };
-  }, [kind, form, flat, key, color]);
+  }, [kind, form, flat, key, color, foil]);
   useEffect(() => { live.current?.set({ lit, out, wind, active }); }, [lit, out, wind, active]);
-  useEffect(() => { if (pop) live.current?.pop(pop.x); }, [pop]);
+  useEffect(() => { if (pop) live.current?.pop(pop.x, pop.y); }, [pop]);
   return <span ref={ref} aria-hidden />;
 }
