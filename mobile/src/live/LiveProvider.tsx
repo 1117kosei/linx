@@ -36,8 +36,8 @@ type Far = {
 /** 近くにいる友達のお知らせ（supabase/migrations の near_state）。アプリ版だけ */
 type Near = { picks: string[]; hits: { from: string; at: string }[] };
 /** つつく（supabase/migrations の poke_state）。block=友達ごとの、つつけない理由（null=つつける） */
-type Pokes = { block: Record<string, PokeWhy | null>; rest: boolean; got: { from: string; at: string; today: boolean }[] };
-const NO_POKES: Pokes = { block: {}, rest: false, got: [] };
+type Pokes = { block: Record<string, PokeWhy | null>; rest: boolean; /** メッセージの通知がオンか */ chat: boolean; got: { from: string; at: string; today: boolean }[] };
+const NO_POKES: Pokes = { block: {}, rest: false, chat: true, got: [] };
 const NO_NEAR: Near = { picks: [], hits: [] };
 export type Found = Person & { status: 'me' | 'friend' | 'sent' | 'received' | 'none' };
 
@@ -363,6 +363,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       await refresh();
     },
     setPokeRest: (on) => { setPokes((k) => ({ ...k, rest: on })); send('poke_rest', { p_on: on }); },
+    chatPush: pokes.chat, setChatPush: (on) => { setPokes((k) => ({ ...k, chat: on })); send('chat_push', { p_on: on }); },
     addWish: (to, stamp, text, shots) => {
       const posts = shots.flatMap((x) => x.postId ?? []);
       send('add_wish', { p_to: to, p_stamp: stamp, p_text: text, ...(posts.length && { p_posts: posts }) }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now(), posts }, ...s.wishes.filter((w) => w.from !== myId || w.to !== to)] }));
