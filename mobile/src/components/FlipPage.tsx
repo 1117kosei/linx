@@ -15,7 +15,7 @@ const lift = (deg: number) => Math.sin((Math.abs(deg) / 180) * Math.PI);
  * 表と裏は両方とも置いたままにして、止まっている間は向いているほうだけをふつうの画面として出す（回転をかけない）
  */
 export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, back, backColor, style }: {
-  ref?: React.Ref<FlipHandle>; side: Side; onSide: (s: Side) => void; enabled: boolean;
+  ref?: React.Ref<FlipHandle>; side: Side; /** swiped=指でめくった（文字を押したのではない） */ onSide: (s: Side, swiped: boolean) => void; enabled: boolean;
   /** 裏があることを知らせるために、1回だけ少し傾ける */
   nudge?: boolean; onStart?: () => void; front: React.ReactNode; back: React.ReactNode; backColor: string; style?: object;
 }) {
@@ -47,9 +47,9 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
 
   const { begin, settle, pan } = useMemo(() => {
     const begin = () => { live.current.busy = true; live.current.onStart?.(); setTurning(true); };
-    const settle = (from: number, to: number) => {
+    const settle = (from: number, to: number, swiped = true) => {
       const done = () => {
-        if (to) { fx.snap(); if (live.current.side === 'front') fx.neon(); live.current.onSide(live.current.side === 'front' ? 'back' : 'front'); }
+        if (to) { fx.snap(); if (live.current.side === 'front') fx.neon(); live.current.onSide(live.current.side === 'front' ? 'back' : 'front', swiped); }
         deg.setValue(0);
         setTurning(false);
         live.current.busy = false;
@@ -77,7 +77,7 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     return { begin, settle, pan };
   }, [deg]);
 
-  useImperativeHandle(ref, () => ({ flip: () => { if (live.current.enabled && !live.current.busy) { begin(); settle(0, -180); } } }), [begin, settle]);
+  useImperativeHandle(ref, () => ({ flip: () => { if (live.current.enabled && !live.current.busy) { begin(); settle(0, -180, false); } } }), [begin, settle]);
 
   useEffect(() => {
     if (!nudge || !enabled) return;
