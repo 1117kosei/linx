@@ -15,7 +15,7 @@ import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
 import { call } from '../live/supabase';
 import { inviteUrl } from '../live/invite';
-import { loadUrls, uploadShot, urlOf } from '../live/photos';
+import { loadUrls, stopped, uploadShot, urlOf } from '../live/photos';
 import { askMotion, useShake } from '../live/useShake';
 import { Person, remoteWhy, toFriend } from '../live/LiveProvider';
 import { FarCalling } from './LiveCall';
@@ -234,7 +234,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
         // 表（外カメ）はなくてはいけない。裏（内カメ）は、撮れなくても表だけで送る
         let front: ReturnType<typeof uploadShot> | null = null;
         let back: ReturnType<typeof uploadShot> | null = null;
-        let noBack = false;
+        let noBack = false, badBack = false;
         for (const side of both ? [one, two] : [one]) {
           try {
             if (side !== one) await turnTo(side);
@@ -246,12 +246,13 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           }
         }
         setFacing(null);
-        const inner = await (back as ReturnType<typeof uploadShot> | null)?.catch(() => { noBack = true; return null; }) ?? null;
+        const inner = await (back as ReturnType<typeof uploadShot> | null)?.catch((e) => { noBack = true; badBack = stopped(e); return null; }) ?? null;
         const outer = await front!;
         await run('link_photo', { p_take: take, p_path: outer.path, p_back: inner?.path ?? null, p_film: outer.film, p_film_back: inner?.film ?? null });
-        if (noBack) setMsg('内カメで撮れなかったので、あなたの写真は表だけです');
+        if (badBack) setMsg('内カメの写真は、はだかなどが写っているかもしれないので自動で止めました。あなたの写真は表だけです');
+        else if (noBack) setMsg('内カメで撮れなかったので、あなたの写真は表だけです');
       } catch (e) {
-        setMsg((e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
+        setMsg(stopped(e) ? 'はだかなどが写っているかもしれないので、あなたの写真を自動で止めました。撮りなおしてみてね' : (e as Error).message === 'camera' ? 'カメラが使えなかったので、あなたの写真は入りません' : '写真を送れませんでした');
       }
       setFacing(null);
       setSending(false);

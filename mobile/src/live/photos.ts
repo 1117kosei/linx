@@ -58,8 +58,25 @@ async function put(folder: string, body: ArrayBuffer) {
 }
 const bytes = async (uri: string) => (await fetch(uri)).arrayBuffer();
 
+/** 置いた写真を、サーバーの中の係に見てもらう。性的な写真なら 'stopped_photo' で止める。
+ *  係が止まっている・遅いときは待たずに進む（係があとから見て、だめなら消す） */
+async function checkPhotos(names: string[]) {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), 8000);
+  try {
+    const { data } = await sb.functions.invoke<{ name: string; ok: boolean }[]>('photo-check', { body: { names }, signal: stop.signal });
+    if (Array.isArray(data) && data.some((d) => d.ok === false)) throw new Error('stopped_photo');
+  } finally {
+    clearTimeout(t);
+  }
+}
+/** checkPhotos で止まった写真か */
+export const stopped = (e: unknown) => (e as Error)?.message === 'stopped_photo';
+
 export async function upload(folder: string, uri: string, width: number, ratio?: number) {
-  return put(folder, await bytes(await shrink(uri, width, ratio)));
+  const path = await put(folder, await bytes(await shrink(uri, width, ratio)));
+  await checkPhotos([path]);
+  return path;
 }
 
 /** リンクで撮った写真。あとで全員にフィルムの色をかけられるように、色をかけた1枚も送っておく。そちらが作れなくても、もとの写真だけで進める */
@@ -69,5 +86,6 @@ export async function uploadShot(folder: string, uri: string, width: number, rat
     bytes(small).then((b) => put(folder, b)),
     filmBytes(small).then((b) => put(folder, b)).catch(() => null),
   ]);
+  await checkPhotos(film ? [path, film] : [path]);
   return { path, film };
 }
