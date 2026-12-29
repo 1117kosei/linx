@@ -34,7 +34,7 @@ export function usePush() {
   return { state, busy, turn };
 }
 
-const LATER = 'linx.pushLater';
+export const LATER = 'linx.pushLater';
 /** チャット一覧の上に出す「通知をオンにする」のさそい。オンにするか閉じると、もう出さない */
 export function PushAsk() {
   const { state, busy, turn } = usePush();
