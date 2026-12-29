@@ -74,6 +74,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const shine: Photo[] = !party ? [] : [...got.flatMap((w) => w.shots ?? []).flatMap((x) => x.photo ?? []).slice(0, 1), ...(st.me.photo ? [{ kind: 'uri', uri: st.me.photo } as Photo] : [])];
   const flip = useRef<FlipHandle>(null);
   const [knows, setKnows] = useState(() => localStorage.getItem('linx.flipped') === '1'); // 1回でも裏返したことがある
+  const [swiped, setSwiped] = useState(() => localStorage.getItem('linx.swiped') === '1'); // 指でめくれた人には「裏を見る」の文字を出さない
   const lists = { front: useRef<React.ComponentRef<typeof ScrollView>>(null), back: useRef<React.ComponentRef<typeof ScrollView>>(null) };
   const [ownOpen, setOwnOpen] = useState(false);
   // 使い方は、まだ1回も送っていない時に、最初の「友達の投稿」だけに出す
@@ -159,7 +160,8 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
             <View style={{ paddingTop: 20, paddingBottom: look.neon?.season.tops ? 38 : 22 }}>
               <View style={s.row}>
                 <Text style={[b, { flex: 1 }]}>{t.getMonth() + 1}月 {WD[t.getDay()]}曜日</Text>
-                <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、秘密基地を見る' : '表に戻す'}>
+                <Pressable onPress={() => { fx.tap(); flip.current?.flip(); }} hitSlop={swiped ? 0 : 12} accessibilityRole="button" accessibilityLabel={on === 'front' ? '裏返して、秘密基地を見る' : '表に戻す'}
+                  style={swiped && s.readOnly}>
                   <Text style={b}>{on === 'front' ? '裏を見る' : '表に戻す'}</Text>
                 </Pressable>
               </View>
@@ -198,7 +200,7 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   return (
     <View style={{ flex: 1, backgroundColor: side === 'back' ? neonLook.bg : C.bg, paddingBottom: BAR + Math.max(insets.bottom, 10) }} {...pr.panHandlers}>
       <FlipPage ref={flip} side={side} enabled nudge={!knows && !covered} front={page('front')} back={page('back')} backColor={neonLook.bg}
-        onSide={(x) => { setSide(x); if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
+        onSide={(x, hand) => { setSide(x); if (hand && !swiped) { localStorage.setItem('linx.swiped', '1'); setSwiped(true); } if (!knows) { localStorage.setItem('linx.flipped', '1'); setKnows(true); } }}
         onStart={() => lists[side === 'front' ? 'back' : 'front'].current?.scrollTo({ y: scrollY.current, animated: false })} />
 
       {gifts && <GiftStory onClose={() => setGifts(false)} onPost={canAlbum ? () => { setGifts(false); nav.open({ kind: 'album' }); } : undefined} />}
@@ -412,6 +414,8 @@ function Comments({ post }: { post: Post }) {
 }
 
 const s = StyleSheet.create({
+  /** 目には見えず、画面の読み上げだけが使えるボタン */
+  readOnly: { position: 'absolute', right: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   header: { flexDirection: 'row', alignItems: 'center', height: 46, paddingLeft: 20, paddingRight: 10, zIndex: 2 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 9, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ff4d5e' },
