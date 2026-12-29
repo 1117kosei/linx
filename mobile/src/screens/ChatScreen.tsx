@@ -38,7 +38,7 @@ export function ChatListScreen() {
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: 190 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 60 }}>
         <Text style={{ color: C.ink, fontSize: 26, fontWeight: '800' }}>チャット</Text>
-        <Pressable onPress={() => { fx.tap(); if (st.live) st.show('グループは準備中です'); else nav.open({ kind: 'pickMembers' }); }} hitSlop={12}
+        <Pressable onPress={() => { fx.tap(); nav.open({ kind: 'pickMembers' }); }} hitSlop={12}
           style={({ pressed }) => pressed && { opacity: 0.6 }} accessibilityRole="button">
           <Text style={{ color: C.ink, fontSize: 15, fontWeight: '800' }}>グループを作る</Text>
         </Pressable>
