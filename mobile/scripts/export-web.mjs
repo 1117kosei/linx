@@ -11,6 +11,10 @@ const relative = (s) => s.replaceAll('"/assets/', '"assets/').replaceAll('"/_exp
 const now = readFileSync('../index.html', 'utf8');
 const head = now.slice(0, now.indexOf('</style>', now.indexOf('id="expo-reset"')) + '</style>'.length);
 const SW = '<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>';
+// 開いた人数を数える（app.visits）。でたらめな番号をブラウザに1つ作り、1日1回だけ送る。名前やアカウントは送らない。公開しているURLで開いたときだけ
+const config = readFileSync('src/config.ts', 'utf8');
+const [, server] = config.match(/SUPABASE_URL \?\? '([^']+)'/), [, key] = config.match(/PUBLISHABLE_KEY \?\? '([^']+)'/);
+const count = (site) => `<script>(()=>{try{if(location.hostname!=="1117kosei.github.io"||navigator.webdriver)return;const s=localStorage,d=new Date().toDateString(),k="linx.visit.${site}";if(s.getItem(k)===d)return;const w=s.getItem("linx.visitor")||crypto.randomUUID();s.setItem("linx.visitor",w);fetch("${server}/rest/v1/rpc/count_visit",{method:"POST",headers:{apikey:"${key}","content-type":"application/json"},body:JSON.stringify({p_site:"${site}",p_who:w})}).then(r=>{if(r.ok)s.setItem(k,d)}).catch(()=>{})}catch{}})()</script>\n`;
 function page(dist, head, tail) {
   const made = readFileSync(join(dist, 'index.html'), 'utf8');
   const main = made.match(/<script src="\/([^"]+)"/)[1];
@@ -35,7 +39,7 @@ function build(env) {
 }
 
 const dist = build({});
-const { main, html } = page(dist, head, SW);
+const { main, html } = page(dist, head, `${SW}\n${count('web')}`);
 writeFileSync(join(out, 'index.html'), html);
 
 // デモ版: サーバーの場所を空にして書き出す。写真と音とアイコンは本物版と同じファイルを使う
@@ -43,7 +47,7 @@ const demo = build({ EXPO_PUBLIC_SUPABASE_URL: '' });
 const up = (h) => h.replaceAll('"assets/', '"../assets/').replaceAll('"_expo/', '"../_expo/').replaceAll('href="icons/', 'href="../icons/')
   .replace(/\s*<link rel="manifest"[^>]*>/, '').replace('<title>Linx</title>', '<title>Linx デモ</title>').replace('app-title" content="Linx"', 'app-title" content="Linx デモ"');
 mkdirSync(join(out, 'demo'), { recursive: true });
-writeFileSync(join(out, 'demo/index.html'), up(page(demo, head, '').html));
+writeFileSync(join(out, 'demo/index.html'), up(page(demo, head, count('demo')).html));
 rmSync(demo, { recursive: true, force: true });
 
 for (const d of ['assets', '_expo']) {

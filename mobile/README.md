@@ -72,6 +72,8 @@ Supabase の Authentication → URL Configuration → Redirect URLs に、次の
 
 `node scripts/export-web.mjs`（本物版とデモ版の両方。ルートの `index.html`・`demo/`・`assets/`・`_expo/`・`sw.js` が新しくなります）
 
+Web版とデモを開いた人数は、書き出しのときに入れる短いスクリプトが数える（`app.visits`）。ブラウザごとのでたらめな番号だけを1日1回送り、名前やアカウントは送らない。見方は `supabase/migrations/20261230000000_visits.sql` の頭にある
+
 ## ファイル
 
 - `App.tsx` 下のタブと画面の切り替え
