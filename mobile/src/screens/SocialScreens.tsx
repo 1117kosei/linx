@@ -105,7 +105,7 @@ export function NotifsScreen() {
     st.posts.filter((p) => p.from === 'me' || p.with.includes('me')).forEach((p) => {
       p.reactions.filter((r) => r.who !== 'me').forEach((r, i) => {
         const f = st.friend(r.who);
-        if (f) out.push({ key: `r${p.id}${i}`, who: f, text: `があなたの「${p.title || 'きょうの投稿'}」に${f.month || r.month ? `「${f.month || r.month}.${f.day || r.day}」` : '誕生日'}を送りました`, when: ago(r.at), at: r.at });
+        if (f) out.push({ key: `r${p.id}${i}`, who: f, text: `があなたの「${p.title || (p.album ? '友達との写真' : 'きょうの投稿')}」に${f.month || r.month ? `「${f.month || r.month}.${f.day || r.day}」` : '誕生日'}を送りました`, when: ago(r.at), at: r.at });
       });
       (p.comments || []).filter((c) => c.who !== 'me').forEach((c) => {
         const f = st.friend(c.who);

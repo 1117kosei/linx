@@ -25,7 +25,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "誕生日のろうそくを、息で消すために使います。録音はしません"
+        }
+      ],
       [
         "expo-image-picker",
         {

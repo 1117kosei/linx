@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DemoProvider, useStore } from './src/store';
+import { DemoProvider, isMyDay, useStore } from './src/store';
 import { LIVE } from './src/live/supabase';
 import { LiveProvider } from './src/live/LiveProvider';
 import { onNearTap } from './src/live/near';
@@ -16,13 +16,15 @@ import { IncomingCall } from './src/screens/LiveCall';
 import { LiveAddFriendScreen, OpenedInvite } from './src/screens/LiveAddFriend';
 import { C } from './src/theme';
 import { NEON } from './src/look';
-import { pale, seasonOf } from './src/seasons';
+import { BIRTHDAY, pale, seasonOf } from './src/seasons';
 import { today } from './src/data';
 import { fx } from './src/fx';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
 import RemoteLink from './src/screens/RemoteLink';
 import TodayScreen from './src/screens/TodayScreen';
+import WishScreen from './src/screens/WishScreen';
+import AlbumScreen from './src/screens/AlbumScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import MemoriesScreen from './src/screens/MemoriesScreen';
 import { ChatListScreen, ChatRoomScreen } from './src/screens/ChatScreen';
@@ -92,12 +94,14 @@ function Root() {
               {page.kind === 'notifs' && <NotifsScreen />}
               {page.kind === 'profile' && <FriendProfileScreen id={page.id} />}
               {page.kind === 'editProfile' && <EditProfileScreen />}
+              {page.kind === 'wish' && <WishScreen id={page.id} />}
+              {page.kind === 'album' && <AlbumScreen />}
               {page.kind === 'near' && <NearScreen />}
               {page.kind === 'remote' && <RemoteFromSky id={page.id} />}
             </View>
           )}
         </View>
-        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote')) && <TabBar shoot={!page} neon={dark} />}
+        {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote' || page.kind === 'wish' || page.kind === 'album')) && <TabBar shoot={!page} neon={dark} />}
         {LIVE && <OpenedInvite />}
         {LIVE && !linkOpen && !shareId && <IncomingCall />}
         {toast && <Toast text={toast} neon={dark} />}
@@ -124,7 +128,7 @@ function RemoteFromSky({ id }: { id: string }) {
 function TabBar({ shoot, neon }: { shoot: boolean; neon: boolean }) {
   const { tab, setTab, openLink } = useNav();
   const insets = useSafeAreaInsets();
-  const { wall, button } = seasonOf(today());
+  const { wall, button } = isMyDay(useStore()) ? BIRTHDAY : seasonOf(today());
   const item = (t: Tab) => {
     const on = tab === t;
     return (

@@ -18,10 +18,10 @@ type State = {
   friends: (Full & { since: string; pins: { id: string; title: string; at: string; photos: string[] | null }[] })[];
   people: Person[];
   requests: (Person & { at: string })[];
-  posts: { id: string; at: string; people: { id: string; photo: string | null; back: string | null; locked?: boolean; title: string; gone: boolean }[];
+  posts: { id: string; at: string; album?: { id: string; photo: string | null }[][]; people: { id: string; photo: string | null; back: string | null; locked?: boolean; title: string; gone: boolean }[];
     reactions: { who: string | null; shape: Shape; at: string; x?: number | null; y?: number | null; month?: number; day?: number }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
-  wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
+  wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string; posts?: string[] }[];
   annivs: (Omit<Anniversary, 'who'> & { who: string })[];
 };
 /** 遠隔リンクのこと（supabase/migrations の remote_state） */
@@ -116,7 +116,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
       const [s, r, n, k] = await Promise.all([call<State | null>('linx_state'), call<Far>('remote_state'), NEAR ? call<Near>('near_state').catch(() => null) : null, call<Pokes>('poke_state').catch(() => null)]);
       if (s) {
         await loadUrls([s.me.photo, ...s.friends.flatMap((f) => [f.photo, ...f.pins.flatMap((p) => p.photos ?? [])]), ...s.people.map((p) => p.photo),
-          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => p.people.flatMap((x) => [x.photo, x.back]))]);
+          ...s.requests.map((p) => p.photo), ...s.posts.flatMap((p) => [...p.people.flatMap((x) => [x.photo, x.back]), ...(p.album ?? []).flat().map((x) => x.photo)])]);
       }
       setFar(r);
       if (n) setNear(n);
@@ -185,16 +185,18 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     }));
     const isFriend = new Set(friends.map((f) => f.id));
     const remote = new Set(far.posts);
-    const posts = state.posts.map((p): Post => {
+    // 中の写真が全部見られなくなったアルバムは、出さない
+    const posts = state.posts.filter((p) => p.album?.length || p.people.some((x) => x.photo)).map((p): Post => {
       const mine = p.people.some((x) => x.id === myId);
       // 自分が写っていれば自分を、そうでなければ友達（タイトルを付けた人が優先）を先頭にして、その人のタイトルを出す。
       // 自分の投稿を消した人（gone）は、写真には残るが先頭にはしない
       const lead = p.people.filter((x) => (mine ? x.id === myId : isFriend.has(x.id) && !x.gone));
       const first = lead.find((x) => x.title) ?? lead[0] ?? p.people[0];
       const people = [first, ...p.people.filter((x) => x !== first)];
+      const album = (p.album ?? []).map((a) => ({ photo: toPhoto(a.map((x) => x.photo)), with: a.map((x) => id(x.id)).filter((x) => x !== id(first.id)) }));
       return {
-        id: p.id, remote: remote.has(p.id), title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
-        dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)), cast: people.filter((x) => x.photo).map((x) => id(x.id)),
+        id: p.id, album: album.length ? album : undefined, remote: remote.has(p.id), title: first.title, text: '', from: id(first.id), with: people.slice(1).map((x) => id(x.id)),
+        dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: album[0]?.photo ?? toPhoto(people.map((x) => x.photo)), cast: people.filter((x) => x.photo).map((x) => id(x.id)),
         // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=まだ内カメでいっしょに撮っていない人
         back: people.some((x) => x.photo && (x.back || x.locked)) ? toPhoto(people.map((x) => x.photo && (x.locked ? LOCKED : x.back ?? x.photo))) : undefined,
         reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, x: r.x ?? undefined, y: r.y ?? undefined, month: r.month, day: r.day, at: Date.parse(r.at) })),
@@ -211,7 +213,12 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       (chats[m.from === myId ? m.to : m.from] ??= []).unshift({ id: m.id, from: id(m.from), text: m.text });
     });
     const wishes: Record<string, Wish[]> = {};
-    state.wishes.forEach((w) => (wishes[id(w.to)] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at) }));
+    // 添えた写真は、本人と書いた人にだけ届く。どちらも写っている投稿なので、posts の中にある
+    state.wishes.forEach((w) => {
+      const to = id(w.to), other = to === 'me' ? id(w.from) : to;
+      const shots = (w.posts ?? []).flatMap((x): LinkRecord[] => { const p = posts.find((q) => q.id === x); return p ? [{ id: p.id, postId: p.id, with: other, dayOffset: p.dayOffset, title: p.title, photo: p.photo }] : []; });
+      (wishes[to] ??= []).push({ id: w.id, from: id(w.from), stamp: w.stamp, text: w.text, at: Date.parse(w.at), shots });
+    });
     const requests = state.requests.map((r) => ({ ...toFriend(r), at: Date.parse(r.at) }));
     const newest = Math.max(0, ...requests.map((r) => r.at), ...friends.map((f) => f.since ?? 0), ...(wishes.me ?? []).map((w) => w.at ?? 0), ...far.missed.map((c) => Date.parse(c.at)), ...near.hits.map((h) => Date.parse(h.at)), ...pokes.got.map((k) => Date.parse(k.at)),
       ...posts.filter((p) => p.from === 'me').flatMap((p) => [...p.reactions, ...(p.comments ?? [])].filter((x) => x.who !== 'me').map((x) => x.at ?? 0)));
@@ -272,7 +279,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     ...data, live, friend, names, show, toast, birthTaught, shareId, setShareId, skyBg, setSkyBg,
     setBirthTaught: (v) => { localStorage.setItem('linx.birthTaught', v ? '1' : ''); setTaught(v); },
     history: (id) => data.links.filter((l) => l.with === id).sort((a, b) => a.dayOffset - b.dayOffset),
-    postedToday: data.posts.some((p) => p.from === 'me' && p.dayOffset === 0),
+    postedToday: data.posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.album),
     updateMe: async (p) => {
       const m = { ...data.me, ...p };
       let photo = m.photo === data.me.photo ? state.me.photo : null;
@@ -324,7 +331,22 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       await refresh();
     },
     setPokeRest: (on) => { setPokes((k) => ({ ...k, rest: on })); send('poke_rest', { p_on: on }); },
-    addWish: (to, stamp, text) => { send('add_wish', { p_to: to, p_stamp: stamp, p_text: text }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now() }, ...s.wishes] })); },
+    addWish: (to, stamp, text, shots) => {
+      const posts = shots.flatMap((x) => x.postId ?? []);
+      send('add_wish', { p_to: to, p_stamp: stamp, p_text: text, ...(posts.length && { p_posts: posts }) }, (s) => ({ ...s, wishes: [{ id: uid(), from: myId, to, stamp, text, at: now(), posts }, ...s.wishes.filter((w) => w.from !== myId || w.to !== to)] }));
+    },
+    postAlbum: async (shots) => {
+      try {
+        await call('post_album', { p_posts: shots.flatMap((x) => x.postId ?? []) });
+      } catch (e) {
+        const why = (e as Error).message;
+        show(why === 'done' ? '今日はもう出しました' : why === 'not_birthday' ? '誕生日の日だけ出せます' : FAIL);
+        await refresh();
+        return false;
+      }
+      await refresh();
+      return true;
+    },
     addAnniversary: (a) => { send('add_anniv', { p_title: a.title, p_month: a.month, p_day: a.day, p_emoji: a.emoji }, (s) => ({ ...s, annivs: [...s.annivs, { ...a, id: uid(), who: myId }] })); },
     notifSeen: data.newest <= seenAt,
     setNotifSeen: () => { localStorage.setItem('linx.seenAt', String(Date.now())); setSeenAt(Math.max(Date.now(), data.newest)); },

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, today, daysUntil, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** つつけない理由: 今日もうつついた・相手が今日もう撮った・相手がつつかれ休み・夜（0〜7時） */
@@ -33,7 +33,10 @@ export type Store = {
   skyBg: string | null;
   setSkyBg: (uri: string | null) => void;
   togglePin: (key: string) => boolean;
-  addWish: (to: string, stamp: string, text: string) => void;
+  /** 寄せ書きを送る（もう送ってあれば書き直す）。shots=添える写真（その人といっしょに撮ったもの） */
+  addWish: (to: string, stamp: string, text: string, shots: LinkRecord[]) => void;
+  /** 誕生日の日に、友達と撮った写真を何枚かまとめて「今日」に出す。出せたら true */
+  postAlbum: (shots: LinkRecord[]) => Promise<boolean>;
   friend: (id: string) => Friend | undefined;
   history: (id: string) => LinkRecord[];
   names: (ids: string[]) => string;
@@ -85,7 +88,9 @@ export const REMOTE_UNLOCK = 1;
 export const Ctx = createContext<Store | null>(null);
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const seed = useMemo(makeSeed, []);
+  // デモ版をアドレスの最後に #birthday を付けて開くと、今日が自分の誕生日になる
+  const party = useMemo(() => (globalThis as { location?: { hash?: string } }).location?.hash === '#birthday', []);
+  const seed = useMemo(() => makeSeed(party), [party]);
   const [friends, setFriends] = useState(seed.friends);
   const addFriend = useCallback((f: Friend) => setFriends((fs) => (fs.some((x) => x.id === f.id) ? fs : [...fs, f])), []);
   const [notifSeen, setNotifSeen] = useState(false);
@@ -108,7 +113,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [birthTaught, setBirthTaught] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [me, setMe] = useState<Friend>({ ...ME, bio: '写真と記念日が好き。会ったらリンクしよ' });
+  const [me, setMe] = useState<Friend>({ ...ME, ...(party && { month: today().getMonth() + 1, day: today().getDate() }), bio: '写真と記念日が好き。会ったらリンクしよ' });
   const updateMe = useCallback((p: Partial<Friend>) => setMe((m) => ({ ...m, ...p })), []);
   const friend = useCallback((id: string) => (id === 'me' ? me : friends.find((f) => f.id === id)), [friends, me]);
   const history = useCallback(
@@ -203,7 +208,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [pokeRest, setPokeRest] = useState(false);
   const pokes = useMemo(() => [{ from: 'mio.mio', at: Date.now() - 36e5, today: true }], []);
   const poke = useCallback((id: string) => { setPoked((p) => [...p, id]); show(`${friend(id)?.name ?? ''}をつつきました`); }, [friend, show]);
-  const pokeWhy = useCallback((id: string): PokeWhy | null => (poked.includes(id) ? 'done' : posts.some((p) => p.from === id && p.dayOffset === 0) ? 'posted' : null), [poked, posts]);
+  const pokeWhy = useCallback((id: string): PokeWhy | null => (poked.includes(id) ? 'done' : posts.some((p) => p.from === id && p.dayOffset === 0 && !p.album) ? 'posted' : null), [poked, posts]);
 
   const group = useCallback((id: string) => groups.find((g) => g.id === id), [groups]);
   const notice = useCallback((to: string, text: string) => {
@@ -228,15 +233,21 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setChats((c) => { const { [id]: _, ...rest } = c; return rest; });
   }, []);
 
-  const addWish = useCallback((to: string, stamp: string, text: string) => {
-    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text }, ...(w[to] || [])] }));
+  const addWish = useCallback((to: string, stamp: string, text: string, shots: LinkRecord[]) => {
+    setWishes((w) => ({ ...w, [to]: [{ id: uid(), from: 'me', stamp, text, shots }, ...(w[to] || []).filter((x) => x.from !== 'me')] }));
   }, []);
 
+  const postAlbum = useCallback(async (shots: LinkRecord[]) => {
+    const album = shots.map((x) => ({ photo: x.photo!, with: x.group ? links.filter((l) => l.group === x.group).map((l) => l.with) : [x.with] }));
+    setPosts((ps) => [{ id: uid(), from: 'me', with: [], title: '', text: '', dayOffset: 0, minutesAgo: 0, photo: album[0].photo, album, reactions: [] }, ...ps]);
+    return true;
+  }, [links]);
+
   const seen = useMemo(() => lockBacks(posts), [posts]);
-  const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote);
+  const postedToday = posts.some((p) => p.from === 'me' && p.dayOffset === 0 && !p.remote && !p.album);
 
   const value: Store = {
-    friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
+    friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, postAlbum, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
     show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send, poke, pokeWhy, pokes, pokeRest, setPokeRest,
     birthTaught, setBirthTaught, shareId, setShareId,
   };
@@ -248,6 +259,19 @@ export function useStore() {
   if (!s) throw new Error('StoreProvider がありません');
   return s;
 }
+
+/** 今日が自分の誕生日か（「今日」が風船とろうそくになる日。友達の画面は変えない） */
+export const isMyDay = (st: Store) => st.me.month > 0 && daysUntil(st.me.month, st.me.day) === 0;
+
+/** 今日もう誕生日のアルバムを出したか */
+export const albumDone = (st: Store) => st.posts.some((p) => p.album && p.from === 'me' && p.dayOffset === 0);
+
+/** 自分が友達と撮った写真を、1回の撮影につき1枚ずつ（新しい順） */
+export function allShots(st: Store): LinkRecord[] {
+  const had = new Set<string>();
+  return st.friends.flatMap((f) => photosWith(st, f.id)).sort((a, b) => a.dayOffset - b.dayOffset).filter((x) => { const k = shotKey(x); return !had.has(k) && !!had.add(k); });
+}
+export const shotKey = (x: LinkRecord) => x.postId ?? x.group ?? x.id;
 
 /** その人といっしょに撮った写真（新しい順）。遠隔リンクの写真も入れる（リンク回数には数えない） */
 export function photosWith(st: Store, id: string): LinkRecord[] {
