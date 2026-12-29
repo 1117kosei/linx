@@ -160,7 +160,6 @@ export default function ProfileScreen({ covered }: { covered: boolean }) {
           <View style={s.row}>
             <TextBtn label="友達一覧" text={`友達 ${st.friends.length}`} onPress={() => nav.open({ kind: 'friends' })} />
             <Text style={[s.sub, { flex: 1 }]} numberOfLines={1}>記念日 {annCount}{streak ? `　${streak}日連続` : ''}</Text>
-            <TextBtn label="欲しいものリスト" text={`欲しいもの${st.live ? '' : ' 2'}`} onPress={soon} />
           </View>
           <View style={s.row}>
             <Text style={[s.b, { flex: 1 }]}>ピン留め</Text>
