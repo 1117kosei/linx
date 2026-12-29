@@ -36,7 +36,7 @@ export function FarCalling({ fs, group, status, onClose }: { fs: Friend[]; group
   if (status !== 'calling') {
     return (
       <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
-        <Text style={s.big}>{status === 'declined' ? `${name}${group ? '' : 'は'}、今は出られないみたい` : `${group || name}との遠隔リンクが終わりました`}</Text>
+        <Text style={s.big}>{status === 'declined' ? `${name}${group ? '' : 'は'}、今は出られないみたい` : group ? `${group}の\n遠隔リンクが終わりました` : `${name}との遠隔リンクが終わりました`}</Text>
         <Sub style={{ textAlign: 'center', fontSize: 13 }}>{status === 'declined' ? 'また今度さそってみよう' : 'まだ投稿していないので、今日はもう一度呼べます'}</Sub>
         <Button size="lg" variant="outline" onPress={onClose}><UIText>とじる</UIText></Button>
       </View>
