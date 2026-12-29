@@ -9,7 +9,8 @@ const GAP = 36; // 文字の間
 const DOT = 126; // 点の大きさ
 const MIN_W = 1500; // 「1.1」のように短い日も、数字が高くなりすぎないようにする最低の幅
 
-function shape(month: number, day: number) {
+/** 誕生日（4.12）を1本の形にしたもの。左端が0、上端が -TOP、W=幅 */
+export function birthShape(month: number, day: number) {
   let x = 0, d = '';
   const put = (n: number) => { const g = DIGITS[n]; d += glyph(g.d, x - g.l); x += g.r - g.l + GAP; };
   [...String(month)].forEach((c) => put(+c));
@@ -20,7 +21,7 @@ function shape(month: number, day: number) {
 }
 
 /** 高さ tall のときの、誕生日の幅 */
-export const birthWidth = (month: number, day: number, tall: number) => (shape(month, day).W * tall) / H;
+export const birthWidth = (month: number, day: number, tall: number) => (birthShape(month, day).W * tall) / H;
 
 /**
  * 写真（なければその人の色）と、そのふちに重なる大きな誕生日（4.12）。プロフィールとチャットのカードで使う。
@@ -30,7 +31,7 @@ export const birthWidth = (month: number, day: number, tall: number) => (shape(m
 export function BirthPhoto({ f, id, width, photo, pad, num, top = 0 }:
   { f: Friend; id: string; width: number; photo: number; pad: number; num: { fit: number } | { tall: number }; top?: number }) {
   const has = f.month > 0;
-  const { d, W } = has ? shape(f.month, f.day) : { d: '', W: 1 };
+  const { d, W } = has ? birthShape(f.month, f.day) : { d: '', W: 1 };
   const k = 'fit' in num ? num.fit / Math.max(W, MIN_W) : num.tall / H; // 数字の形の 1 が何ピクセルか
   const half = has ? Math.round((H * k) / 2) : 0;
   const all = photo + half;

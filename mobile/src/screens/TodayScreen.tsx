@@ -5,9 +5,9 @@ import Svg from 'react-native-svg';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { fx } from '../fx';
-import { agoText, daysUntil, Friend, Photo, Post, Shape, SHAPE_LABEL, shortDate, today } from '../data';
-import { Avatar, Logo, ShapeIcon, Sub, Together } from '../components/ui';
-import { AIM_SIZE, AimButton } from '../components/AimButton';
+import { agoText, daysUntil, Friend, Photo, Post, shortDate, today } from '../data';
+import { Avatar, Logo, Sub, Together } from '../components/ui';
+import { BirthButton, BirthReact, birthOf } from '../components/BirthReact';
 import { DayNumber } from '../components/DayNumber';
 import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
 import { DeletePost } from '../components/DeletePost';
@@ -59,8 +59,8 @@ export default function TodayScreen({ covered, onNeon }: { covered: boolean; onN
   const [knows, setKnows] = useState(() => localStorage.getItem('linx.flipped') === '1'); // 1回でも裏返したことがある
   const lists = { front: useRef<React.ComponentRef<typeof ScrollView>>(null), back: useRef<React.ComponentRef<typeof ScrollView>>(null) };
   const [ownOpen, setOwnOpen] = useState(false);
-  // 使い方の見本は、まだ1回も投げていない時に、最初の「友達の投稿」だけに出す
-  const hintId = st.aimTaught ? undefined : posts.find((p) => !isMine(p))?.id;
+  // 使い方は、まだ1回も送っていない時に、最初の「友達の投稿」だけに出す
+  const hintId = st.birthTaught ? undefined : posts.find((p) => !isMine(p))?.id;
 
   // 引っぱって更新: 下に引くと2つの輪が開き、離すとカチッとはまって更新（振動と、水滴の音）
   const scroll = useRef(new Animated.Value(0)).current;
@@ -202,38 +202,11 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
   const sub = [s.sub, { color: look.muted }];
   const u = st.friend(post.from);
   const own = isMine(post);
-  const [size, setSize] = useState({ w: 393, h: 300 });
-
-  // 投げたマーク: 右下のボタンから上の写真のまん中まで、回りながら大きくなって飛び、着いたら輪郭がはじけて消える
-  const [flying, setFlying] = useState<Shape | null>(null);
-  const [from, setFrom] = useState(0);
-  const fly = useRef(new Animated.Value(0)).current;
-  const burst = useRef(new Animated.Value(0)).current;
-  const toss = (pulled: number) => {
-    const shape = st.aim;
-    setFrom(pulled);
-    setFlying(shape);
-    fly.setValue(0);
-    burst.setValue(0);
-    fx.tap();
-    Animated.timing(fly, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => {
-      const prev = st.react(post.id, shape);
-      const L = SHAPE_LABEL[shape];
-      st.setAimTaught(true);
-      fx.heart();
-      st.show(prev ? `${L}を送り直しました（前の${SHAPE_LABEL[prev]}は消えました）` : `${st.names([post.from, ...post.with])}に${L}を送った！`);
-      Animated.timing(burst, { toValue: 1, duration: 520, useNativeDriver: true }).start(() => setFlying(null));
-    });
-  };
-
   return (
     <View style={{ marginBottom: 34 }}>
-      <Animated.View style={{ width: '100%', overflow: look.neon ? 'visible' : 'hidden',
-        transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [1, 0.96, 1.01, 1] }) }] }}
-        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-        {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <Together photo={photo} />}
-      </Animated.View>
-      <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own ? 20 : 76 }}>
+      {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
+      {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own}><Together photo={photo} /></BirthReact>}
+      <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...post.with])}</Text>
@@ -243,7 +216,7 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
         <Text style={[s.title, { color: look.ink }, look.neon && [s.glow, { textShadowColor: look.neon.season.left }]]}>{post.title || 'きょうの投稿'}</Text>
         {post.text ? <Text style={[s.body, { color: look.ink }]}>{post.text}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
-          <ReactionChain post={post} />
+          {own && <Arrived post={post} />}
           <Comments post={post} />
           {own && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginLeft: 'auto' }}>
@@ -254,64 +227,37 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
             </View>
           )}
         </View>
-        {!own && <AimButton post={post} hint={hint} onThrow={toss} style={{ position: 'absolute', right: 10, top: 14 }} />}
+        {hint && !look.neon && <Text style={[sub, { marginTop: 10 }]}>写真の好きな所を押すと、自分の誕生日を送れます</Text>}
+        {!own && !look.neon && <BirthButton post={post} style={{ position: 'absolute', right: 14, top: 14 }} />}
       </View>
-      {flying && (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: size.w / 2 - 60, top: size.h / 2 - 60, width: 120, height: 120,
-          opacity: burst.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] }),
-          transform: [
-            { translateX: fly.interpolate({ inputRange: [0, 1], outputRange: [size.w / 2 - 10 - AIM_SIZE / 2, 0] }) },
-            { translateY: fly.interpolate({ inputRange: [0, 1], outputRange: [size.h / 2 + 14 + AIM_SIZE / 2 + from, 0] }) },
-            { scale: Animated.add(fly.interpolate({ inputRange: [0, 1], outputRange: [0.28, 1] }), burst.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] })) },
-            { rotate: fly.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
-          ] }}>
-          {/* 白い写真の上でも見えるように、黒いふちを後ろに敷く */}
-          <View style={{ position: 'absolute', opacity: 0.35 }}><ShapeIcon shape={flying} size={120} color="#000" stroke={9} fill /></View>
-          <View style={{ margin: 5 }}><ShapeIcon shape={flying} size={110} color="#fff" stroke={6} fill /></View>
-        </Animated.View>
-      )}
     </View>
   );
 }
 
-/** 届いたハートと星の鎖。誰が送ったかは投稿した本人（一緒に撮った人）だけが押して見られる */
-function ReactionChain({ post }: { post: Post }) {
+/** 届いた誕生日。見えるのは写っている人だけ */
+function Arrived({ post }: { post: Post }) {
   const st = useStore();
   const [open, setOpen] = useState(false);
   const look = useLook();
-  const owner = post.from === 'me' || post.with.includes('me');
-  const rs = post.reactions.slice(-8);
-  const name = (id: string) => (id === 'me' ? 'あなた' : st.friend(id)?.name ?? '');
-  const chain = (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {rs.length ? rs.map((r, i) => {
-        // 本人以外には色で誰か分からないよう、同じ色で出す（自分のだけ塗りつぶし）
-        const c = owner ? st.friend(r.who)?.color ?? look.accent : look.ink;
-        const icon = <ShapeIcon shape={r.shape} size={17} color={c} stroke={11} fill={r.who === 'me'} />;
-        return r.who === 'me' && !owner ? (
-          <Pressable key={i} style={{ marginRight: -3 }} onPress={() => { fx.tap(); st.cancelReaction(post.id); st.show(`${SHAPE_LABEL[r.shape]}を取り消しました`); }}
-            accessibilityLabel={`自分の${SHAPE_LABEL[r.shape]}を取り消す`}>{icon}</Pressable>
-        ) : <View key={i} style={{ marginRight: -3 }}>{icon}</View>;
-      }) : <ShapeIcon shape="heart" size={17} color={look.muted} stroke={11} />}
-      <Text style={{ color: look.ink, fontSize: 13, marginLeft: 8 }}>{post.reactions.length}</Text>
-      {owner && post.reactions.length > 0 && <Sub style={{ marginLeft: 8, color: look.muted }}>だれから？ ›</Sub>}
-    </View>
-  );
-  if (!owner) return chain;
+  const rs = post.reactions.filter((r) => r.who !== 'me');
+  if (!rs.length) return null;
   return (
     <>
-      <Pressable onPress={() => { if (post.reactions.length) { fx.tap(); setOpen(true); } }} accessibilityLabel="反応した人を見る">{chain}</Pressable>
+      <Pressable onPress={() => { fx.tap(); setOpen(true); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${rs.length}人から誕生日が届いています。だれからか見る`}>
+        <Text style={[s.b, { color: look.ink }]}>{rs.length}人から届いた</Text>
+      </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)}>
-        <SheetTitle>届いた反応</SheetTitle>
-        <Sub>これはあなた（投稿した人）にだけ見えています</Sub>
+        <SheetTitle>届いた誕生日</SheetTitle>
+        <Sub>写っている人にだけ見えています</Sub>
         <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 12 }}>
-          {post.reactions.map((r, i) => {
+          {rs.map((r) => {
             const f = st.friend(r.who);
+            const b = birthOf(r, f);
             return (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View key={r.who} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 {f && <Avatar f={f} size={34} />}
-                <Text style={{ color: C.ink, fontWeight: '800', flex: 1 }}>{name(r.who)}</Text>
-                <ShapeIcon shape={r.shape} size={22} color={f?.color ?? C.accent} stroke={12} fill />
+                <Text style={{ color: C.ink, fontWeight: '800', flex: 1 }}>{f?.name ?? ''}</Text>
+                {b && <Text style={s.mini}>{b.month}.{b.day}</Text>}
               </View>
             );
           })}

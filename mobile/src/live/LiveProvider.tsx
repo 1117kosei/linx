@@ -19,7 +19,7 @@ type State = {
   people: Person[];
   requests: (Person & { at: string })[];
   posts: { id: string; at: string; people: { id: string; photo: string | null; back: string | null; locked?: boolean; title: string; gone: boolean }[];
-    reactions: { who: string | null; shape: Shape; at: string }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
+    reactions: { who: string | null; shape: Shape; at: string; x?: number | null; y?: number | null; month?: number; day?: number }[]; comments: { id: string; who: string; text: string; at: string }[] }[];
   messages: { id: string; from: string; to: string; text: string; at: string }[];
   wishes: { id: string; from: string; to: string; stamp: string; text: string; at: string }[];
   annivs: (Omit<Anniversary, 'who'> & { who: string })[];
@@ -172,8 +172,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), 2200);
   }, []);
-  const [aim, setAim] = useState<Shape>('heart');
-  const [aimTaught, setTaught] = useState(() => localStorage.getItem('linx.aimTaught') === '1');
+  const [birthTaught, setTaught] = useState(() => localStorage.getItem('linx.birthTaught') === '1');
   const [seenAt, setSeenAt] = useState(() => Number(localStorage.getItem('linx.seenAt')) || 0);
   const [shareId, setShareId] = useState<string | null>(null);
   const [skyBg, setSkyBg] = useState<string | null>(null);
@@ -198,7 +197,7 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
         dayOffset: dayOffset(p.at), minutesAgo: Math.floor((Date.now() - Date.parse(p.at)) / 6e4), photo: toPhoto(people.map((x) => x.photo)), cast: people.filter((x) => x.photo).map((x) => id(x.id)),
         // 裏がない人は、裏でも表の写真を出す（並びがずれないように）。locked=まだ内カメでいっしょに撮っていない人
         back: people.some((x) => x.photo && (x.back || x.locked)) ? toPhoto(people.map((x) => x.photo && (x.locked ? LOCKED : x.back ?? x.photo))) : undefined,
-        reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, at: Date.parse(r.at) })),
+        reactions: p.reactions.map((r) => ({ who: id(r.who ?? ''), shape: r.shape, x: r.x ?? undefined, y: r.y ?? undefined, month: r.month, day: r.day, at: Date.parse(r.at) })),
         comments: p.comments.map((c) => ({ id: c.id, who: id(c.who), text: c.text, at: Date.parse(c.at) })),
       };
     });
@@ -270,8 +269,8 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
   };
 
   const value: Store = {
-    ...data, live, friend, names, show, toast, aim, setAim, aimTaught, shareId, setShareId, skyBg, setSkyBg,
-    setAimTaught: (v) => { localStorage.setItem('linx.aimTaught', v ? '1' : ''); setTaught(v); },
+    ...data, live, friend, names, show, toast, birthTaught, shareId, setShareId, skyBg, setSkyBg,
+    setBirthTaught: (v) => { localStorage.setItem('linx.birthTaught', v ? '1' : ''); setTaught(v); },
     history: (id) => data.links.filter((l) => l.with === id).sort((a, b) => a.dayOffset - b.dayOffset),
     postedToday: data.posts.some((p) => p.from === 'me' && p.dayOffset === 0),
     updateMe: async (p) => {
@@ -288,10 +287,9 @@ function Ready({ myId, state, setState, refresh, far, near, setNear, pokes, setP
       send('set_pins', { p_pins: pins }, (s) => ({ ...s, me: { ...s.me, pins } }));
       return true;
     },
-    react: (postId, shape) => {
-      send('react', { p_post: postId, p_shape: shape }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId
-        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== myId), { who: myId, shape, at: now() }] } : p)) }));
-      return data.posts.find((p) => p.id === postId)?.reactions.find((r) => r.who === 'me')?.shape;
+    react: (postId, at) => {
+      send('react', { p_post: postId, p_shape: 'birth', p_x: at.x, p_y: at.y }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId
+        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== myId), { who: myId, shape: 'birth', ...at, at: p.reactions.find((r) => r.who === myId)?.at ?? now() }] } : p)) }));
     },
     cancelReaction: (postId) => {
       send('react', { p_post: postId, p_shape: null }, (s) => ({ ...s, posts: s.posts.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== myId) } : p)) }));

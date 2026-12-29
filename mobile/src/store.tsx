@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Shape, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
+import { Anniversary, ChatMessage, Friend, GROUP_MAX, Group, LinkRecord, ME, Photo, Post, Wish, makeSeed, uid, sampleBack, lockBacks } from './data';
 import type { LiveApi } from './live/LiveProvider';
 
 /** つつけない理由: 今日もうつついた・相手が今日もう撮った・相手がつつかれ休み・夜（0〜7時） */
@@ -53,7 +53,8 @@ export type Store = {
   /** ストーリー用の1枚を作る画面で開いている投稿 */
   shareId: string | null;
   setShareId: (id: string | null) => void;
-  react: (postId: string, shape: Shape) => Shape | undefined;
+  /** 自分の誕生日の数字を、写真の at の場所（0〜1）に送る。1人1個で、もう送ってあれば動かす */
+  react: (postId: string, at: { x: number; y: number }) => void;
   cancelReaction: (postId: string) => void;
   addFriend: (f: Friend) => void;
   /** お知らせを開いたか（ベルの点を消す） */
@@ -73,12 +74,9 @@ export type Store = {
   /** 今日はつつかれ休み（次の日に自然に終わる） */
   pokeRest: boolean;
   setPokeRest: (on: boolean) => void;
-  /** 投稿の右下のマークで送る形（ハートか星） */
-  aim: Shape;
-  /** 投げ方の説明を見せ終わったか（最初の1回だけ出す） */
-  aimTaught: boolean;
-  setAimTaught: (v: boolean) => void;
-  setAim: (s: Shape) => void;
+  /** 誕生日の数字の送り方を見せ終わったか（1回送るまで出す） */
+  birthTaught: boolean;
+  setBirthTaught: (v: boolean) => void;
 };
 
 /** 会ってリンクした回数がこの数になると、その人と遠隔リンク（電話しながら撮る）ができるようになる */
@@ -107,8 +105,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [pins]);
   const [toast, setToast] = useState<string | null>(null);
-  const [aim, setAim] = useState<Shape>('heart');
-  const [aimTaught, setAimTaught] = useState(false);
+  const [birthTaught, setBirthTaught] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [me, setMe] = useState<Friend>({ ...ME, bio: '写真と記念日が好き。会ったらリンクしよ' });
@@ -142,7 +139,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     // デモ: 少しすると友達から反応が届く（サーバーができたら本物に置き換え）
     const others = friends.filter((f) => !ids.includes(f.id)).sort(() => Math.random() - 0.5).slice(0, 3);
     others.forEach((f, i) => setTimeout(() => {
-      setPosts((ps) => ps.map((p) => (p.id === post.id ? { ...p, reactions: [...p.reactions, { who: f.id, shape: Math.random() < 0.6 ? 'heart' : 'star' }] } : p)));
+      setPosts((ps) => ps.map((p) => (p.id === post.id ? { ...p, reactions: [...p.reactions, { who: f.id, shape: 'birth', x: 0.2 + Math.random() * 0.6, y: 0.15 + Math.random() * 0.7 }] } : p)));
     }, 5000 + i * 4000));
     return post;
   }, [friends]);
@@ -169,16 +166,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [groups, posts, remoteLeft]);
   const [shareId, setShareId] = useState<string | null>(null);
 
-  /** 1人1個まで。投げ直すと前のは消える */
+  /** 1人1個まで。送り直すと、そこへ動く */
   const react = useCallback(
-    (postId: string, shape: Shape) => {
-      const prev = posts.find((p) => p.id === postId)?.reactions.find((r) => r.who === 'me')?.shape;
+    (postId: string, at: { x: number; y: number }) => {
       setPosts((ps) => ps.map((p) => (p.id === postId
-        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== 'me'), { who: 'me', shape }] }
+        ? { ...p, reactions: [...p.reactions.filter((r) => r.who !== 'me'), { who: 'me', shape: 'birth', ...at }] }
         : p)));
-      return prev;
     },
-    [posts],
+    [],
   );
   const cancelReaction = useCallback((postId: string) => {
     setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, reactions: p.reactions.filter((r) => r.who !== 'me') } : p)));
@@ -243,7 +238,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     friends, me, updateMe, posts: seen, links, annivs, chats, toast, wishes, addWish, pins, togglePin, skyBg, setSkyBg, friend, history, names, postedToday,
     show, addLinkPost, addRemotePost, remoteToday, remoteBlock, remoteLeft, groupRemoteBlock, groups, group, addGroup, renameGroup, addMembers, leaveGroup, react, cancelReaction, deletePost, addComment, addFriend, notifSeen, setNotifSeen, addAnniversary, send, poke, pokeWhy, pokes, pokeRest, setPokeRest,
-    aim, setAim, aimTaught, setAimTaught, shareId, setShareId,
+    birthTaught, setBirthTaught, shareId, setShareId,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
