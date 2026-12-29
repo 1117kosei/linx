@@ -42,15 +42,15 @@ function apart(marks: Mark[], box: { w: number; h: number }) {
 
 /**
  * 写真（children）の上に、誕生日の数字をつける。写真を押すと自分の数字がそこにつき（1人1個、もうあれば動く）、数字は指でも動かせる。
- * 写っている人（own）には全員の数字が見えて、押すと名前が出る。ほかの人に見えるのは自分の数字だけ
+ * 写っている人（own）には全員の数字が見えて、押すと名前が出る（hidden なら写真だけ）。ほかの人に見えるのは自分の数字だけ
  */
-export function BirthReact({ post, own, children }: { post: Post; own: boolean; children: React.ReactNode }) {
+export function BirthReact({ post, own, hidden, children }: { post: Post; own: boolean; hidden?: boolean; children: React.ReactNode }) {
   const st = useStore();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const seen = post.reactions.filter((r) => (own ? r.who !== 'me' : r.who === 'me'));
+  const seen = hidden ? [] : post.reactions.filter((r) => (own ? r.who !== 'me' : r.who === 'me'));
   const unit = Math.min(box.w / 393, 1.4);
-  const size = unit * (own ? (seen.length > 6 ? 42 : 54) : 70);
+  const size = unit * (own ? (seen.length > 6 ? 34 : 40) : 48);
 
   const marks: Mark[] = !box.w ? [] : apart(seen.flatMap((r) => {
     const b = birthOf(r, st.friend(r.who));
@@ -93,6 +93,20 @@ export function BirthReact({ post, own, children }: { post: Post; own: boolean; 
       )))}
     </View>
   );
+}
+
+const HIDDEN = 'linx-birth-hidden';
+const readHidden = (): string[] => { try { return JSON.parse(localStorage.getItem(HIDDEN) ?? '[]'); } catch { return []; } };
+
+/** 自分の投稿の写真に、届いた数字を重ねるかどうか。投稿ごとに、このスマホの中だけで覚える */
+export function useBirthHidden(id: string) {
+  const [hidden, setHidden] = useState(() => readHidden().includes(id));
+  const toggle = () => {
+    const rest = readHidden().filter((x) => x !== id);
+    try { localStorage.setItem(HIDDEN, JSON.stringify(hidden ? rest : [...rest, id].slice(-400))); } catch { /* 覚えられなくても、今は切りかわる */ }
+    setHidden(!hidden);
+  };
+  return [hidden, toggle] as const;
 }
 
 const hit = (m: Mark): ViewStyle => ({ position: 'absolute', left: m.x - m.w / 2 - 4, top: m.y - m.size / 2 - 6, width: m.w + 8, height: m.size + 12, transform: [{ rotate: `${m.rot}rad` }] });

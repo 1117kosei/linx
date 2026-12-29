@@ -7,7 +7,7 @@ import { C } from '../theme';
 import { fx } from '../fx';
 import { agoText, daysUntil, Friend, Photo, Post, shortDate, today } from '../data';
 import { Avatar, Logo, Sub, Together } from '../components/ui';
-import { BirthButton, BirthReact, birthOf } from '../components/BirthReact';
+import { BirthButton, BirthReact, birthOf, useBirthHidden } from '../components/BirthReact';
 import { DayNumber } from '../components/DayNumber';
 import { FlipHandle, FlipPage, Side } from '../components/FlipPage';
 import { DeletePost } from '../components/DeletePost';
@@ -202,13 +202,15 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
   const sub = [s.sub, { color: look.muted }];
   const u = st.friend(post.from);
   const own = isMine(post);
+  const [hidden, toggleHidden] = useBirthHidden(post.id);
+  const canHide = own && !look.neon && post.reactions.some((r) => r.who !== 'me');
   return (
     <View style={{ marginBottom: 34 }}>
       {/* 誕生日の数字は表の写真だけにつける（裏は並びも写真も違うので、場所が合わない） */}
-      {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own}><Together photo={photo} /></BirthReact>}
+      {look.neon ? <NeonTogether photo={photo} onLocked={() => { fx.tap(); nav.openLink(); }} /> : <BirthReact post={post} own={own} hidden={own && hidden}><Together photo={photo} /></BirthReact>}
       <View style={{ paddingTop: 14, paddingLeft: 20, paddingRight: own || look.neon ? 20 : 96 }}>
         <Pressable onPress={() => { if (u && u.id !== 'me') { fx.tap(); nav.open({ kind: 'profile', id: u.id }); } }} accessibilityLabel={`${u?.name ?? ''}のプロフィール`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: canHide ? 80 : 0 }}>
           <Text style={[sub, { flexShrink: 1 }]} numberOfLines={1}>{st.names([post.from, ...post.with])}</Text>
           {post.remote && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><RemoteMark size={12} color={look.ink} ink={look.ink} /><Text style={sub}>とおくから</Text></View>}
           <Text style={sub}>{agoText(post.minutesAgo)}</Text>
@@ -228,6 +230,12 @@ function PostCard({ post, photo, hint }: { post: Post; photo: Photo; hint: boole
           )}
         </View>
         {hint && !look.neon && <Text style={[sub, { marginTop: 10 }]}>写真の好きな所を押すと、自分の誕生日を送れます</Text>}
+        {canHide && (
+          <Pressable onPress={() => { fx.tap(); toggleHidden(); }} hitSlop={12} style={{ position: 'absolute', right: 20, top: 14 }} accessibilityRole="switch"
+            accessibilityState={{ checked: !hidden }} accessibilityLabel="写真の上に誕生日の数字を表示">
+            <Text style={sub}>{hidden ? '数字を表示' : '数字を隠す'}</Text>
+          </Pressable>
+        )}
         {!own && !look.neon && <BirthButton post={post} style={{ position: 'absolute', right: 14, top: 14 }} />}
       </View>
     </View>
