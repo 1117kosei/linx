@@ -2,6 +2,16 @@
 -- photo / film がいつも表、back / film_back がいつも裏。選んだら中身を入れかえるだけなので、見せる相手の決まり（裏はいっしょに撮った人だけ）はそのまま
 alter table app.link_members add column inner_front boolean not null default false;
 
+-- 内カメは、いつも全員が撮る（オン・オフはなくす）。link_selfie は、開いたままの前の版のアプリのために残すだけで、何も変えない
+alter table app.link_sessions alter column selfie set default true;
+update app.link_sessions set selfie = true where post_id is null;
+create or replace function public.link_selfie(p_on boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need_me();
+  return public.link_state();
+end $$;
+
 -- 前と違うのは、自分がどちらを表にしているか（innerFront）を足したところだけ
 create or replace function public.link_state() returns jsonb
 language sql stable security definer set search_path = '' as $$

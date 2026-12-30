@@ -8,17 +8,15 @@ import { C, card } from '../theme';
 import { fx, linkSound } from '../fx';
 import { Friend, ME, Photo, sampleBack, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
-import { TurnPhoto } from '../components/TurnPhoto';
-import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
+import { FilmSwitch } from '../components/FilmSwitch';
+import { FirstLens } from '../components/FirstLens';
+import { Retake } from '../components/Retake';
+import { partOf, swapFirst, TurnPhoto } from '../components/TurnPhoto';
 import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
-
-const partOf = (p: Photo) => (p.kind === 'composite' ? p.parts[0] : p);
-/** 1枚目（自分の写真）だけ、もう片方の面のものにする */
-const swapFirst = (p: Photo, other: Photo): Photo => (p.kind === 'composite' ? { ...p, parts: [partOf(other), ...p.parts.slice(1)] } : p);
 
 type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
@@ -35,7 +33,6 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [count, setCount] = useState(0);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [title, setTitle] = useState('');
-  const [selfie, setSelfie] = useState(false);
   const [innerFirst, setInnerFirst] = useState(false);
   const [innerFront, setInnerFront] = useState(false); // 自分の写真は、内カメを表にするか
   // フィルムの色。もとの写真は photo に残しておくので、いつでも戻せる
@@ -91,7 +88,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
       if (Platform.OS !== 'web') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (perm.granted) {
-          const res = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.front });
+          const res = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.back });
           if (!res.canceled && res.assets[0]) mine = { kind: 'uri', uri: res.assets[0].uri };
         }
       }
@@ -107,7 +104,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const faces = sampleBack(['me', ...group.map((g) => g.id)]);
   const submit = () => {
     if (!photo) return;
-    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), selfie && innerFront ? swapFirst(look!, faces) : look!, selfie ? (innerFront ? swapFirst(faces, look!) : faces) : undefined);
+    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), innerFront ? swapFirst(look!, faces) : look!, innerFront ? swapFirst(faces, look!) : faces);
     st.show(`${st.names(group.map((g) => g.id))}と投稿しました！`);
     onClose();
     // 投稿したらすぐ、ストーリー用の1枚を作る画面へ（前の画面が閉じきってから開く）
@@ -121,7 +118,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>リンクして撮る</Text>
         <View style={{ width: 26 }} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }}>
         {step === 'idle' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
             <BigRings joined={false} />
@@ -174,8 +171,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
               <>
                 <Text style={s.big}>{`${st.names(group.map((g) => g.id))}と\n同時に撮ります`}</Text>
                 <Sub style={{ textAlign: 'center' }}>{canRetake ? '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター' : '誰か1人が押せばOK。全員のスマホが同時にシャッター\n4人以上は撮り直しなしの一発勝負！'}</Sub>
-                <SelfieSwitch on={selfie} onChange={setSelfie} />
-                {selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
+                <FirstLens inner={innerFirst} onChange={setInnerFirst} />
                 <Pressable style={s.shutter} onPress={shoot} accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
             )}
@@ -184,7 +180,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
-            <Together photo={look!} first={selfie && <TurnPhoto outer={partOf(look!)} inner={partOf(faces)} on={innerFront} onTurn={setInnerFront} top={group.length > 3} />} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
+            <Together photo={look!} first={<TurnPhoto outer={partOf(look!)} inner={partOf(faces)} on={innerFront} onTurn={setInnerFront} top={group.length > 3} />} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
             <FilmSwitch on={film} onChange={setFilm} />
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
@@ -196,19 +192,21 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
                 maxLength={30}
               />
             </Card>
-            <Button size="lg" disabled={developing} onPress={submit}>
-              <UIText>{`${group.length + 1}人の今日の投稿にする`}</UIText>
-            </Button>
             {canRetake ? (
-              <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('shoot'); }}>
-                <UIText>みんなで撮り直す</UIText>
-              </Button>
+              <Retake label="みんなで撮り直す" onRetake={(inner) => { setInnerFirst(inner); setPhoto(null); setStep('shoot'); shoot(); }} />
             ) : (
               <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>
             )}
           </View>
         )}
       </ScrollView>
+      {step === 'compose' && photo && (
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: C.bg }}>
+          <Button size="lg" disabled={developing} onPress={submit}>
+            <UIText>{`${group.length + 1}人の今日の投稿にする`}</UIText>
+          </Button>
+        </View>
+      )}
     </View>
   );
 }
