@@ -11,7 +11,6 @@ import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
 import { FilmSwitch } from '../components/FilmSwitch';
 import { FirstLens } from '../components/FirstLens';
-import { Retake } from '../components/Retake';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -29,7 +28,7 @@ import { DashedLink, FarTag, GroupRings, PickCallees } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
-  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; innerFirst?: boolean; innerFront?: boolean; film?: boolean;
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; innerFirst?: boolean; innerFront?: boolean; again?: boolean; film?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
   /** 遠隔リンクのときだけ（remote_beat）。here=相手が（グループでは全員が）画面を開いている。グループでは、away=閉じている人、ringing=まだ出ていない人 */
   call?: { status: 'calling' | 'answered' | 'declined'; here: boolean; away?: string[]; ringing?: string[] };
@@ -287,7 +286,9 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const shots = [...people.filter((p) => p.id === live.myId), ...people.filter((p) => p.id !== live.myId)].filter((p) => p.shot);
   const missing = people.filter((p) => !p.shot);
   const late = !!ls?.shootAt && Date.now() + offset.current.ms > Date.parse(ls.shootAt) + 15000;
-  const compose = take > 0 && sent === take;
+  // だれかが「撮り直す」を押すと、全員が撮る前の画面に戻る（さっきの写真は、もう一度撮るまで残っている）
+  const again = !!ls?.again && !ls.postId;
+  const compose = take > 0 && sent === take && !again;
   const canPost = shots.length >= 2 && (!missing.length || late);
   const canRetake = n <= 3 || (late && missing.length > 0);
   const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
@@ -410,7 +411,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
             </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
-            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? 'あなたの顔を撮ります' : '外カメの写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります'}`}</Sub> : (
+            {take > 0 && !again ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? 'あなたの顔を撮ります' : '外カメの写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります'}`}</Sub> : (
               <>
                 <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
                   {isFar ? (!here && awayName ? `${awayName}の画面が閉じています。戻ってくると撮れます` : !allReady ? (meReady ? `${room ? nameOf(people.filter((p) => !p.ready).map((p) => p.id)) : farName}のカメラがつくのを待っています` : 'カメラの準備をしています')
@@ -426,6 +427,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                   <Pressable style={[s.shutter, !(allReady && here) && { opacity: 0.25 }]} disabled={!allReady || !here || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
                   {video && <View style={{ width: 52 }} />}
                 </View>
+                {again && <Pressable disabled={busy} hitSlop={8} onPress={() => { fx.tap(); act('link_again', { p_on: false }); }} accessibilityRole="button"><Text style={{ color: C.muted, fontSize: 14, fontWeight: '700' }}>さっきの写真に戻る</Text></Pressable>}
               </>
             )}
           </View>
@@ -453,7 +455,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                   <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
                 </Card>
                 {postId ? null : canRetake ? (
-                  <Retake key={take} label={pair ? '2人で撮り直す' : 'みんなで撮り直す'} disabled={busy || (missing.length > 0 && !late)} onRetake={async (p_on) => { if (p_on === innerFirst || await act('link_inner_first', { p_on })) await act('link_shoot'); }} />
+                  <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_again', { p_on: true }); }}><UIText>{pair ? '2人で撮り直す' : 'みんなで撮り直す'}</UIText></Button>
                 ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
                 <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : isFar ? `\n${pair ? 'どちらかが投稿すると、2人' : '誰か1人が投稿すると、みんな'}の友達に見えます` : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
               </ScrollView>
