@@ -390,7 +390,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setSpace(e.nativeEvent.layout)}>
             {video && <FarStage people={[...group.slice(1), group[0]]} mine={fc.mine} lines={fc.lines} away={room ? away : here ? [] : group.slice(1).map((g) => g.id)} shoot={shooting} width={space.width} height={space.height} />}
             {/* 枠は写真と同じ形にして、見えたとおりに写るようにする */}
-            <View style={[{ width: Math.min(space.width, space.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: video ? 'transparent' : C.ink }, video && { position: 'absolute' }]} pointerEvents={video && !fc.blocked ? 'none' : 'auto'}>
+            <View style={[{ width: Math.min(space.width, space.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: video ? 'transparent' : C.ink }, video && { position: 'absolute', width: space.width, height: space.height, aspectRatio: undefined }]} pointerEvents={video && !fc.blocked ? 'none' : 'auto'}>
               {video ? fc.blocked && (
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: C.ink }}>
                   <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>カメラが使えません。ブラウザの設定で、カメラとマイクを許可してください</Text>
