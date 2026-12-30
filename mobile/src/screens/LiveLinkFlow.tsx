@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { fx, linkSound } from '../fx';
 import { Friend, Photo, shortDate } from '../data';
+import { TurnPhoto } from '../components/TurnPhoto';
 import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
 import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
@@ -23,7 +24,7 @@ import { DashedLink, FarTag, GroupRings, PickCallees } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
-  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean; film?: boolean;
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean; innerFront?: boolean; film?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
   /** 遠隔リンクのときだけ（remote_beat）。here=相手が（グループでは全員が）画面を開いている。グループでは、away=閉じている人、ringing=まだ出ていない人 */
   call?: { status: 'calling' | 'answered' | 'declined'; here: boolean; away?: string[]; ringing?: string[] };
@@ -166,7 +167,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const first = selfie && innerFirst ? 'front' : 'back';
   const want = useRef({ selfie, first } as { selfie: boolean; first: 'back' | 'front' });
   want.current = { selfie, first };
-  // 内カメもありなら、2枚を続けて撮る。表が外カメ、裏が内カメなのは、どちらから撮っても同じ。多くのスマホのブラウザは2つを同時に使えないので、切りかえる
+  // 内カメもありなら、2枚を続けて撮る。どちらから撮っても、最初は外カメが表。多くのスマホのブラウザは2つを同時に使えないので、切りかえる
   const [lens, setLens] = useState<'back' | 'front'>('back');
   const onReady = useRef<(() => void) | null>(null);
   const turnTo = (to: 'back' | 'front') => new Promise<void>((ok) => {
@@ -231,7 +232,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           return pic!.uri;
         };
         const send = (uri: string) => { const p = uploadShot(folder, uri, 1080, SHOT); p.catch(() => {}); return p; }; // 失敗は下の await で受け取る
-        // 表（外カメ）はなくてはいけない。裏（内カメ）は、撮れなくても表だけで送る
+        // 外カメはなくてはいけない。内カメは、撮れなくても外カメだけで送る（どちらを表にするかは、撮ったあとに選ぶ）
         let front: ReturnType<typeof uploadShot> | null = null;
         let back: ReturnType<typeof uploadShot> | null = null;
         let noBack = false, badBack = false;
@@ -271,8 +272,11 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const canPost = shots.length >= 2 && (!missing.length || late);
   const canRetake = n <= 3 || (late && missing.length > 0);
   const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
-  // 裏がない人（内カメを撮らなかった）は、表の写真で埋める
-  const backs: Photo | null = shots.some((p) => p.back) ? { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.back ?? p.shot) ?? '' })) } : null;
+  // 自分の写真は、内カメも撮れていれば、押して裏返せる（見えているほうが表）
+  const own = shots[0]?.id === live.myId && shots[0].back ? shots[0] : null;
+  const innerFront = !!ls?.innerFront;
+  const pic = (p: string | null): Photo => ({ kind: 'uri', uri: urlOf(p) ?? '' });
+  const turner = own && <TurnPhoto key={take} outer={pic(innerFront ? own.back : own.shot)} inner={pic(innerFront ? own.shot : own.back)} on={innerFront} onTurn={(p_inner) => act('link_front', { p_inner })} top={shots.length > 4} />;
 
   // だれかが投稿しても、自分のタイトルを決めるまでは閉じない
   const postId = ls?.postId;
@@ -381,7 +385,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
             </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
-            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? '裏に入る、あなたの顔を撮ります' : '表に入る写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${selfie ? (innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります') : ''}`}</Sub> : (
+            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? 'あなたの顔を撮ります' : '外カメの写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${selfie ? (innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります') : ''}`}</Sub> : (
               <>
                 <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
                   {isFar ? (!here && awayName ? `${awayName}の画面が閉じています。戻ってくると撮れます` : !allReady ? (meReady ? `${room ? nameOf(people.filter((p) => !p.ready).map((p) => p.id)) : farName}のカメラがつくのを待っています` : 'カメラの準備をしています')
@@ -406,14 +410,8 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
             <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
               {shots.length > 0 && (
                 <View>
-                  <Together photo={photo} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />
+                  <Together photo={photo} first={turner} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />
                   {isFar && <FarTag />}
-                </View>
-              )}
-              {backs && (
-                <View style={{ gap: 8 }}>
-                  <Sub>裏（内カメ）。「今日」を裏返すと見えます</Sub>
-                  <Together photo={backs} style={{ borderRadius: 16 }} />
                 </View>
               )}
               {!postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
