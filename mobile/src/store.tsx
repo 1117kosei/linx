@@ -43,9 +43,9 @@ export type Store = {
   names: (ids: string[]) => string;
   postedToday: boolean;
   show: (text: string) => void;
-  addLinkPost: (ids: string[], title: string, photo: Photo, /** 裏（内カメも撮ったとき） */ back?: Photo) => Post;
+  addLinkPost: (ids: string[], title: string, photo: Photo, /** 裏（内カメ） */ back?: Photo) => Post;
   /** 遠隔リンク: 投稿だけ作る（links には入れない＝リンク回数・Skyに数えない） */
-  addRemotePost: (ids: string[], title: string, photo: Photo, groupId?: string) => Post;
+  addRemotePost: (ids: string[], title: string, photo: Photo, groupId?: string, back?: Photo) => Post;
   /** 今日この人ともう遠隔リンクしたか（同じ人とは1日1回まで） */
   remoteToday: (id: string) => boolean;
   /** 遠隔リンクできないときの理由（できるなら null） */
@@ -152,8 +152,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }, 5000 + i * 4000));
     return post;
   }, [friends]);
-  const addRemotePost = useCallback((ids: string[], title: string, photo: Photo, groupId?: string) => {
-    const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, reactions: [], remote: true, groupId };
+  const addRemotePost = useCallback((ids: string[], title: string, photo: Photo, groupId?: string, back?: Photo) => {
+    const post: Post = { id: uid(), from: 'me', with: ids, title, text: '', dayOffset: 0, minutesAgo: 0, photo, back, reactions: [], remote: true, groupId };
     setPosts((ps) => [post, ...ps]);
     return post;
   }, []);

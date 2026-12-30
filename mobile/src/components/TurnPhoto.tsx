@@ -6,6 +6,11 @@ import { fx } from '../fx';
 import { C } from '../theme';
 import { PhotoView } from './ui';
 
+/** 自分の分（1枚目） */
+export const partOf = (p: Photo) => (p.kind === 'composite' ? p.parts[0] : p);
+/** 1枚目（自分の写真）だけ、もう片方の面のものにする */
+export const swapFirst = (p: Photo, other: Photo): Photo => (p.kind === 'composite' ? { ...p, parts: [partOf(other), ...p.parts.slice(1)] } : p);
+
 const TURN = 190; // 真横になるまで（ミリ秒）
 
 /**

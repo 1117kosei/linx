@@ -5,9 +5,11 @@ import * as ImagePicker from 'expo-image-picker';
 import { REMOTE_UNLOCK, useStore } from '../store';
 import { C } from '../theme';
 import { fx, linkSound } from '../fx';
-import { Friend, Group, Photo, shortDate } from '../data';
+import { Friend, Group, Photo, sampleBack, shortDate } from '../data';
 import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
-import { FilmSwitch } from '../components/SelfieSwitch';
+import { FilmSwitch } from '../components/FilmSwitch';
+import { Retake } from '../components/Retake';
+import { partOf, swapFirst, TurnPhoto } from '../components/TurnPhoto';
 import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
@@ -50,6 +52,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
 
   const title1 = group ? group.name : fs[0].name;
   // フィルムの色。もとの写真は photo に残しておくので、いつでも戻せる
+  const [innerFront, setInnerFront] = useState(false); // 自分の写真は、内カメを表にするか
   const [film, setFilm] = useState(false);
   const { shown: look, busy: developing } = useFilm(photo, film);
   const canRetake = shotWith.length + 1 <= 3; // 4人以上は一発勝負
@@ -96,7 +99,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
       if (Platform.OS !== 'web') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (perm.granted) {
-          const res = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.front });
+          const res = await ImagePicker.launchCameraAsync({ quality: 0.7, cameraType: ImagePicker.CameraType.back });
           if (!res.canceled && res.assets[0]) mine = { kind: 'uri', uri: res.assets[0].uri };
         }
       }
@@ -104,6 +107,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
       // カメラがないときはダミー写真
     }
     setShotWith(withs);
+    setInnerFront(false);
     setPhoto({ kind: 'composite', side: true, parts: [mine, ...withs.map((_, i): Photo => ({ kind: 'placeholder', seed: ((a + step1 * (i + 1)) % 11) * 10 + ((i + 1) % 4) }))] });
     setStep('compose');
     shooting.current = false;
@@ -117,9 +121,10 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, posted, photo, joined.length]);
 
+  const faces = sampleBack(['me', ...shotWith.map((f) => f.id)]);
   const submit = () => {
     if (!photo) return;
-    const post = st.addRemotePost(shotWith.map((f) => f.id), title.trim(), look!, group?.id);
+    const post = st.addRemotePost(shotWith.map((f) => f.id), title.trim(), innerFront ? swapFirst(look!, faces) : look!, group?.id, innerFront ? swapFirst(faces, look!) : faces);
     st.send(group ? group.id : fs[0].id, `🔗 ${group ? `${shotWith.length + 1}人で` : ''}遠隔リンクして撮りました${title.trim() ? `「${title.trim()}」` : ''}`);
     setPosted(post.id);
     setStep('call'); // 投稿しても通話はそのまま
@@ -142,7 +147,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
       ) : (
         <View style={s.head}><Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{group ? 'グループ遠隔リンク' : '遠隔リンク'}</Text></View>
       )}
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }}>
         {step === 'pick' && group && (
           <PickCallees name={group.name} fs={fs} on={callees} setOn={setCallees} onCall={() => { fx.tap(); setStep('calling'); }} onClose={onClose} />
         )}
@@ -195,7 +200,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
             <View style={{ width: '100%', borderRadius: 16, overflow: 'hidden' }}>
-              <Together photo={look!} labels={['あなた', ...shotWith.map((f) => f.name)]} />
+              <Together photo={look!} first={<TurnPhoto outer={partOf(look!)} inner={partOf(faces)} on={innerFront} onTurn={setInnerFront} top={shotWith.length > 3} />} labels={['あなた', ...shotWith.map((f) => f.name)]} />
               <FarTag />
             </View>
             <FilmSwitch on={film} onChange={setFilm} />
@@ -203,17 +208,19 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
               <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
             </Card>
-            <Button size="lg" disabled={developing} onPress={submit}><UIText>{`${shotWith.length + 1}人の今日の投稿にする`}</UIText></Button>
             {canRetake ? (
-              <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('call'); }}>
-                <UIText>{shotWith.length > 1 ? 'みんなで撮り直す' : '2人で撮り直す'}</UIText>
-              </Button>
+              <Retake label={shotWith.length > 1 ? 'みんなで撮り直す' : '2人で撮り直す'} onRetake={() => { setPhoto(null); setStep('call'); shoot('me'); }} />
             ) : (
               <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>
             )}
           </View>
         )}
       </ScrollView>
+      {step === 'compose' && photo && (
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: C.bg }}>
+          <Button size="lg" disabled={developing} onPress={submit}><UIText>{`${shotWith.length + 1}人の今日の投稿にする`}</UIText></Button>
+        </View>
+      )}
     </View>
   );
 }
