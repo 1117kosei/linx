@@ -32,35 +32,30 @@ function grid(n: number, w: number, h: number): Box[] {
   return rows.flatMap((k, r) => Array.from({ length: k }, (_, i) => ({ left: i * ((w + GAP) / k), top: r * (high + GAP), width: (w - GAP * (k - 1)) / k, height: high })));
 }
 const rowsBy = (n: number, rows: number) => Array.from({ length: rows }, (_, i) => Math.floor((n + i) / rows));
-/** 撮るとき: 自分のカメラを写真と同じ形で大きく、ほかの人は上に小さく */
-function shooting(n: number, w: number, h: number): Box[] {
-  const W = Math.min(w, h * SHOT), H = W / SHOT, x = (w - W) / 2, y = (h - H) / 2;
-  const k = Math.max(n - 1, 1), sw = Math.min(W * 0.28, (W - 20 - (k - 1) * 6) / k);
-  return [...Array.from({ length: n - 1 }, (_, i) => ({ left: x + W - 10 - (i + 1) * sw - i * 6, top: y + 10, width: sw, height: sw / SHOT })), { left: x, top: y, width: W, height: H }];
-}
+/** 撮るとき: 並びは話しているときのまま、写真に入る範囲（3:4）だけを見せる */
+const framed = (b: Box): Box => { const width = Math.floor(Math.min(b.width, b.height * SHOT)), height = Math.round(width / SHOT); return { left: b.left + (b.width - width) / 2, top: b.top + (b.height - height) / 2, width, height }; };
 
 /** 遠隔リンクのビデオ通話の映像。people は自分が最後。撮る画面に変わっても映像は作り直さない（声が途切れないように） */
 export function FarStage({ people, mine, lines, away, shoot, width, height }: { people: Friend[]; mine: { stream: MediaStream; side: Side } | null; lines: Record<string, FarLine>; away: string[]; shoot: boolean; width: number; height: number }) {
   const n = people.length;
   if (!width || !n) return null;
-  const boxes = shoot ? shooting(n, width, height) : grid(n, width, height);
+  const boxes = shoot ? grid(n, width, height).map(framed) : grid(n, width, height);
   return (
-    <View style={{ width, height, borderRadius: 22, overflow: 'hidden' }}>
+    <View style={{ width, height, borderRadius: shoot ? 0 : 22, overflow: 'hidden' }}>
       {people.map((f, i) => {
         const own = i === n - 1, line = lines[f.id], gone = away.includes(f.id);
         const stream = own ? mine?.stream : line?.stream;
-        const small = shoot && !own;
         const note = own ? '' : gone ? '画面が閉じています' : line?.state === 'failed' ? '映像と声がつながりませんでした。写真は撮れます' : line?.state === 'on' ? '' : 'つないでいます…';
         return (
-          <View key={f.id} style={[st.tile, boxes[i], shoot && { borderRadius: own ? 22 : 12 }, small && { zIndex: 2, borderWidth: 2, borderColor: C.bg }]}>
+          <View key={f.id} style={[st.tile, boxes[i], shoot && { borderRadius: 16 }]}>
             {stream && <Video stream={stream} mirror={own && mine?.side === 'front'} mute={own} />}
             {!own && !!note && (
               <View style={[StyleSheet.absoluteFill, st.wait]}>
-                <Avatar f={f} size={small ? 32 : 64} />
-                {!small && <Text style={st.note}>{note}</Text>}
+                <Avatar f={f} size={64} />
+                <Text style={st.note}>{note}</Text>
               </View>
             )}
-            {!(own && shoot) && <Text numberOfLines={1} style={[st.name, small && { left: 4, bottom: 4, fontSize: 10, paddingHorizontal: 6 }]}>{own ? 'あなた' : f.name}</Text>}
+            <Text numberOfLines={1} style={st.name}>{own ? 'あなた' : f.name}</Text>
           </View>
         );
       })}
@@ -78,7 +73,7 @@ export function MicIcon({ on }: { on: boolean }) {
 }
 
 const st = StyleSheet.create({
-  tile: { position: 'absolute', overflow: 'hidden', backgroundColor: C.ink },
+  tile: { position: 'absolute', overflow: 'hidden', backgroundColor: C.surface2 },
   wait: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12, backgroundColor: C.surface2 },
   note: { color: C.ink, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   name: { position: 'absolute', left: 10, bottom: 10, maxWidth: '85%', color: '#fff', fontSize: 12, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
