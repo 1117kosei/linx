@@ -6,9 +6,12 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { fx, linkSound } from '../fx';
 import { Friend, Photo, shortDate } from '../data';
+import { TurnPhoto } from '../components/TurnPhoto';
 import { Avatar, SHOT, Sub, Together } from '../components/ui';
 import { QR, ScanQR } from '../components/QR';
-import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
+import { FilmSwitch } from '../components/FilmSwitch';
+import { FirstLens } from '../components/FirstLens';
+import { Retake } from '../components/Retake';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
@@ -23,7 +26,7 @@ import { DashedLink, FarTag, GroupRings, PickCallees } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
 type LinkState = {
-  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; selfie?: boolean; innerFirst?: boolean; film?: boolean;
+  now: string; id: string; code: string; take: number; shootAt: string | null; postId: string | null; innerFirst?: boolean; innerFront?: boolean; film?: boolean;
   people: (Person & { ready: boolean; shot: string | null; back: string | null })[];
   /** 遠隔リンクのときだけ（remote_beat）。here=相手が（グループでは全員が）画面を開いている。グループでは、away=閉じている人、ringing=まだ出ていない人 */
   call?: { status: 'calling' | 'answered' | 'declined'; here: boolean; away?: string[]; ringing?: string[] };
@@ -154,19 +157,15 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const cam = useRef<CameraView>(null);
   const camReady = useRef(false);
   const [camOn, setCamOn] = useState(false);
-  // 内カメでも撮るか（全員で1つ。最初はなし）。シャッターの瞬間の値を使うので ref にも入れる
-  const selfie = !!ls?.selfie;
-  const setSelfie = (p_on: boolean) => { act('link_selfie', { p_on }); };
-  // どちらから撮るか（これも全員で1つ。最初は外カメから）
+  // どちらから撮るか（全員で1つ。最初は外カメから）
   const innerFirst = !!ls?.innerFirst;
-  const setInnerFirst = (p_on: boolean) => { act('link_inner_first', { p_on }); };
-  // フィルムの色（これも全員で1つ。撮ったあとに選ぶ）。どちらの写真を見せるかはサーバーが決めて、shot と back に入れてくれる
+  // フィルムの色（全員で1つ。撮ったあとに選ぶ）。どちらの写真を見せるかはサーバーが決めて、shot と back に入れてくれる
   const film = !!ls?.film;
   const setFilm = (p_on: boolean) => { act('link_film', { p_on }); };
-  const first = selfie && innerFirst ? 'front' : 'back';
-  const want = useRef({ selfie, first } as { selfie: boolean; first: 'back' | 'front' });
-  want.current = { selfie, first };
-  // 内カメもありなら、2枚を続けて撮る。表が外カメ、裏が内カメなのは、どちらから撮っても同じ。多くのスマホのブラウザは2つを同時に使えないので、切りかえる
+  const first = innerFirst ? 'front' : 'back';
+  const want = useRef<'back' | 'front'>(first); // シャッターの瞬間の値を使う
+  want.current = first;
+  // いつも、外カメと内カメの2枚を続けて撮る。どちらから撮っても、最初は外カメが表。多くのスマホのブラウザは2つを同時に使えないので、切りかえる
   const [lens, setLens] = useState<'back' | 'front'>('back');
   const onReady = useRef<(() => void) | null>(null);
   const turnTo = (to: 'back' | 'front') => new Promise<void>((ok) => {
@@ -218,9 +217,9 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     timers.push(setTimeout(async () => {
       setCount(0);
       setSending(true);
-      const { selfie: both, first: one } = want.current;
+      const one = want.current;
       const two = one === 'back' ? 'front' as const : 'back' as const;
-      if (both) setFacing(two);
+      setFacing(two);
       try {
         if (!cam.current || !camReady.current) throw new Error('camera');
         const folder = `link/${session}/${live.myId}`;
@@ -231,11 +230,11 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           return pic!.uri;
         };
         const send = (uri: string) => { const p = uploadShot(folder, uri, 1080, SHOT); p.catch(() => {}); return p; }; // 失敗は下の await で受け取る
-        // 表（外カメ）はなくてはいけない。裏（内カメ）は、撮れなくても表だけで送る
+        // 外カメはなくてはいけない。内カメは、撮れなくても外カメだけで送る（どちらを表にするかは、撮ったあとに選ぶ）
         let front: ReturnType<typeof uploadShot> | null = null;
         let back: ReturnType<typeof uploadShot> | null = null;
         let noBack = false, badBack = false;
-        for (const side of both ? [one, two] : [one]) {
+        for (const side of [one, two]) {
           try {
             if (side !== one) await turnTo(side);
             const p = send(await snap(side));
@@ -271,8 +270,11 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const canPost = shots.length >= 2 && (!missing.length || late);
   const canRetake = n <= 3 || (late && missing.length > 0);
   const photo: Photo = { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.shot) ?? '' })) };
-  // 裏がない人（内カメを撮らなかった）は、表の写真で埋める
-  const backs: Photo | null = shots.some((p) => p.back) ? { kind: 'composite', parts: shots.map((p) => ({ kind: 'uri', uri: urlOf(p.back ?? p.shot) ?? '' })) } : null;
+  // 自分の写真は、内カメも撮れていれば、押して裏返せる（見えているほうが表）
+  const own = shots[0]?.id === live.myId && shots[0].back ? shots[0] : null;
+  const innerFront = !!ls?.innerFront;
+  const pic = (p: string | null): Photo => ({ kind: 'uri', uri: urlOf(p) ?? '' });
+  const turner = own && <TurnPhoto key={take} outer={pic(innerFront ? own.back : own.shot)} inner={pic(innerFront ? own.shot : own.back)} on={innerFront} onTurn={(p_inner) => act('link_front', { p_inner })} top={shots.length > 4} />;
 
   // だれかが投稿しても、自分のタイトルを決めるまでは閉じない
   const postId = ls?.postId;
@@ -381,15 +383,14 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
             </View>
           </View>
           <View style={{ alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: insets.bottom + 24, minHeight: 170 }}>
-            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? '裏に入る、あなたの顔を撮ります' : '表に入る写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${selfie ? (innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります') : ''}`}</Sub> : (
+            {take > 0 ? <Sub style={{ fontSize: 14, textAlign: 'center' }}>{facing ? (facing === 'front' ? 'あなたの顔を撮ります' : '外カメの写真を撮ります') : sending ? '写真を送っています…' : `${pair ? '2人' : 'みんな'}の画面${isFar ? 'で' : 'も'}同じカウント中${innerFirst ? '。内カメのあと、外カメも撮ります' : '。外カメのあと、内カメも撮ります'}`}</Sub> : (
               <>
                 <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>
                   {isFar ? (!here && awayName ? `${awayName}の画面が閉じています。戻ってくると撮れます` : !allReady ? (meReady ? `${room ? nameOf(people.filter((p) => !p.ready).map((p) => p.id)) : farName}のカメラがつくのを待っています` : 'カメラの準備をしています')
                     : pair ? 'どちらかが押せばOK。2人のスマホが同時に撮ります' : `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${ringing.length ? `\n${ringing.map((f) => f.name).join('・')}は呼び出し中。撮ると、あとから入れません` : n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}`) : allReady ? `誰か1人が押せばOK。${n}人のスマホが同時に撮ります${n > 3 ? '\n4人以上は撮り直しなしの一発勝負！' : ''}` : `${people.filter((p) => !p.ready).map((p) => p.name).join('・')}が「${n}人で撮る」を押すのを待っています`}
                 </Sub>
                 {away.length > 0 && n - away.length >= 2 && <Button variant="outline" disabled={busy} onPress={skip}><UIText>{awayName}なしで撮る</UIText></Button>}
-                <SelfieSwitch on={selfie} onChange={setSelfie} label={pair ? '2人とも内カメも撮る' : undefined} />
-                {selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
+                <FirstLens inner={innerFirst} onChange={(p_on) => { act('link_inner_first', { p_on }); }} />
                 <Pressable style={[s.shutter, !(allReady && here) && { opacity: 0.25 }]} disabled={!allReady || !here || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
               </>
             )}
@@ -403,33 +404,30 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
           )}
 
           {compose && (
-            <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-              {shots.length > 0 && (
-                <View>
-                  <Together photo={photo} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />
-                  {isFar && <FarTag />}
-                </View>
-              )}
-              {backs && (
-                <View style={{ gap: 8 }}>
-                  <Sub>裏（内カメ）。「今日」を裏返すと見えます</Sub>
-                  <Together photo={backs} style={{ borderRadius: 16 }} />
-                </View>
-              )}
-              {!postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
-              {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
-              <Card className="flex-row items-center gap-2.5 px-4 py-1">
-                <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
-                <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
-              </Card>
-              <Button size="lg" disabled={!(canPost || postId) || busy} onPress={async () => { if (await act('link_post', { p_title: title.trim() })) setDone(true); }}><UIText>{postId ? 'これでOK' : `${n}人の今日の投稿にする`}</UIText></Button>
-              {!postId && canRetake && <SelfieSwitch on={selfie} onChange={setSelfie} label={pair ? '撮り直すときは、2人とも内カメも撮る' : '撮り直すときは、みんなで内カメも撮る'} />}
-              {!postId && canRetake && selfie && <FirstLens inner={innerFirst} onChange={setInnerFirst} />}
-              {postId ? null : canRetake ? (
-                <Button variant="outline" size="lg" disabled={busy || (missing.length > 0 && !late)} onPress={() => { fx.tap(); act('link_shoot'); }}><UIText>{pair ? '2人で撮り直す' : 'みんなで撮り直す'}</UIText></Button>
-              ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
-              <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : isFar ? `\n${pair ? 'どちらかが投稿すると、2人' : '誰か1人が投稿すると、みんな'}の友達に見えます` : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
-            </ScrollView>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]}>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+                {shots.length > 0 && (
+                  <View>
+                    <Together photo={photo} first={turner} labels={shots.map((p) => p.name)} style={{ borderRadius: 16 }} />
+                    {isFar && <FarTag />}
+                  </View>
+                )}
+                {!postId && shots.length > 0 && <FilmSwitch on={film} onChange={setFilm} />}
+                {postId ? <Sub style={{ textAlign: 'center' }}>投稿されました。あなたのタイトルも付けられます</Sub> : missing.length > 0 && <Sub style={{ textAlign: 'center' }}>{missing.map((p) => p.name).join('・')}の写真{late ? 'は届きませんでした' : 'を待っています…'}</Sub>}
+                <Card className="flex-row items-center gap-2.5 px-4 py-1">
+                  <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
+                  <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
+                </Card>
+                {postId ? null : canRetake ? (
+                  <Retake key={take} label={pair ? '2人で撮り直す' : 'みんなで撮り直す'} disabled={busy || (missing.length > 0 && !late)} onRetake={async (p_on) => { if (p_on === innerFirst || await act('link_inner_first', { p_on })) await act('link_shoot'); }} />
+                ) : <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>}
+                <Sub style={{ textAlign: 'center' }}>タイトルは1人ずつ付けられます。{postId ? '' : isFar ? `\n${pair ? 'どちらかが投稿すると、2人' : '誰か1人が投稿すると、みんな'}の友達に見えます` : `\n誰か1人が投稿すると、${others}と友達になり、みんなの友達に見えます`}</Sub>
+              </ScrollView>
+              {/* 投稿するボタンは、いつも画面のいちばん下 */}
+              <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 16, backgroundColor: C.bg }}>
+                <Button size="lg" disabled={!(canPost || postId) || busy} onPress={async () => { if (await act('link_post', { p_title: title.trim() })) setDone(true); }}><UIText>{postId ? 'これでOK' : `${n}人の今日の投稿にする`}</UIText></Button>
+              </View>
+            </View>
           )}
         </View>
       )}

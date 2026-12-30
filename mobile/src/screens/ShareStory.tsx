@@ -232,7 +232,7 @@ export function ShareStory({ post, onClose }: { post: Post | null; onClose: () =
               </Pressable>
             ))}
           </View>
-          {frame === 'flip' && <UIText className="text-center text-xs text-muted-foreground">裏で見えるのは、あなたの顔だけです</UIText>}
+          {frame === 'flip' && <UIText className="text-center text-xs text-muted-foreground">裏で見えるのは、あなたの写真だけです</UIText>}
           {!solo && frame !== 'flip' && (
             <Pressable onPress={() => { fx.tap(); setCount(!count); }} accessibilityRole="switch" accessibilityState={{ checked: count }}
               className="flex-row items-center gap-2">

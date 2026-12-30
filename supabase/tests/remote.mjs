@@ -28,7 +28,6 @@ for (const x of [b, c]) {
 /** 2人の準備ができたところから、撮って投稿するまで */
 async function shoot(s, x, y, selfie) {
   for (const p of [x, y]) await p.call('link_ready', { p_ids: [x.id, y.id] });
-  if (selfie) await x.call('link_selfie', { p_on: true });
   const t = await y.call('link_shoot');
   for (const p of [x, y]) {
     const at = (n) => `link/${s.id}/${p.id}/${n}${t.take}.jpg`;
