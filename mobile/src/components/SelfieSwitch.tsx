@@ -13,7 +13,7 @@ export function SelfieSwitch({ on, onChange, label = 'みんなで内カメも�
   );
 }
 
-/** 内カメも撮るときに、どちらから撮るか。これも全員で1つ。最初は外カメから（表が外カメ、裏が内カメなのは変わらない） */
+/** 内カメも撮るときに、どちらから撮るか。これも全員で1つ。最初は外カメから（どちらを表にするかは、撮ったあとに TurnPhoto で選ぶ） */
 export function FirstLens({ inner, onChange }: { inner: boolean; onChange: (inner: boolean) => void }) {
   return (
     <View style={s.pick} accessibilityRole="radiogroup" accessibilityLabel="どちらから撮るか">

@@ -152,13 +152,13 @@ export function togetherRatio(photo: Photo) {
 }
 
 /** 写真を切らずに見せる（撮ったときに枠の中に見えた範囲のまま）。幅いっぱいで、高さは人数で決まる */
-export function Together({ photo, labels, style }: { photo: Photo; labels?: string[]; style?: ViewStyle }) {
+export function Together({ photo, labels, style, first }: { photo: Photo; labels?: string[]; style?: ViewStyle; /** 1枚目（自分の写真）のかわりに置くもの */ first?: React.ReactNode }) {
   const parts = photo.kind === 'composite' ? photo.parts : [photo];
   const lab = labels ?? (photo.kind === 'composite' ? photo.labels : undefined);
   const cell = (i: number) => (
     <View key={i} style={{ flex: 1, overflow: 'hidden' }}>
-      <PhotoView photo={parts[i]} />
-      {lab?.[i] ? <Text style={s.plabel}>{lab[i]}</Text> : null}
+      {i === 0 && first ? first : <PhotoView photo={parts[i]} />}
+      {lab?.[i] ? <Text pointerEvents="none" style={s.plabel}>{lab[i]}</Text> : null}
     </View>
   );
   const box: ViewStyle = { width: '100%', aspectRatio: togetherRatio(photo), gap: 2, backgroundColor: C.bg, overflow: 'hidden' };

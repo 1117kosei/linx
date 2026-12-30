@@ -6,14 +6,19 @@ import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../store';
 import { C, card } from '../theme';
 import { fx, linkSound } from '../fx';
-import { Friend, ME, Photo, shortDate } from '../data';
+import { Friend, ME, Photo, sampleBack, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
+import { TurnPhoto } from '../components/TurnPhoto';
 import { FilmSwitch, FirstLens, SelfieSwitch } from '../components/SelfieSwitch';
 import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
 import { Card } from '../components/nativecn/Card';
 import { Input } from '../components/nativecn/Input';
 import { Text as UIText } from '../components/nativecn/Text';
+
+const partOf = (p: Photo) => (p.kind === 'composite' ? p.parts[0] : p);
+/** 1枚目（自分の写真）だけ、もう片方の面のものにする */
+const swapFirst = (p: Photo, other: Photo): Photo => (p.kind === 'composite' ? { ...p, parts: [partOf(other), ...p.parts.slice(1)] } : p);
 
 type Step = 'idle' | 'search' | 'found' | 'shoot' | 'compose';
 
@@ -32,6 +37,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [selfie, setSelfie] = useState(false);
   const [innerFirst, setInnerFirst] = useState(false);
+  const [innerFront, setInnerFront] = useState(false); // 自分の写真は、内カメを表にするか
   // フィルムの色。もとの写真は photo に残しておくので、いつでも戻せる
   const [film, setFilm] = useState(false);
   const { shown: look, busy: developing } = useFilm(photo, film);
@@ -94,12 +100,14 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
     }
     const parts: Photo[] = [mine, ...group.map((_, i) => ({ kind: 'placeholder' as const, seed: scene * 10 + i + 1 }))];
     setPhoto({ kind: 'composite', parts });
+    setInnerFront(false);
     setStep('compose');
   };
 
+  const faces = sampleBack(['me', ...group.map((g) => g.id)]);
   const submit = () => {
     if (!photo) return;
-    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), look!, selfie);
+    const post = st.addLinkPost(group.map((g) => g.id), title.trim(), selfie && innerFront ? swapFirst(look!, faces) : look!, selfie ? (innerFront ? swapFirst(faces, look!) : faces) : undefined);
     st.show(`${st.names(group.map((g) => g.id))}と投稿しました！`);
     onClose();
     // 投稿したらすぐ、ストーリー用の1枚を作る画面へ（前の画面が閉じきってから開く）
@@ -176,7 +184,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
 
         {step === 'compose' && photo && (
           <View style={{ gap: 14 }}>
-            <Together photo={look!} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
+            <Together photo={look!} first={selfie && <TurnPhoto outer={partOf(look!)} inner={partOf(faces)} on={innerFront} onTurn={setInnerFront} top={group.length > 3} />} labels={photo.kind === 'composite' ? ['あなた', ...group.map((g) => g.name)] : undefined} style={{ borderRadius: 16 }} />
             <FilmSwitch on={film} onChange={setFilm} />
             <Card className="flex-row items-center gap-2.5 px-4 py-1">
               <Text style={{ color: C.accent, fontWeight: '900', fontSize: 18 }}>{shortDate(0)}</Text>
