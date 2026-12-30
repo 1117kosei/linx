@@ -1,8 +1,11 @@
+import { newPeer, newStream } from './webrtc';
+
 /**
- * 遠隔リンク中の映像と声を、スマホどうしで直接つなぐ（WebRTC）。ブラウザの機能だけを使うので、今はWeb版だけで動く。
+ * 遠隔リンク中の映像と声を、スマホどうしで直接つなぐ（WebRTC）。部品は webrtc.tsx（アプリ版）と webrtc.web.tsx（Web版）。
  * 合図は1往復だけ: id が小さいほうが offer を送り、もう片方が answer を返す。届かなければ送りなおす。
  */
-export type Signal = { k: string; type: 'offer' | 'answer'; sdp: string };
+/** hold / show は、撮るカメラに持ちかえた・もどした、の知らせ（アプリ版の人から届く） */
+export type Signal = { k: string; type: 'offer' | 'answer' | 'hold' | 'show'; sdp: string };
 export type LineState = 'connecting' | 'on' | 'failed';
 
 /** ここに中継（TURN）を足せば、直接つながらない回線でもつながる */
@@ -13,8 +16,6 @@ type Heard = { from: string; session: string; data: Signal };
 const ears = new Set<(h: Heard) => void>();
 export const hear = (h: Heard) => ears.forEach((f) => f(h));
 export const listen = (f: (h: Heard) => void) => { ears.add(f); return () => { ears.delete(f); }; };
-
-export const canVideo = () => typeof RTCPeerConnection !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
 const TRY_MS = 9000, TRIES = 3;
 type Line = { pc: RTCPeerConnection; k: string; video: RTCRtpSender; audio: RTCRtpSender; stream: MediaStream; timer?: ReturnType<typeof setTimeout> };
@@ -92,8 +93,8 @@ export class Mesh {
 
   private open(id: string, k: string): Line {
     this.drop(id);
-    const pc = new RTCPeerConnection({ iceServers: this.ice });
-    const l = { pc, k, stream: new MediaStream() } as Line;
+    const pc = newPeer({ iceServers: this.ice });
+    const l = { pc, k, stream: newStream() } as Line;
     this.lines.set(id, l);
     this.onChange(id, 'connecting', null);
     pc.ontrack = (e) => { l.stream.addTrack(e.track); };
