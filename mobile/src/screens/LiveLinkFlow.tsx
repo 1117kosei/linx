@@ -18,9 +18,12 @@ import { Text as UIText } from '../components/nativecn/Text';
 import { call } from '../live/supabase';
 import { inviteUrl } from '../live/invite';
 import { loadUrls, stopped, uploadShot, urlOf } from '../live/photos';
+import { canVideo } from '../live/rtc';
+import { useFarCall } from '../live/useFarCall';
 import { askMotion, useShake } from '../live/useShake';
 import { Person, remoteWhy, toFriend } from '../live/LiveProvider';
 import { FarCalling } from './LiveCall';
+import { FarStage, MicIcon } from './FarStage';
 import { DashedLink, FarTag, GroupRings, PickCallees } from './RemoteLink';
 import { BigRings, LinkChain, Pulse, s } from './LinkFlow';
 
@@ -37,7 +40,7 @@ const OFFLINE = 'サーバーにつながりませんでした。もう一度た
 /**
  * 本物のリンク: 全員のスマホが同じ「集まり」（サーバーの link_sessions）を見て動く。
  * 振る・QR・番号でつながる → 全員が「○人で撮る」 → 誰か1人が押すと全員が同じ時刻にシャッター → 投稿（友達になる）
- * far があれば遠隔リンク（声なし）: 友達を呼ぶ、またはかかってきた call に出る → 2人のカメラがついたら、そのあとは同じ
+ * far があれば遠隔リンク（Web版は顔と声がつながる。アプリ版はまだ写真だけ）: 友達を呼ぶ、またはかかってきた call に出る → 2人のカメラがついたら、そのあとは同じ
  * far.group ならグループの遠隔リンク（far.id はグループの id）: 呼ぶ人をえらぶ → 出た人から入る → いる人で同時に撮る
  */
 export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => void; code?: string; far?: { id: string; call?: string; group?: boolean } }) {
@@ -155,7 +158,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   // ---------- 同時シャッター ----------
   const cam = useRef<CameraView>(null);
   const camReady = useRef(false);
-  const [camOn, setCamOn] = useState(false);
+  const [camSeen, setCamOn] = useState(false);
   // どちらから撮るか（全員で1つ。最初は外カメから）
   const innerFirst = !!ls?.innerFirst;
   // フィルムの色（全員で1つ。撮ったあとに選ぶ）。どちらの写真を見せるかはサーバーが決めて、shot と back に入れてくれる
@@ -173,6 +176,14 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
     setLens(to);
   });
   const [space, setSpace] = useState({ width: 0, height: 0 });
+  // 遠隔のビデオ通話。話しているときは内カメ、撮るときは先に撮るほうのカメラに切りかえる。カメラがついた人（1度でも ready になった人）とつなぐ
+  const video = isFar && canVideo();
+  const lit = useRef(new Set<string>()).current;
+  people.forEach((p) => { if (p.ready) lit.add(p.id); });
+  lit.forEach((x) => { if (!people.some((p) => p.id === x)) lit.delete(x); });
+  const fc = useFarCall({ on: video && step === 'shoot', me: live.myId, session: ls?.id, peers: people.filter((p) => p.id !== live.myId && lit.has(p.id)).map((p) => p.id), side: 'front' });
+  const fcRef = useRef(fc);
+  fcRef.current = fc;
   const [perm, askPerm] = useCameraPermissions();
   const [count, setCount] = useState(0);
   const [sending, setSending] = useState(false);
@@ -182,6 +193,14 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   const [sent, setSent] = useState(0); // 自分の写真を送り終わった（または撮れなかった）回
   const [, tick] = useState(0);
   const take = ls?.take ?? 0;
+  const camOn = video ? !!fc.mine : camSeen;
+  const shooting = take > 0 && sent < take;
+  const { turn: turnFar, retry: retryFar } = fc;
+  const camUp = !!fc.mine;
+  useEffect(() => { if (video && camUp) turnFar(shooting ? want.current : 'front').catch(() => {}); }, [video, camUp, shooting, take, turnFar]);
+  // 閉じていた相手が戻ってきたら、つなぎ直す
+  const gone = (farCall?.away ?? []).join() + !!farCall?.here;
+  useEffect(() => { if (video) retryFar(); }, [video, gone, retryFar]);
   // 遠隔は、出たことが「いっしょに撮る」の返事。カメラがついたら準備完了にする
   const ids = people.map((p) => p.id).join();
   useEffect(() => {
@@ -193,7 +212,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
   useEffect(() => {
     if (!linked) return;
     setJoined(true);
-    if (!perm?.granted) askPerm();
+    if (!video && !perm?.granted) askPerm();
     const snap = setTimeout(() => { fx.snap(); linkSound(2); }, 520);
     const t = setTimeout(() => setJoined(false), 2000);
     return () => { clearTimeout(snap); clearTimeout(t); };
@@ -220,10 +239,12 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
       const two = one === 'back' ? 'front' as const : 'back' as const;
       setFacing(two);
       try {
-        if (!cam.current || !camReady.current) throw new Error('camera');
+        if (!video && (!cam.current || !camReady.current)) throw new Error('camera');
+        if (video) await fcRef.current.turn(one);
         const folder = `link/${session}/${live.myId}`;
         const snap = async (side: 'back' | 'front') => {
           fx.shutter();
+          if (video) { const uri = await fcRef.current.snap(); fx.pop(); return uri; }
           const pic = await cam.current!.takePictureAsync({ quality: 0.8, isImageMirror: side === 'front' });
           fx.pop();
           return pic!.uri;
@@ -235,7 +256,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
         let noBack = false, badBack = false;
         for (const side of [one, two]) {
           try {
-            if (side !== one) await turnTo(side);
+            if (side !== one) await (video ? fcRef.current.turn(side).then(() => new Promise<void>((ok) => { setTimeout(ok, 400); })) : turnTo(side)); // 明るさが合うまで少し待つ
             const p = send(await snap(side));
             if (side === 'back') front = p; else back = p;
           } catch (e) {
@@ -310,7 +331,7 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
 
       {step !== 'shoot' && (
         <ScrollView contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: insets.bottom + 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          {step === 'idle' && picking && <PickCallees silent name={farName} fs={mates} on={callees} setOn={setCallees} onCall={() => { fx.tap(); if (!perm?.granted) askPerm(); callFar(callees); }} onClose={onClose} />}
+          {step === 'idle' && picking && <PickCallees silent={!video} name={farName} fs={mates} on={callees} setOn={setCallees} onCall={() => { fx.tap(); if (!video && !perm?.granted) askPerm(); callFar(callees); }} onClose={onClose} />}
           {step === 'idle' && isFar && !picking && (
             <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
               {busy ? <Sub style={{ textAlign: 'center', fontSize: 14 }}>つないでいます…</Sub> : <Button size="lg" variant="outline" onPress={onClose}><UIText>とじる</UIText></Button>}
@@ -367,9 +388,15 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
         <View style={{ flex: 1 }}>
           {/* 撮り直しですぐ使えるように、確認の画面の間もカメラはつけたまま */}
           <View style={{ flex: 1, margin: 16, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setSpace(e.nativeEvent.layout)}>
+            {video && <FarStage people={[...group.slice(1), group[0]]} mine={fc.mine} lines={fc.lines} away={room ? away : here ? [] : group.slice(1).map((g) => g.id)} shoot={shooting} width={space.width} height={space.height} />}
             {/* 枠は写真と同じ形にして、見えたとおりに写るようにする */}
-            <View style={{ width: Math.min(space.width, space.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: C.ink }}>
-              {perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing={lens} mirror={lens === 'front'} onCameraReady={() => { camReady.current = true; setCamOn(true); onReady.current?.(); }} /> : (
+            <View style={[{ width: Math.min(space.width, space.height * SHOT), aspectRatio: SHOT, borderRadius: 22, overflow: 'hidden', backgroundColor: video ? 'transparent' : C.ink }, video && { position: 'absolute' }]} pointerEvents={video && !fc.blocked ? 'none' : 'auto'}>
+              {video ? fc.blocked && (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14, backgroundColor: C.ink }}>
+                  <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>カメラが使えません。ブラウザの設定で、カメラとマイクを許可してください</Text>
+                  <Button className="bg-white" onPress={fc.start}><UIText className="text-black">もう一度ためす</UIText></Button>
+                </View>
+              ) : perm?.granted ? <CameraView ref={cam} style={{ flex: 1 }} facing={lens} mirror={lens === 'front'} onCameraReady={() => { camReady.current = true; setCamOn(true); onReady.current?.(); }} /> : (
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
                   <Text style={{ color: '#fff', textAlign: 'center', lineHeight: 22 }}>{perm && !perm.canAskAgain ? 'スマホの設定で、カメラを許可してください' : 'いっしょに撮るためにカメラを使います'}</Text>
                   {(!perm || perm.canAskAgain) && <Button className="bg-white" onPress={askPerm}><UIText className="text-black">カメラを使う</UIText></Button>}
@@ -392,7 +419,14 @@ export default function LiveLinkFlow({ onClose, code, far }: { onClose: () => vo
                 </Sub>
                 {away.length > 0 && n - away.length >= 2 && <Button variant="outline" disabled={busy} onPress={skip}><UIText>{awayName}なしで撮る</UIText></Button>}
                 <FirstLens inner={innerFirst} onChange={(p_on) => { act('link_inner_first', { p_on }); }} />
-                <Pressable style={[s.shutter, !(allReady && here) && { opacity: 0.25 }]} disabled={!allReady || !here || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 40 }}>
+                  {video && (
+                    <Pressable onPress={() => { fx.tap(); fc.setMic(!fc.mic); }} disabled={!fc.voice} accessibilityRole="switch" accessibilityState={{ checked: fc.mic }} aria-checked={fc.mic} accessibilityLabel="マイク"
+                      style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: fc.mic ? C.surface2 : C.ink }}><MicIcon on={fc.mic} /></Pressable>
+                  )}
+                  <Pressable style={[s.shutter, !(allReady && here) && { opacity: 0.25 }]} disabled={!allReady || !here || busy} onPress={() => { fx.tap(); act('link_shoot'); }} accessibilityRole="button" accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
+                  {video && <View style={{ width: 52 }} />}
+                </View>
                 {again && <Pressable disabled={busy} hitSlop={8} onPress={() => { fx.tap(); act('link_again', { p_on: false }); }} accessibilityRole="button"><Text style={{ color: C.muted, fontSize: 14, fontWeight: '700' }}>さっきの写真に戻る</Text></Pressable>}
               </>
             )}

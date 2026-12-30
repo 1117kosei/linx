@@ -6,6 +6,7 @@ import type { Anniversary, ChatMessage, Friend, Group, LinkRecord, Photo, Post, 
 import { GROUP_MAX, uid } from '../data';
 import { AuthScreen, ProfileSetup, WaitScreen } from '../screens/AuthScreens';
 import { call, sb } from './supabase';
+import { hear } from './rtc';
 import { forgetNear, NEAR, resumeNear } from './near';
 import { forgetPush, resumePush } from './push';
 import { emptyTrash, loadUrls, removeAll, upload, urlOf } from './photos';
@@ -169,6 +170,7 @@ function Signed({ myId, name, children }: { myId: string; name?: string; childre
       if (off) return;
       ch = sb.channel(`u:${myId}`, { config: { private: true } })
         .on('broadcast', { event: 'changed' }, (m) => { if (m.payload?.kind === 'link') linkSubs.forEach((f) => f()); else refresh(); })
+        .on('broadcast', { event: 'rtc' }, (m) => hear(m.payload as Parameters<typeof hear>[0]))
         .subscribe((s) => { if (s === 'SUBSCRIBED') refresh(); });
     });
     // 知らせが届かなかったときの保険と、日付が変わったときのため
