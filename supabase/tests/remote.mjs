@@ -74,6 +74,19 @@ const got = await b.call('remote_call', { p_to: a.id });
 check('同時に呼び合うと、そのままつながる', got.id === s.id && got.people?.length === 2 && got.call.status === 'answered' && got.call.here, got);
 check('カメラの準備ができるまで撮れない', (await a.call('link_shoot')).error === 'not_ready');
 check('部外者は写真を置けない', !!(await c.c.storage.from('photos').upload(`link/${s.id}/${c.id}/x.jpg`, JPG, { contentType: 'image/jpeg' })).error);
+// 映像と声の「つなぎ方の合図」は、同じ遠隔リンクにいる相手にだけ届く
+const heard = { b: [], c: [] };
+for (const [k, x] of [['b', b], ['c', c]]) {
+  await x.c.realtime.setAuth();
+  await new Promise((ok) => { x.c.channel(`u:${x.id}`, { config: { private: true } }).on('broadcast', { event: 'rtc' }, (m) => heard[k].push(m.payload)).subscribe((st) => { if (st === 'SUBSCRIBED') ok(); }); });
+}
+const sig = { k: 'k1', type: 'offer', sdp: 'v=0' };
+check('合図を相手に送れる', !(await a.call('link_signal', { p_to: b.id, p_data: sig }))?.error);
+check('部外者には送れない', (await a.call('link_signal', { p_to: c.id, p_data: sig })).error === 'not_linked');
+check('部外者からは送れない', (await c.call('link_signal', { p_to: a.id, p_data: sig })).error === 'not_linked');
+check('大きすぎる合図は送れない', (await a.call('link_signal', { p_to: b.id, p_data: { ...sig, sdp: randomBytes(20000).toString('hex') } })).error === 'bad_signal');
+await new Promise((ok) => { setTimeout(ok, 1500); });
+check('合図は相手だけに、送った人の本当の id つきで届く', heard.b.length === 1 && heard.b[0].from === a.id && heard.b[0].session === got.id && heard.b[0].data.sdp === 'v=0' && !heard.c.length, heard);
 s = await shoot(got, a, b, true);
 check('投稿できる', !!s.postId, s);
 await Promise.all([a, b].map((x) => x.call('link_leave')));
@@ -90,5 +103,7 @@ await a.call('block_person', { p_id: b.id });
 f = await b.far();
 check('ブロックすると、呼び出しのお知らせも消えて、呼べない', f.missed.length === 0 && (await b.call('remote_call', { p_to: a.id })).error === 'not_friends', f);
 const anon = createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+check('ログインしないと合図は送れない', !!(await anon.rpc('link_signal', { p_to: a.id, p_data: sig })).error);
 check('ログインしないと呼べない', !!(await anon.rpc('remote_state')).error && !!(await anon.rpc('remote_call', { p_to: a.id })).error);
+await Promise.all([b, c].map((x) => x.c.removeAllChannels()));
 console.log(bad ? `\n${bad}件 失敗` : '\n全部OK');
