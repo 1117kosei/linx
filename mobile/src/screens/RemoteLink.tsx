@@ -8,7 +8,6 @@ import { fx, linkSound } from '../fx';
 import { Friend, Group, Photo, sampleBack, shortDate } from '../data';
 import { Avatar, AvatarPile, Sub, Together } from '../components/ui';
 import { FilmSwitch } from '../components/FilmSwitch';
-import { Retake } from '../components/Retake';
 import { partOf, swapFirst, TurnPhoto } from '../components/TurnPhoto';
 import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
@@ -209,7 +208,7 @@ export default function RemoteLink({ fs, group, onClose }: { fs: Friend[]; group
               <Input value={title} onChangeText={setTitle} placeholder="今日にタイトルをつけるなら？（なくてもOK）" className="flex-1 border-0 bg-transparent px-0" maxLength={30} />
             </Card>
             {canRetake ? (
-              <Retake label={shotWith.length > 1 ? 'みんなで撮り直す' : '2人で撮り直す'} onRetake={() => { setPhoto(null); setStep('call'); shoot('me'); }} />
+              <Button variant="outline" size="lg" onPress={() => { fx.tap(); setPhoto(null); setStep('call'); }}><UIText>{shotWith.length > 1 ? 'みんなで撮り直す' : '2人で撮り直す'}</UIText></Button>
             ) : (
               <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>
             )}

@@ -10,7 +10,6 @@ import { Friend, ME, Photo, sampleBack, shortDate } from '../data';
 import { Avatar, Sub, Together } from '../components/ui';
 import { FilmSwitch } from '../components/FilmSwitch';
 import { FirstLens } from '../components/FirstLens';
-import { Retake } from '../components/Retake';
 import { partOf, swapFirst, TurnPhoto } from '../components/TurnPhoto';
 import { useFilm } from '../film';
 import { Button } from '../components/nativecn/Button';
@@ -173,6 +172,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
                 <Sub style={{ textAlign: 'center' }}>{canRetake ? '誰か1人が押せばOK。全員のスマホが\n3・2・1 で同時にシャッター' : '誰か1人が押せばOK。全員のスマホが同時にシャッター\n4人以上は撮り直しなしの一発勝負！'}</Sub>
                 <FirstLens inner={innerFirst} onChange={setInnerFirst} />
                 <Pressable style={s.shutter} onPress={shoot} accessibilityLabel="撮る"><View style={s.shutterIn} /></Pressable>
+                {photo && <Pressable hitSlop={8} onPress={() => { fx.tap(); setStep('compose'); }} accessibilityRole="button"><Text style={{ color: C.muted, fontSize: 14, fontWeight: '700' }}>さっきの写真に戻る</Text></Pressable>}
               </>
             )}
           </View>
@@ -193,7 +193,7 @@ export default function LinkFlow({ onClose }: { onClose: () => void }) {
               />
             </Card>
             {canRetake ? (
-              <Retake label="みんなで撮り直す" onRetake={(inner) => { setInnerFirst(inner); setPhoto(null); setStep('shoot'); shoot(); }} />
+              <Button variant="outline" size="lg" onPress={() => { fx.tap(); setStep('shoot'); }}><UIText>みんなで撮り直す</UIText></Button>
             ) : (
               <Sub style={{ textAlign: 'center' }}>4人以上は一発勝負。この1枚が今日の思い出です</Sub>
             )}
