@@ -14,10 +14,10 @@ const lift = (deg: number) => Math.sin((Math.abs(deg) / 180) * Math.PI);
  * 画面を1枚のカードのように裏返す。横に引っぱると指について回り、少し小さく浮いて、置くともとの大きさに戻る。
  * 表と裏は両方とも置いたままにして、止まっている間は向いているほうだけをふつうの画面として出す（回転をかけない）
  */
-export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, back, backColor, style }: {
+export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, back, backColor, backSound = 'neon', style }: {
   ref?: React.Ref<FlipHandle>; side: Side; /** swiped=指でめくった（文字を押したのではない） */ onSide: (s: Side, swiped: boolean) => void; enabled: boolean;
   /** 裏があることを知らせるために、1回だけ少し傾ける */
-  nudge?: boolean; onStart?: () => void; front: React.ReactNode; back: React.ReactNode; backColor: string; style?: object;
+  nudge?: boolean; onStart?: () => void; front: React.ReactNode; back: React.ReactNode; backColor: string; /** 裏にしたときの音。flip=裏にするときも、めくる音 */ backSound?: 'neon' | 'match' | 'flip'; style?: object;
 }) {
   const deg = useRef(new Animated.Value(0)).current; // 今の面から何度回したか（-180〜180）
   const [turning, setTurning] = useState(false);
@@ -42,21 +42,21 @@ export function FlipPage({ ref, side, onSide, enabled, nudge, onStart, front, ba
     return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('click', click, true); };
   }, []);
 
-  const live = useRef({ side, onSide, enabled, onStart, busy: false });
-  Object.assign(live.current, { side, onSide, enabled, onStart });
+  const live = useRef({ side, onSide, enabled, onStart, backSound, busy: false });
+  Object.assign(live.current, { side, onSide, enabled, onStart, backSound });
 
   const { begin, settle, pan } = useMemo(() => {
     const begin = () => { live.current.busy = true; live.current.onStart?.(); setTurning(true); };
     const settle = (from: number, to: number, swiped = true) => {
       const done = () => {
-        if (to) { fx.snap(); if (live.current.side === 'front') fx.neon(); live.current.onSide(live.current.side === 'front' ? 'back' : 'front', swiped); }
+        if (to) { fx.snap(); if (live.current.side === 'front' && live.current.backSound !== 'flip') fx[live.current.backSound](); live.current.onSide(live.current.side === 'front' ? 'back' : 'front', swiped); }
         deg.setValue(0);
         setTurning(false);
         live.current.busy = false;
       };
       const ms = calm.current ? 0 : Math.max(180, Math.abs(to - from) * 3.6);
-      // 裏にするときはネオンの音だけ、表に戻すときはめくる音だけ（重なると気持ちわるいので）
-      if (to && live.current.side === 'back') fx.flip(ms);
+      // 裏にするときは裏の音（ネオンかろうそく）だけ、表に戻すときはめくる音だけ（重なると気持ちわるいので）
+      if (to && (live.current.side === 'back' || live.current.backSound === 'flip')) fx.flip(ms);
       if (!ms) { done(); return; }
       Animated.timing(deg, { toValue: to, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(done);
     };

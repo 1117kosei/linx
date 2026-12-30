@@ -27,6 +27,8 @@ export const fx = {
   flip: (ms: number) => play('flip', ms - FLIP_TAP),
   /** 裏のネオンがつく（蛍光灯がつきそうにチカチカして「ジーッ」とつく） */
   neon: () => play('neon'),
+  /** 誕生日の裏のろうそくに火がつく（マッチを「シュッ、ボッ」） */
+  match: () => play('match'),
   /** 引っぱって更新 */
   refresh: () => { fx.snap(); play('refresh'); },
   /** 友達の写真にハートや星が届いた */
