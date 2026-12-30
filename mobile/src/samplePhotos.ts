@@ -25,3 +25,5 @@ const FACES = [
   require('../assets/photos/face_3.jpg'), require('../assets/photos/face_4.jpg'), require('../assets/photos/face_5.jpg'),
 ];
 export const sampleFace = (i: number) => FACES[i % FACES.length];
+/** 通知の見本（PushIntro）の、ロック画面の写真 */
+export const SAMPLE_WALL = require('../assets/photos/s04_0.jpg');

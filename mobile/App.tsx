@@ -19,6 +19,7 @@ import { NEON } from './src/look';
 import { BIRTHDAY, pale, seasonOf } from './src/seasons';
 import { today } from './src/data';
 import { fx } from './src/fx';
+import { PushIntro } from './src/components/PushIntro';
 import { FrontHost } from './src/components/Front';
 import { Toast } from './src/components/ui';
 import { NavCtx, useNav, type Nav, type Page, type Tab } from './src/nav';
@@ -103,6 +104,7 @@ function Root() {
           )}
         </View>
         {!(page && (page.kind === 'chat' || page.kind === 'pickMembers' || page.kind === 'remote' || page.kind === 'wish' || page.kind === 'album')) && <TabBar shoot={!page} neon={dark} />}
+        {LIVE && !linkOpen && !shareId && <PushIntro />}
         {LIVE && <OpenedInvite />}
         {LIVE && !linkOpen && !shareId && <IncomingCall />}
         {toast && <Toast text={toast} neon={dark} />}
