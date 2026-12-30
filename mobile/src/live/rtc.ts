@@ -8,6 +8,12 @@ export type LineState = 'connecting' | 'on' | 'failed';
 /** ここに中継（TURN）を足せば、直接つながらない回線でもつながる */
 export const ICE: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 
+/** 自分あてに届いた合図を、開いている遠隔リンクの画面に渡す */
+type Heard = { from: string; session: string; data: Signal };
+const ears = new Set<(h: Heard) => void>();
+export const hear = (h: Heard) => ears.forEach((f) => f(h));
+export const listen = (f: (h: Heard) => void) => { ears.add(f); return () => { ears.delete(f); }; };
+
 export const canVideo = () => typeof RTCPeerConnection !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
 const TRY_MS = 9000, TRIES = 3;
@@ -20,6 +26,7 @@ export class Mesh {
   private waits = new Map<string, ReturnType<typeof setTimeout>>(); // offer を待つ側の、あきらめるまでの時計
   private peers: string[] = [];
   private known = new Set<string>();
+  private early = new Map<string, Signal>(); // こちらの準備ができる前に届いた offer
   private video: MediaStreamTrack | null = null;
   private audio: MediaStreamTrack | null = null;
   private closed = false;
@@ -34,19 +41,30 @@ export class Mesh {
   setPeers(ids: string[]) {
     this.peers = ids.filter((x) => x !== this.me);
     for (const id of [...this.known]) if (!this.peers.includes(id)) this.forget(id);
-    for (const id of this.peers) if (!this.known.has(id)) { this.known.add(id); if (this.me < id) this.offer(id); else this.wait(id); }
+    for (const id of this.peers) if (!this.known.has(id)) { this.known.add(id); if (this.me < id) this.offer(id); else { this.wait(id); const s = this.early.get(id); if (s) this.receive(id, s); } }
     for (const l of this.lines.values()) this.limit(l);
+  }
+
+  /** 相手が画面に戻ってきたとき、つながらずに終わっていた人ともう一度ためす */
+  retry() {
+    for (const id of this.known) if (!this.lines.has(id)) { this.tries.delete(id); if (this.me < id) this.offer(id); else this.wait(id); }
   }
 
   /** カメラを切りかえたとき、ミュートしたときも、つなぎ直さずに中身だけ入れかえる */
   setTracks(video: MediaStreamTrack | null, audio: MediaStreamTrack | null) {
     this.video = video;
     this.audio = audio;
-    for (const l of this.lines.values()) { l.video.replaceTrack(video).catch(() => {}); l.audio.replaceTrack(audio).catch(() => {}); }
+    for (const l of this.lines.values()) {
+      if (!l.video) continue; // まだ offer を読んでいる途中。このあと receive が今の中身を乗せる
+      l.video.replaceTrack(video).then(() => this.limit(l)).catch(() => {});
+      l.audio.replaceTrack(audio).catch(() => {});
+    }
   }
 
   async receive(from: string, s: Signal) {
-    if (this.closed || !this.peers.includes(from)) return;
+    if (this.closed) return;
+    if (!this.known.has(from)) { if (s.type === 'offer') this.early.set(from, s); return; }
+    this.early.delete(from);
     try {
       if (s.type === 'offer' && from < this.me) {
         if (this.lines.get(from)?.k === s.k) return; // 同じ合図が2回届いた
@@ -145,7 +163,8 @@ export class Mesh {
     if (!p.encodings?.length) return;
     const n = this.peers.length;
     p.encodings[0].maxBitrate = n <= 1 ? 900_000 : n <= 3 ? 400_000 : 150_000;
-    p.encodings[0].scaleResolutionDownBy = n <= 1 ? 1.5 : n <= 3 ? 2 : 4;
+    const { width = 0, height = 0 } = l.video.track?.getSettings() ?? {};
+    p.encodings[0].scaleResolutionDownBy = Math.max(1, Math.min(width, height) / (n <= 1 ? 540 : n <= 3 ? 360 : 240));
     l.video.setParameters(p).catch(() => {});
   }
 

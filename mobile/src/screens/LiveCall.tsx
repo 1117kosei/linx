@@ -10,6 +10,7 @@ import { Sub } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Text as UIText } from '../components/nativecn/Text';
 import { homeUrl } from '../live/invite';
+import { canVideo } from '../live/rtc';
 import { Calling } from './RemoteLink';
 import { s } from './LinkFlow';
 
@@ -79,7 +80,7 @@ export function IncomingCall() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
         <Calling fs={[c.from]} />
         <Text style={s.big} accessibilityRole="alert">{c.from.name}が{'\n'}{c.group ? `「${c.group.name}」の\n` : ''}遠隔リンクに呼んでいます</Text>
-        <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>出ると{c.group ? 'みんな' : '2人'}のカメラがついて、{'\n'}離れたまま同時に撮れます。声はつながりません{here ? '' : `\n今は${c.from.name}の画面が閉じています。出て待っていると、戻ってきたときに撮れます`}</Sub>
+        <Sub style={{ textAlign: 'center', fontSize: 13, lineHeight: 20 }}>{canVideo() ? '出ると、おたがいの顔と声がつながります' : `出ると${c.group ? 'みんな' : '2人'}のカメラがついて、\n離れたまま同時に撮れます。声はつながりません`}{here ? '' : `\n今は${c.from.name}の画面が閉じています。出て待っていると、戻ってきたときに撮れます`}</Sub>
       </View>
       <View style={{ gap: 10 }}>
         <Button size="lg" onPress={() => { fx.tap(); nav.openRemote(c.group?.id ?? c.from.id, c.id, !!c.group); }}><UIText>出る</UIText></Button>
