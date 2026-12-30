@@ -10,7 +10,7 @@ import { Sub } from '../components/ui';
 import { Button } from '../components/nativecn/Button';
 import { Text as UIText } from '../components/nativecn/Text';
 import { homeUrl } from '../live/invite';
-import { canVideo } from '../live/rtc';
+import { canVideo } from '../live/webrtc';
 import { Calling } from './RemoteLink';
 import { s } from './LinkFlow';
 

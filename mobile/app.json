@@ -20,7 +20,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.linx.mobile"
+      "package": "app.linx.mobile",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,13 +32,13 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "誕生日のろうそくを、息で消すために使います。録音はしません"
+          "microphonePermission": "遠隔リンクで友達と話すためと、誕生日のろうそくを息で消すために使います。録音はしません"
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るために使います",
+          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るためと、遠隔リンクで顔を映すため、QRコードを読むために使います",
           "photosPermission": "今日撮った写真を選ぶために使います"
         }
       ],
@@ -43,7 +46,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るためと、QRコードを読むために使います",
+          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るためと、遠隔リンクで顔を映すため、QRコードを読むために使います",
           "recordAudioAndroid": false
         }
       ],
@@ -68,6 +71,13 @@
           "photosPermission": "リンクして撮った写真をカメラロールに保存します",
           "savePhotosPermission": "シェア用の画像をカメラロールに保存します",
           "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "リンクした友達といっしょに今日の写真を撮るためと、遠隔リンクで顔を映すため、QRコードを読むために使います",
+          "microphonePermission": "遠隔リンクで友達と話すためと、誕生日のろうそくを息で消すために使います。録音はしません"
         }
       ]
     ],

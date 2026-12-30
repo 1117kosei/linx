@@ -1,27 +1,11 @@
-import React, { createElement, useEffect, useRef } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { C } from '../theme';
 import type { Friend } from '../data';
 import { Avatar, SHOT } from '../components/ui';
+import { Video } from '../live/webrtc';
 import type { FarLine, Side } from '../live/useFarCall';
-
-/** ブラウザの映像。mute=自分のほう（自分の声は出さない） */
-function Video({ stream, mirror, mute }: { stream: MediaStream; mirror?: boolean; mute?: boolean }) {
-  const v = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = v.current;
-    if (!el) return;
-    el.srcObject = stream;
-    el.muted = !!mute;
-    const play = () => { el.play().catch(() => {}); };
-    play();
-    // 音つきの映像は、画面にさわるまで始められないブラウザがある
-    document.addEventListener('pointerdown', play);
-    return () => { document.removeEventListener('pointerdown', play); el.srcObject = null; };
-  }, [stream, mute]);
-  return createElement('video', { ref: v, autoPlay: true, playsInline: true, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: mirror ? 'scaleX(-1)' : undefined } });
-}
 
 type Box = { left: number; top: number; width: number; height: number };
 const GAP = 4;
@@ -36,7 +20,7 @@ const rowsBy = (n: number, rows: number) => Array.from({ length: rows }, (_, i) 
 const framed = (b: Box): Box => { const width = Math.floor(Math.min(b.width, b.height * SHOT)), height = Math.round(width / SHOT); return { left: b.left + (b.width - width) / 2, top: b.top + (b.height - height) / 2, width, height }; };
 
 /** 遠隔リンクのビデオ通話の映像。people は自分が最後。撮る画面に変わっても映像は作り直さない（声が途切れないように） */
-export function FarStage({ people, mine, lines, away, shoot, width, height }: { people: Friend[]; mine: { stream: MediaStream; side: Side } | null; lines: Record<string, FarLine>; away: string[]; shoot: boolean; width: number; height: number }) {
+export function FarStage({ people, mine, lines, away, shoot, camera, aiming, width, height }: { /** 撮るカメラに持ちかえていて、映像が止まっている人（アプリ版の人） */ aiming: Record<string, boolean>; /** 撮るとき、自分の映像のかわりに出すカメラ（アプリ版） */ camera?: React.ReactNode; people: Friend[]; mine: { stream: MediaStream; side: Side } | null; lines: Record<string, FarLine>; away: string[]; shoot: boolean; width: number; height: number }) {
   const n = people.length;
   if (!width || !n) return null;
   const boxes = shoot ? grid(n, width, height).map(framed) : grid(n, width, height);
@@ -45,10 +29,10 @@ export function FarStage({ people, mine, lines, away, shoot, width, height }: { 
       {people.map((f, i) => {
         const own = i === n - 1, line = lines[f.id], gone = away.includes(f.id);
         const stream = own ? mine?.stream : line?.stream;
-        const note = own ? '' : gone ? '画面が閉じています' : line?.state === 'failed' ? '映像と声がつながりませんでした。写真は撮れます' : line?.state === 'on' ? '' : 'つないでいます…';
+        const note = own ? '' : gone ? '画面が閉じています' : line?.state === 'failed' ? '映像と声がつながりませんでした。写真は撮れます' : shoot && aiming[f.id] ? 'カメラをかまえています' : line?.state === 'on' ? '' : 'つないでいます…';
         return (
           <View key={f.id} style={[st.tile, boxes[i], shoot && { borderRadius: 16 }]}>
-            {stream && <Video stream={stream} mirror={own && mine?.side === 'front'} mute={own} />}
+            {own && camera ? camera : stream && <Video stream={stream} mirror={own && mine?.side === 'front'} mute={own} />}
             {!own && !!note && (
               <View style={[StyleSheet.absoluteFill, st.wait]}>
                 <Avatar f={f} size={64} />
